@@ -146,3 +146,18 @@ document.addEventListener("click", (e) => {
     picker.querySelector("[data-pair-results]").innerHTML = "";
   }
 });
+
+// Failed htmx requests (4xx/5xx) otherwise fail silently: show a toast.
+// 422 bodies carry a human-readable validation message from the server.
+let toastTimer;
+document.body.addEventListener("htmx:responseError", (e) => {
+  const toast = document.getElementById("toast");
+  if (!toast) return;
+  const { status, responseText } = e.detail.xhr;
+  toast.textContent = status === 422 && responseText ? responseText : toast.dataset.generic;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.hidden = true;
+  }, 6000);
+});

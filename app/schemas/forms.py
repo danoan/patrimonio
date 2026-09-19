@@ -1,3 +1,5 @@
+import re
+
 from pydantic import BaseModel, field_validator, model_validator
 
 
@@ -82,6 +84,21 @@ class TxnCreate(BaseModel):
         return self
 
 
+def _normalize_period(value: str) -> str:
+    """Accept 'YYYY-MM' plus the forms browsers without a month picker let users type
+    ('MM/YYYY', 'DD/MM/YYYY'); always return 'YYYY-MM'."""
+    v = value.strip()
+    if re.fullmatch(r"\d{4}-\d{2}", v):
+        year, month = v.split("-")
+    elif m := re.fullmatch(r"(?:\d{1,2}/)?(\d{1,2})/(\d{4})", v):
+        month, year = m.group(1), m.group(2)
+    else:
+        raise ValueError("period must be YYYY-MM")
+    if not 1 <= int(month) <= 12:
+        raise ValueError("period month must be between 01 and 12")
+    return f"{year}-{int(month):02d}"
+
+
 class RecurringRuleCreate(BaseModel):
     kind: str
     description: str
@@ -95,6 +112,13 @@ class RecurringRuleCreate(BaseModel):
     installments: int | None = None
     notes: str | None = None
     tags: str | None = None
+
+    @field_validator("start_period", "end_period")
+    @classmethod
+    def normalize_period(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        return _normalize_period(v)
 
     @field_validator("kind")
     @classmethod

@@ -3,8 +3,10 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
 
 from app.db import create_db_and_tables
 from app.routers import (
@@ -33,6 +35,14 @@ async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
 
 
 app = FastAPI(title="Patrimônio", docs_url=None, redoc_url=None, lifespan=lifespan)
+
+
+@app.exception_handler(ValidationError)
+def validation_error_handler(request: Request, exc: ValidationError) -> PlainTextResponse:
+    """Form-schema failures raised inside routers become a 422 with a readable message."""
+    message = "; ".join(str(err["msg"]).removeprefix("Value error, ") for err in exc.errors())
+    return PlainTextResponse(message, status_code=422)
+
 
 # Static files
 static_path = Path(__file__).parent / "static"

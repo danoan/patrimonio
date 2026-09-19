@@ -3,6 +3,7 @@
     "app_title": "Patrimônio",
     "app_name": "patrimônio",
     "nav_aria": "Navegação principal",
+    "error_generic": "Algo correu mal. Verifique os campos e tente novamente.",
     "table": {
       "date": "Data",
       "description": "Descrição",
