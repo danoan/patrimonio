@@ -23,15 +23,18 @@ def _make_person(
     gross_monthly: int,
     ir_rate: float = 0.0,
     net_before_taxes_monthly: int | None = None,
-    net_before_taxes_avg_monthly: int | None = None,
+    net_imposable_monthly: int | None = None,
+    net_imposable_avg_monthly: int | None = None,
 ) -> Person:
     resolved_net = gross_monthly if net_before_taxes_monthly is None else net_before_taxes_monthly
+    resolved_imposable = resolved_net if net_imposable_monthly is None else net_imposable_monthly
     p = Person(
         name=name,
         gross_cents=gross_monthly,
         net_before_taxes_cents=resolved_net,
-        net_before_taxes_avg_cents=(
-            resolved_net if net_before_taxes_avg_monthly is None else net_before_taxes_avg_monthly
+        net_imposable_cents=resolved_imposable,
+        net_imposable_avg_cents=(
+            resolved_imposable if net_imposable_avg_monthly is None else net_imposable_avg_monthly
         ),
         ir_rate=ir_rate,
     )
@@ -112,29 +115,32 @@ def test_compute_ir_with_people(session: Session) -> None:
 @pytest.mark.unit
 def test_delta_reflects_declared_rate_vs_computed(session: Session) -> None:
     _seed_brackets(session)
-    # Declared withholding rate of 20% on 250k net-before-taxes -> declared IR = 50_000 cents
+    # Declared withholding rate of 20% on 260k net imposable -> declared IR = 52_000 cents.
+    # net_before_taxes_cents (250k) is left lower, to prove the PAS base is
+    # net_imposable_cents, not net_before_taxes_cents.
     p = Person(
         name="Sofia",
         gross_cents=300_000,
         net_before_taxes_cents=250_000,
-        net_before_taxes_avg_cents=250_000,
+        net_imposable_cents=260_000,
+        net_imposable_avg_cents=260_000,
         ir_rate=0.2,
     )
     session.add(p)
     session.commit()
     results = compute_ir(session)
     r = next(x for x in results if x.person_name == "Sofia")
-    assert r.delta_cents == r.ir_monthly_cents - 50_000
+    assert r.delta_cents == r.ir_monthly_cents - 52_000
 
 
 @pytest.mark.unit
-def test_taxable_uses_net_before_taxes_avg(session: Session) -> None:
+def test_taxable_uses_net_imposable_avg(session: Session) -> None:
     _seed_brackets(session)
     _make_person(
         session,
         "Daniel",
         gross_monthly=400_000,
-        net_before_taxes_avg_monthly=310_000,
+        net_imposable_avg_monthly=310_000,
     )
     r = compute_ir(session)[0]
     assert r.gross_annual_cents == 400_000 * 12

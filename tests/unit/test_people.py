@@ -10,12 +10,14 @@ def _add_person(
     gross: int = 400000,
     ir_rate: float = 0.2,
     net_before_taxes: int = 320000,
+    net_imposable: int = 320000,
 ) -> Person:
     p = Person(
         name=name,
         gross_cents=gross,
         net_before_taxes_cents=net_before_taxes,
-        net_before_taxes_avg_cents=net_before_taxes,
+        net_imposable_cents=net_imposable,
+        net_imposable_avg_cents=net_imposable,
         ir_rate=ir_rate,
     )
     session.add(p)
@@ -46,10 +48,17 @@ def test_update_field_net_before_taxes_cents(session: Session) -> None:
 
 
 @pytest.mark.unit
-def test_update_field_net_before_taxes_avg_cents(session: Session) -> None:
+def test_update_field_net_imposable_cents(session: Session) -> None:
     p = _add_person(session)
-    updated = update_field(p.id, "net_before_taxes_avg_cents", "3100,00", session)  # type: ignore[arg-type]
-    assert updated.net_before_taxes_avg_cents == 310000
+    updated = update_field(p.id, "net_imposable_cents", "3300,00", session)  # type: ignore[arg-type]
+    assert updated.net_imposable_cents == 330000
+
+
+@pytest.mark.unit
+def test_update_field_net_imposable_avg_cents(session: Session) -> None:
+    p = _add_person(session)
+    updated = update_field(p.id, "net_imposable_avg_cents", "3100,00", session)  # type: ignore[arg-type]
+    assert updated.net_imposable_avg_cents == 310000
 
 
 @pytest.mark.unit

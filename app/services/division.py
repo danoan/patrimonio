@@ -8,7 +8,7 @@ from app.services.recurring import current_period
 
 
 def _ir_cents(person: Person) -> int:
-    return int(Decimal(person.net_before_taxes_cents) * Decimal(str(person.ir_rate)))
+    return int(Decimal(person.net_imposable_cents) * Decimal(str(person.ir_rate)))
 
 
 @dataclass

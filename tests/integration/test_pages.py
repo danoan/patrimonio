@@ -87,7 +87,8 @@ def test_divisao_with_people(client: TestClient, session: Session) -> None:
         name="Daniel",
         gross_cents=400000,
         net_before_taxes_cents=320000,
-        net_before_taxes_avg_cents=320000,
+        net_imposable_cents=320000,
+        net_imposable_avg_cents=320000,
         ir_rate=0.2,
     )
     session.add(p)
@@ -124,7 +125,8 @@ def test_create_person_via_config(client: TestClient) -> None:
             "name": "Sofia",
             "gross_str": "3000.00",
             "net_before_taxes_str": "2400.00",
-            "net_before_taxes_avg_str": "2400.00",
+            "net_imposable_str": "2400.00",
+            "net_imposable_avg_str": "2400.00",
             "ir_str": "16,67",
         },
     )

@@ -11,14 +11,21 @@ from sqlmodel import Session
 
 
 def _add_person(
-    session: Session, name: str, gross: int, ir_rate: float, net_before_taxes: int | None = None
+    session: Session,
+    name: str,
+    gross: int,
+    ir_rate: float,
+    net_before_taxes: int | None = None,
+    net_imposable: int | None = None,
 ) -> Person:
     resolved_net = gross if net_before_taxes is None else net_before_taxes
+    resolved_imposable = resolved_net if net_imposable is None else net_imposable
     p = Person(
         name=name,
         gross_cents=gross,
         net_before_taxes_cents=resolved_net,
-        net_before_taxes_avg_cents=resolved_net,
+        net_imposable_cents=resolved_imposable,
+        net_imposable_avg_cents=resolved_imposable,
         ir_rate=ir_rate,
     )
     session.add(p)

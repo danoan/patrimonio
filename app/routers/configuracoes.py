@@ -18,14 +18,15 @@ _FIELD_KINDS: dict[str, str] = {
     "name": "text",
     "gross_cents": "money",
     "net_before_taxes_cents": "money",
-    "net_before_taxes_avg_cents": "money",
+    "net_imposable_cents": "money",
+    "net_imposable_avg_cents": "money",
     "ir_rate": "percent",
 }
 _NO_OPTIONS: list[tuple[str, str]] = []
 
 
 def _person_ir_cents(person: Person) -> int:
-    return int(Decimal(person.net_before_taxes_cents) * Decimal(str(person.ir_rate)))
+    return int(Decimal(person.net_imposable_cents) * Decimal(str(person.ir_rate)))
 
 
 def _person_display(person: Person, field: str) -> str:
@@ -35,8 +36,10 @@ def _person_display(person: Person, field: str) -> str:
         return fmt_eur(person.gross_cents)
     if field == "net_before_taxes_cents":
         return fmt_eur(person.net_before_taxes_cents)
-    if field == "net_before_taxes_avg_cents":
-        return fmt_eur(person.net_before_taxes_avg_cents)
+    if field == "net_imposable_cents":
+        return fmt_eur(person.net_imposable_cents)
+    if field == "net_imposable_avg_cents":
+        return fmt_eur(person.net_imposable_avg_cents)
     return f"{fmt_pct(person.ir_rate)} ({fmt_eur(_person_ir_cents(person))})"
 
 
@@ -47,8 +50,10 @@ def _person_edit_value(person: Person, field: str, override: str | None = None) 
         return f"{person.gross_cents / 100:.2f}".replace(".", ",")
     if field == "net_before_taxes_cents":
         return f"{person.net_before_taxes_cents / 100:.2f}".replace(".", ",")
-    if field == "net_before_taxes_avg_cents":
-        return f"{person.net_before_taxes_avg_cents / 100:.2f}".replace(".", ",")
+    if field == "net_imposable_cents":
+        return f"{person.net_imposable_cents / 100:.2f}".replace(".", ",")
+    if field == "net_imposable_avg_cents":
+        return f"{person.net_imposable_avg_cents / 100:.2f}".replace(".", ",")
     if field == "ir_rate":
         return f"{person.ir_rate * 100:.2f}".replace(".", ",")
     return person.name
@@ -111,7 +116,8 @@ def update_person(
     request: Request,
     gross_str: Annotated[str, Form()],
     net_before_taxes_str: Annotated[str, Form()],
-    net_before_taxes_avg_str: Annotated[str, Form()],
+    net_imposable_str: Annotated[str, Form()],
+    net_imposable_avg_str: Annotated[str, Form()],
     ir_str: Annotated[str, Form()],
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
@@ -120,7 +126,8 @@ def update_person(
         return HTMLResponse("Pessoa não encontrada", status_code=404)
     person.gross_cents = int(float(gross_str.replace(",", ".")) * 100)
     person.net_before_taxes_cents = int(float(net_before_taxes_str.replace(",", ".")) * 100)
-    person.net_before_taxes_avg_cents = int(float(net_before_taxes_avg_str.replace(",", ".")) * 100)
+    person.net_imposable_cents = int(float(net_imposable_str.replace(",", ".")) * 100)
+    person.net_imposable_avg_cents = int(float(net_imposable_avg_str.replace(",", ".")) * 100)
     person.ir_rate = float(ir_str.replace(",", ".")) / 100
     session.add(person)
     session.commit()
@@ -138,7 +145,8 @@ def create_person(
     name: Annotated[str, Form()],
     gross_str: Annotated[str, Form()],
     net_before_taxes_str: Annotated[str, Form()],
-    net_before_taxes_avg_str: Annotated[str, Form()],
+    net_imposable_str: Annotated[str, Form()],
+    net_imposable_avg_str: Annotated[str, Form()],
     ir_str: Annotated[str, Form()],
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
@@ -146,7 +154,8 @@ def create_person(
         name=name,
         gross_cents=int(float(gross_str.replace(",", ".")) * 100),
         net_before_taxes_cents=int(float(net_before_taxes_str.replace(",", ".")) * 100),
-        net_before_taxes_avg_cents=int(float(net_before_taxes_avg_str.replace(",", ".")) * 100),
+        net_imposable_cents=int(float(net_imposable_str.replace(",", ".")) * 100),
+        net_imposable_avg_cents=int(float(net_imposable_avg_str.replace(",", ".")) * 100),
         ir_rate=float(ir_str.replace(",", ".")) / 100,
     )
     session.add(person)

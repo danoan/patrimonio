@@ -66,17 +66,17 @@ def compute_ir(session: Session) -> list[IrResult]:
     results: list[IrResult] = []
     for person in people:
         annual = person.gross_cents * 12
-        # Taxable income is estimated from the 12-month average of net
-        # before taxes (net imposable), annualized; the deduction shown is
-        # just gross − taxable, i.e. an estimate of the professional
-        # expenses already netted out on the payslip, not a separate input.
-        taxable = person.net_before_taxes_avg_cents * 12
+        # Taxable income is estimated from the 12-month average net
+        # imposable, annualized; the deduction shown is just gross − taxable,
+        # i.e. an estimate of the professional expenses already netted out
+        # on the payslip, not a separate input.
+        taxable = person.net_imposable_avg_cents * 12
         deduction = annual - taxable
         ir_annual = _marginal_tax(taxable, brackets)
         ir_monthly = ir_annual // 12
         effective = ir_annual / annual if annual > 0 else 0.0
         declared_ir_monthly = int(
-            Decimal(person.net_before_taxes_cents) * Decimal(str(person.ir_rate))
+            Decimal(person.net_imposable_cents) * Decimal(str(person.ir_rate))
         )
         results.append(
             IrResult(

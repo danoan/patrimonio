@@ -56,7 +56,8 @@ def test_ir_page_with_people(client: TestClient, session: Session) -> None:
         name="Daniel",
         gross_cents=400_000,
         net_before_taxes_cents=320_000,
-        net_before_taxes_avg_cents=320_000,
+        net_imposable_cents=320_000,
+        net_imposable_avg_cents=320_000,
         ir_rate=0.125,
     )
     session.add(p)
@@ -72,7 +73,8 @@ def test_ir_brackets_reset(client: TestClient, session: Session) -> None:
         name="Test",
         gross_cents=300_000,
         net_before_taxes_cents=240_000,
-        net_before_taxes_avg_cents=240_000,
+        net_imposable_cents=240_000,
+        net_imposable_avg_cents=240_000,
         ir_rate=0.0,
     )
     session.add(p)

@@ -213,7 +213,8 @@ def _seed_person(session: Session) -> Person:
         name="Daniel",
         gross_cents=400000,
         net_before_taxes_cents=320000,
-        net_before_taxes_avg_cents=320000,
+        net_imposable_cents=320000,
+        net_imposable_avg_cents=320000,
         ir_rate=0.2,
     )
     session.add(p)

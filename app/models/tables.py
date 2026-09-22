@@ -126,8 +126,9 @@ class Person(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str
     gross_cents: int
-    net_before_taxes_cents: int  # net imposable — base for the prélèvement à la source
-    net_before_taxes_avg_cents: int  # 12-month average net imposable — base for the IR estimate
+    net_before_taxes_cents: int  # actual monthly take-home pay before PAS is withheld
+    net_imposable_cents: int  # net imposable — base for the prélèvement à la source
+    net_imposable_avg_cents: int  # 12-month average net imposable — base for the IR estimate
     ir_rate: float  # taux de prélèvement à la source, e.g. 0.224 for 22.4%
 
 

@@ -6,7 +6,8 @@ _EDITABLE_FIELDS = {
     "name",
     "gross_cents",
     "net_before_taxes_cents",
-    "net_before_taxes_avg_cents",
+    "net_imposable_cents",
+    "net_imposable_avg_cents",
     "ir_rate",
 }
 
@@ -32,9 +33,14 @@ def update_field(person_id: int, field: str, raw_value: str, session: Session) -
             person.net_before_taxes_cents = int(float(raw_value.replace(",", ".")) * 100)
         except ValueError as exc:
             raise ValueError("invalid amount") from exc
-    elif field == "net_before_taxes_avg_cents":
+    elif field == "net_imposable_cents":
         try:
-            person.net_before_taxes_avg_cents = int(float(raw_value.replace(",", ".")) * 100)
+            person.net_imposable_cents = int(float(raw_value.replace(",", ".")) * 100)
+        except ValueError as exc:
+            raise ValueError("invalid amount") from exc
+    elif field == "net_imposable_avg_cents":
+        try:
+            person.net_imposable_avg_cents = int(float(raw_value.replace(",", ".")) * 100)
         except ValueError as exc:
             raise ValueError("invalid amount") from exc
     elif field == "ir_rate":
