@@ -6,7 +6,7 @@ from sqlmodel import Session, select
 
 from app.models.tables import ExpectedYield, RecurringEvent, RecurringRule
 from app.services.accounts import list_accounts
-from app.services.balances import balance
+from app.services.balances import balance, counts_toward_totals
 
 
 @dataclass
@@ -50,7 +50,11 @@ def project(session: Session, months: int = 24) -> list[MonthProjection]:
         for a in accounts
         if a.id is not None
     }
-    tier_map: dict[int, str] = {a.id: a.tier for a in accounts if a.id is not None}  # type: ignore[arg-type]
+    tier_map: dict[int, str] = {
+        a.id: a.tier  # type: ignore[misc]
+        for a in accounts
+        if a.id is not None and counts_toward_totals(a)
+    }
 
     rules = session.exec(select(RecurringRule).where(RecurringRule.active == 1)).all()
 

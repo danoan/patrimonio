@@ -10,7 +10,14 @@ def _make_account(
     tier: str,
     opening: int = 0,
 ) -> Account:
-    a = Account(code=code, name=code, tier=tier, opening_cents=opening, opening_date="2024-01-01")
+    a = Account(
+        code=code,
+        name=code,
+        tier=tier,
+        account_type="savings",
+        opening_cents=opening,
+        opening_date="2024-01-01",
+    )
     session.add(a)
     session.commit()
     session.refresh(a)
@@ -181,3 +188,21 @@ def test_grand_total_as_of_period(session: Session) -> None:
     _inflow(session, a.id, 500)  # type: ignore[arg-type]
     assert grand_total(session, as_of_period="2024-01") == 1_000
     assert grand_total(session, as_of_period="2024-02") == 1_500
+
+
+@pytest.mark.unit
+def test_checking_accounts_excluded_from_totals(session: Session) -> None:
+    _make_account(session, "S1", "Imediato", opening=1_000)
+    checking = Account(
+        code="C1",
+        name="C1",
+        tier="Imediato",
+        account_type="checking",
+        opening_cents=5_000,
+        opening_date="2024-01-01",
+    )
+    session.add(checking)
+    session.commit()
+    assert tier_totals(session)["Imediato"] == 1_000
+    assert grand_total(session) == 1_000
+    assert balance(checking.id, session) == 5_000  # type: ignore[arg-type]

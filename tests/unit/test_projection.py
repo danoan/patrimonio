@@ -14,6 +14,7 @@ def _make_account(session: Session, code: str, opening: int, tier: str = "Imedia
             code=code,
             name=code,
             tier=tier,
+            account_type="savings",
             opening_cents=opening,
             opening_date="2024-01-01",
         ),

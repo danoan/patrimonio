@@ -66,12 +66,20 @@ def all_balances(session: Session) -> dict[int, int]:
     return {a.id: balance(a.id, session) for a in accounts if a.id is not None}
 
 
+def counts_toward_totals(account: Account) -> bool:
+    """Checking accounts are pass-through gateways for paying debts, not wealth."""
+    return account.account_type != "checking"
+
+
 def tier_totals(session: Session, as_of_period: str | None = None) -> dict[str, int]:
-    """Return {'Imediato': cents, 'Diferido': cents, 'Alocado': cents}."""
+    """Return {'Imediato': cents, 'Diferido': cents, 'Alocado': cents}.
+
+    Checking accounts are excluded (see `counts_toward_totals`).
+    """
     accounts = session.exec(select(Account).where(Account.active == 1)).all()
     totals: dict[str, int] = {"Imediato": 0, "Diferido": 0, "Alocado": 0}
     for account in accounts:
-        if account.id is None:
+        if account.id is None or not counts_toward_totals(account):
             continue
         b = balance(account.id, session, as_of_period=as_of_period)
         totals[account.tier] = totals.get(account.tier, 0) + b
@@ -79,5 +87,5 @@ def tier_totals(session: Session, as_of_period: str | None = None) -> dict[str, 
 
 
 def grand_total(session: Session, as_of_period: str | None = None) -> int:
-    """Return sum of all active account balances in cents."""
+    """Return sum of all active, non-checking account balances in cents."""
     return sum(tier_totals(session, as_of_period=as_of_period).values())
