@@ -118,6 +118,7 @@ const HTMX_MODAL_CONTAINERS = {
   "resolve-modal-container": "resolve-modal",
   "config-modal-container": "config-modal",
   "notes-modal-container": "notes-modal",
+  "apply-modal-container": "apply-modal",
 };
 document.body.addEventListener("htmx:afterSwap", (e) => {
   const dialogId = HTMX_MODAL_CONTAINERS[e.target.id];

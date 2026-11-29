@@ -99,6 +99,23 @@ def test_divisao_with_people(client: TestClient, session: Session) -> None:
 
 
 @pytest.mark.integration
+def test_divisao_date_range_params(client: TestClient) -> None:
+    response = client.get("/divisao", params={"start": "2024-03-20", "end": "2024-04-05"})
+    assert response.status_code == 200
+    assert 'value="2024-03-20"' in response.text
+    assert 'value="2024-04-05"' in response.text
+
+
+@pytest.mark.integration
+def test_divisao_invalid_dates_fall_back_to_month(client: TestClient) -> None:
+    from app.services.division import month_range
+
+    response = client.get("/divisao", params={"start": "garbage", "end": ""})
+    assert response.status_code == 200
+    assert f'value="{month_range()[0].isoformat()}"' in response.text
+
+
+@pytest.mark.integration
 def test_acoes_page(client: TestClient) -> None:
     response = client.get("/acoes")
     assert response.status_code == 200

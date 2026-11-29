@@ -16,7 +16,7 @@
     <div class="kpi-card__value">{{ split.total_net_income_cents | eur }}</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-card__label" title="{{ t('split.fixed_costs_hint') }}">{{ t('split.fixed_costs_month') }}</div>
+    <div class="kpi-card__label" title="{{ t('split.fixed_costs_hint') }}">{{ t('split.fixed_costs_period') }}</div>
     <div class="kpi-card__value neg">{{ split.total_fixed_cents | eur }}</div>
     <div style="font-size:0.75rem;color:var(--ink-muted);margin-top:0.35rem">
       {{ t('split.pct_of_joint_income', pct=(split.contribution_rate | pct)) }}

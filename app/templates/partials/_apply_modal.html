@@ -1,0 +1,32 @@
+<dialog id="apply-modal" class="modal">
+  <div class="modal__panel">
+    <div class="modal__header">
+      <h2 class="modal__title">{{ t('recorrentes.apply_modal_title') }}</h2>
+      <button type="button" class="modal__close" data-modal-close aria-label="{{ t('common.close') }}">&times;</button>
+    </div>
+    <div class="modal__body">
+      <p style="color:var(--ink-muted);font-size:0.875rem;margin-bottom:1rem">{{ t('recorrentes.apply_modal_question') }}</p>
+      <div style="display:flex;flex-direction:column;gap:0.5rem">
+        {% for option in options %}
+        <form hx-post="/recorrentes/post-all" hx-target="#recurring-list" hx-swap="outerHTML" data-modal-form>
+          <input type="hidden" name="period" value="{{ option.period }}">
+          <button
+            type="submit"
+            class="btn {{ 'btn--secondary' if option.applied else 'btn--primary' }}"
+            style="width:100%;display:flex;justify-content:space-between;{% if option.applied %}opacity:0.45{% endif %}"
+            {% if option.applied %}disabled title="{{ t('recorrentes.apply_already_applied') }}"{% endif %}
+          >
+            <span>{{ option.period }}</span>
+            <span style="font-size:0.8rem">
+              {% if option.applied %}{{ t('recorrentes.apply_already_applied') }}{% else %}{{ t('recorrentes.apply_pending_count', count=option.pending_count) }}{% endif %}
+            </span>
+          </button>
+        </form>
+        {% endfor %}
+      </div>
+      <div class="modal__actions">
+        <button type="button" class="btn btn--secondary" data-modal-close>{{ t('common.actions.cancel') }}</button>
+      </div>
+    </div>
+  </div>
+</dialog>

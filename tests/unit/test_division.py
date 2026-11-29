@@ -1,10 +1,11 @@
+from datetime import date
 from decimal import Decimal
 
 import pytest
 from app.models.tables import Person, RecurringRule, Setting
 from app.schemas.forms import AccountCreate, TxnCreate
 from app.services.accounts import create_account
-from app.services.division import compute_split, fixed_expense_tag, list_rule_tags
+from app.services.division import compute_split, fixed_expense_tag, list_rule_tags, month_range
 from app.services.ledger import create_txn
 from app.services.recurring import current_period
 from sqlmodel import Session
@@ -195,3 +196,34 @@ def test_no_posted_costs_means_all_personal(session: Session) -> None:
     assert split.contribution_rate == Decimal(0)
     assert ps.contribution_cents == 0
     assert ps.personal_cents == ps.net_income_cents
+
+
+@pytest.mark.unit
+def test_month_range_covers_first_to_last_day() -> None:
+    assert month_range(date(2024, 2, 10)) == (date(2024, 2, 1), date(2024, 2, 29))
+    assert month_range(date(2026, 12, 31)) == (date(2026, 12, 1), date(2026, 12, 31))
+
+
+@pytest.mark.unit
+def test_compute_split_uses_custom_date_range(session: Session) -> None:
+    account = create_account(
+        AccountCreate(code="RANGE", name="Range", tier="Imediato", opening_date="2024-01-01"),
+        session,
+    )
+    session.add(Setting(key="fixed_expense_tag", value="casa"))
+    session.commit()
+    for day, cents in (("2024-03-10", 1_000), ("2024-03-20", 2_000), ("2024-04-05", 4_000)):
+        create_txn(
+            TxnCreate(date=day, from_account=account.id, amount_cents=cents, tags="casa"),
+            session,
+        )
+    _add_person(session, "Daniel", gross=400000, ir_rate=0.2)
+
+    # Range crossing a month boundary, inclusive on both ends.
+    split = compute_split(session, date(2024, 3, 20), date(2024, 4, 5))
+    assert split.total_fixed_cents == 6_000
+    assert (split.start_date, split.end_date) == (date(2024, 3, 20), date(2024, 4, 5))
+
+    # Reversed bounds are swapped rather than yielding an empty range.
+    reversed_split = compute_split(session, date(2024, 4, 5), date(2024, 3, 20))
+    assert reversed_split.total_fixed_cents == 6_000

@@ -118,7 +118,12 @@
     "end_label": "End (optional)",
     "new_rule_button": "+ New recurring rule",
     "new_rule_modal_title": "New recurring rule",
-    "category_filter_label": "Categories:"
+    "category_filter_label": "Categories:",
+    "apply_button": "Apply recurring",
+    "apply_modal_title": "Apply recurring",
+    "apply_modal_question": "Which month do you want to apply?",
+    "apply_already_applied": "Already applied",
+    "apply_pending_count": "{count} pending"
   },
   "contas": {
     "page_title": "Accounts — Patrimônio",
@@ -183,8 +188,7 @@
     "person_net_hint": "Net income (net before taxes − tax), before splitting fixed costs.",
     "pct_of_total": "{pct} of total",
     "joint_income": "Joint income",
-    "fixed_costs_month": "Fixed costs (month)",
-    "fixed_costs_hint": "Sum of this month's posted entries carrying the fixed-expense tag configured in Settings.",
+    "fixed_costs_hint": "Sum of entries in the selected range carrying the fixed-expense tag configured in Settings.",
     "pct_of_joint_income": "{pct} of joint income",
     "col_person": "Person",
     "col_gross": "Gross",
@@ -193,7 +197,13 @@
     "col_net": "Net",
     "col_contribution": "Contribution",
     "col_personal": "Personal",
-    "col_proportion": "Proportion"
+    "col_proportion": "Proportion",
+    "date_range_heading": "Range",
+    "start_label": "Start",
+    "end_label": "End",
+    "apply": "Apply",
+    "reset": "Current month",
+    "fixed_costs_period": "Fixed costs (range)"
   },
   "projecao": {
     "page_title": "Projection — Patrimônio",

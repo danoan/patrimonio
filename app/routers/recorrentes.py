@@ -98,8 +98,7 @@ def list_recorrentes(
     to_account: Annotated[int | None, Query()] = None,
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
-    period = recurring.current_period()
-    context = _recurring_list_context(session, period)
+    context = _recurring_list_context(session, recurring.current_period())
     account_list = accounts.list_accounts(session)
     active_rules, finished_rules = recurring.rules_by_status(session)
     categories = sorted({r.category for r in active_rules + finished_rules if r.category})
@@ -191,8 +190,17 @@ def post_recorrente(
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
     recurring.post_rule(rule_id, period, session)
-    context = _recurring_list_context(session, period)
+    context = _recurring_list_context(session, recurring.current_period())
     return templates.TemplateResponse(request, "partials/_recurring_list.html", context)
+
+
+@router.get("/apply/modal", response_class=HTMLResponse)
+def apply_modal(request: Request, session: Session = Depends(get_session)) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request,
+        "partials/_apply_modal.html",
+        {"options": recurring.apply_options(session)},
+    )
 
 
 @router.post("/post-all", response_class=HTMLResponse)
@@ -202,7 +210,7 @@ def post_all_recorrentes(
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
     recurring.post_all_pending(period, session)
-    context = _recurring_list_context(session, period)
+    context = _recurring_list_context(session, recurring.current_period())
     return templates.TemplateResponse(request, "partials/_recurring_list.html", context)
 
 
@@ -214,7 +222,7 @@ def skip_recorrente(
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
     recurring.skip_rule(rule_id, period, session)
-    context = _recurring_list_context(session, period)
+    context = _recurring_list_context(session, recurring.current_period())
     return templates.TemplateResponse(request, "partials/_recurring_list.html", context)
 
 

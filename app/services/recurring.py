@@ -33,6 +33,10 @@ def _shift_period(period: str, months: int) -> str:
     return f"{total // 12}-{total % 12 + 1:02d}"
 
 
+def next_period(period: str) -> str:
+    return _shift_period(period, 1)
+
+
 def create_rule(data: RecurringRuleCreate, session: Session) -> RecurringRule:
     end_period = data.end_period
     if data.kind == "installment" and data.start_period and data.installments:
@@ -126,6 +130,26 @@ def pending_for_period(period: str, session: Session) -> list[RecurringRule]:
             continue
         result.append(rule)
     return result
+
+
+@dataclass
+class ApplyOption:
+    period: str
+    pending_count: int
+
+    @property
+    def applied(self) -> bool:
+        return self.pending_count == 0
+
+
+APPLY_AHEAD_MONTHS = 2
+
+
+def apply_options(session: Session) -> list[ApplyOption]:
+    """The current month and the next two, each with how many rules are still pending."""
+    this_period = current_period()
+    periods = [_shift_period(this_period, i) for i in range(APPLY_AHEAD_MONTHS + 1)]
+    return [ApplyOption(p, len(pending_for_period(p, session))) for p in periods]
 
 
 def post_rule(rule_id: int, period: str, session: Session) -> RecurringEvent:

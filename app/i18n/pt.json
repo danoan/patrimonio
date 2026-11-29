@@ -118,7 +118,12 @@
     "end_label": "Fim (opcional)",
     "new_rule_button": "+ Nova regra recorrente",
     "new_rule_modal_title": "Nova regra recorrente",
-    "category_filter_label": "Categorias:"
+    "category_filter_label": "Categorias:",
+    "apply_button": "Aplicar recorrentes",
+    "apply_modal_title": "Aplicar recorrentes",
+    "apply_modal_question": "Qual mês você quer aplicar?",
+    "apply_already_applied": "Já aplicado",
+    "apply_pending_count": "{count} pendente(s)"
   },
   "contas": {
     "page_title": "Contas — Patrimônio",
@@ -183,8 +188,7 @@
     "person_net_hint": "Rendimento líquido (líquido antes de impostos − IR), antes da divisão das despesas fixas.",
     "pct_of_total": "{pct} do total",
     "joint_income": "Rendimento conjunto",
-    "fixed_costs_month": "Despesas fixas (mês)",
-    "fixed_costs_hint": "Soma dos lançamentos já lançados este mês com a tag de despesas fixas configurada em Configurações.",
+    "fixed_costs_hint": "Soma dos lançamentos no intervalo selecionado com a tag de despesas fixas configurada em Configurações.",
     "pct_of_joint_income": "{pct} do rendimento conjunto",
     "col_person": "Pessoa",
     "col_gross": "Bruto",
@@ -193,7 +197,13 @@
     "col_net": "Líquido",
     "col_contribution": "Contribuição",
     "col_personal": "Pessoal",
-    "col_proportion": "Proporção"
+    "col_proportion": "Proporção",
+    "date_range_heading": "Intervalo",
+    "start_label": "Início",
+    "end_label": "Fim",
+    "apply": "Aplicar",
+    "reset": "Mês atual",
+    "fixed_costs_period": "Despesas fixas (intervalo)"
   },
   "projecao": {
     "page_title": "Projeção — Patrimônio",

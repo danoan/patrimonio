@@ -435,3 +435,52 @@ def test_config_modal_edit_and_save(client: TestClient, session: Session) -> Non
 def test_config_modal_edit_missing_rule_404(client: TestClient) -> None:
     response = client.get("/recorrentes/9999/config/edit")
     assert response.status_code == 404
+
+
+@pytest.mark.integration
+def test_apply_modal_lists_three_months_and_marks_applied(
+    client: TestClient, session: Session
+) -> None:
+    from app.schemas.forms import RecurringRuleCreate
+    from app.services.recurring import create_rule, current_period, post_all_pending
+
+    acc = _seed_account(session, "APPLY")
+    create_rule(
+        RecurringRuleCreate(
+            kind="fixed", description="Renda", to_account=acc.id, amount_cents=80000
+        ),
+        session,
+    )
+    this_period = current_period()
+    post_all_pending(this_period, session)
+
+    text = client.get("/recorrentes/apply/modal").text
+    assert text.count('name="period"') == 3
+    assert text.count("disabled") == 1  # only the already-applied current month
+    assert f'value="{this_period}"' in text
+
+
+@pytest.mark.integration
+def test_apply_next_month_posts_only_that_month(client: TestClient, session: Session) -> None:
+    from app.models.tables import Txn
+    from app.schemas.forms import RecurringRuleCreate
+    from app.services.recurring import create_rule, current_period, next_period
+    from sqlmodel import select
+
+    acc = _seed_account(session, "AHEAD")
+    rule = create_rule(
+        RecurringRuleCreate(
+            kind="fixed",
+            description="Renda adiantada",
+            to_account=acc.id,
+            amount_cents=80000,
+            day_of_month=5,
+        ),
+        session,
+    )
+    upcoming = next_period(current_period())
+
+    response = client.post("/recorrentes/post-all", data={"period": upcoming})
+    assert response.status_code == 200
+    txn = session.exec(select(Txn).where(Txn.recurring_id == rule.id)).one()
+    assert txn.date.startswith(upcoming)

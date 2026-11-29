@@ -3,5 +3,20 @@
 {% block content %}
 <h1 class="page-title">{{ t('divisao.heading') }}</h1>
 
+<form method="get" action="/divisao" class="field-grid" style="align-items:end;margin-bottom:1.25rem;max-width:36rem">
+  <div class="field">
+    <label for="split-start">{{ t('split.start_label') }}</label>
+    <input id="split-start" type="date" name="start" value="{{ split.start_date.isoformat() }}" required>
+  </div>
+  <div class="field">
+    <label for="split-end">{{ t('split.end_label') }}</label>
+    <input id="split-end" type="date" name="end" value="{{ split.end_date.isoformat() }}" required>
+  </div>
+  <div style="display:flex;gap:0.5rem">
+    <button type="submit" class="btn btn--primary">{{ t('split.apply') }}</button>
+    <a href="/divisao" class="btn btn--secondary">{{ t('split.reset') }}</a>
+  </div>
+</form>
+
 {% include "partials/_split.html" %}
 {% endblock %}
