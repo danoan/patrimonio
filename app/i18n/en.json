@@ -251,7 +251,7 @@
     "col_annual_ir": "Annual tax",
     "col_monthly_calc": "Monthly tax (calc.)",
     "col_monthly_declared": "Monthly tax (declared rate)",
-    "col_monthly_declared_hint": "Gross/month × withholding rate declared in Settings.",
+    "col_monthly_declared_hint": "Net imposable (current month) × withholding rate declared in Settings.",
     "col_diff": "Difference"
   },
   "configuracoes": {

@@ -251,7 +251,7 @@
     "col_annual_ir": "IR anual",
     "col_monthly_calc": "IR mensal (calc.)",
     "col_monthly_declared": "IR mensal (taxa declarada)",
-    "col_monthly_declared_hint": "Bruto/mês × taxa de retenção declarada em Configurações.",
+    "col_monthly_declared_hint": "Líquido imponível (mês atual) × taxa de retenção declarada em Configurações.",
     "col_diff": "Diferença"
   },
   "configuracoes": {
