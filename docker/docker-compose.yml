@@ -1,0 +1,27 @@
+services:
+  patrimonio:
+    build:
+      context: https://github.com/danoan/patrimonio.git#main
+      dockerfile: docker/Dockerfile
+    container_name: patrimonio
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=sqlite:////data/patrimonio.db
+      - TZ=Europe/Paris
+    volumes:
+      - ${HOST_DATA_FOLDER}:/data
+    networks: [proxy]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.patrimonio.rule=Host(`patrimonio.${DOMAIN}`)"
+      - "traefik.http.routers.patrimonio.entrypoints=websecure"
+      - "traefik.http.routers.patrimonio.tls=true"
+      - "traefik.http.routers.patrimonio.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.patrimonio.middlewares=patrimonio-auth"
+      - "traefik.http.middlewares.patrimonio-auth.basicauth.users=${BASIC_AUTH_USERS}"
+      - "traefik.http.services.patrimonio.loadbalancer.server.port=80"
+
+networks:
+  proxy:
+    name: ${PROXY_NETWORK:-proxy}
+    external: true

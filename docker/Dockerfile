@@ -12,7 +12,7 @@ WORKDIR /srv
 ENV PYTHONPATH=/srv
 
 COPY pyproject.toml ./
-RUN pip install --no-cache-dir -e .
+RUN pip install --upgrade pip && pip install --no-cache-dir -e .
 
 COPY app/ app/
 COPY alembic.ini ./
@@ -23,9 +23,9 @@ RUN chmod +x docker/entrypoint.sh
 RUN mkdir -p /data && chown app:app /data
 USER app
 
-EXPOSE 8000
+EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-    CMD curl -fs http://localhost:8000/ || exit 1
+    CMD curl -fs http://localhost:80/ || exit 1
 
 ENTRYPOINT ["docker/entrypoint.sh"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "80"]
