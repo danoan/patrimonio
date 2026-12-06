@@ -3,6 +3,7 @@ services:
     build:
       context: https://github.com/danoan/patrimonio.git#main
       dockerfile: docker/Dockerfile
+    image: patrimonio:latest
     container_name: patrimonio
     restart: unless-stopped
     environment:
