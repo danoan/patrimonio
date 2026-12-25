@@ -1,5 +1,6 @@
 import html
 import re
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
@@ -642,3 +643,10 @@ def test_entries_to_resolve_have_a_last_row_too(client: TestClient, storage: Sto
     table = page.split('id="entries-to-resolve" data-few-rows')[1].split("</table>")[0]
     assert table.count("<tr data-row>") == 6  # app.js hides the sixth
     assert 'data-more="Mostrar mais ({count})"' in table
+
+
+@pytest.mark.integration
+def test_a_new_entry_is_dated_today_at_first(client: TestClient) -> None:
+    page = client.get("/transactions?date_from=2024-01-01&date_to=2024-01-31").text
+    row = page.split("<tr data-new-row hidden>")[1].split("</tr>")[0]
+    assert f'name="date" value="{date.today().isoformat()}"' in row

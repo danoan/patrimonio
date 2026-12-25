@@ -89,7 +89,7 @@
     <tbody>
       {{ open_row(t('transactions.add_button'), 10) }}
       <tr data-new-row hidden>
-        <td><input form="new-entry" type="date" name="date" class="editable-input" aria-label="{{ t('common.table.date') }}" required></td>
+        <td><input form="new-entry" type="date" name="date" value="{{ today }}" class="editable-input" aria-label="{{ t('common.table.date') }}" required></td>
         {{ new_text("comment", t('common.table.description')) }}
         {{ new_text("category", t('common.table.category')) }}
         {{ new_text("tags", t('common.table.tags')) }}

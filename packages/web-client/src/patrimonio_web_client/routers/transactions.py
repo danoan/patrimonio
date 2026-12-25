@@ -142,6 +142,7 @@ def _ledger_context(api: ApiClient, view: TxnView) -> dict[str, object]:
         "txns": txns,
         "total": total,
         "few_rows": FEW_ROWS,
+        "today": date.today().isoformat(),
         "view_query": view.query_string,
         "more_url": f"/transactions{next_view.query_string}",
         "pending_txns": api.pending_transactions(),
