@@ -357,8 +357,6 @@
     "status_pending": "pendente",
     "status_ok": "ok",
     "no_active_rules": "Nenhuma regra ativa.",
-    "active_section": "Ativos",
-    "finished_section": "Terminados",
     "rule_count": "{count} regra(s)",
     "config_modal_title": "Configurações da regra",
     "notes_label": "Nota",
@@ -367,7 +365,10 @@
     "fixed_expense_marker_tooltip": "Conta para o total de despesas fixas do casal",
     "group_by_label": "Agrupar por:",
     "group_by_none": "Nada",
-    "group_by_account": "Conta"
+    "group_by_account": "Conta",
+    "tab_active": "Ativos",
+    "tab_finished": "Terminados",
+    "no_finished_rules": "Nenhuma regra terminada."
   },
   "usd_events": {
     "col_fx": "Taxa",

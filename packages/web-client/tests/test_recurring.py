@@ -200,16 +200,12 @@ def test_finished_rule_appears_under_terminados(client: TestClient, storage: Sto
     )
     response = client.get("/recurring")
     assert response.status_code == 200
-    terminados_idx = response.text.index("Terminados")
-    ativos_idx = response.text.index("Ativos")
-    rule_idx = response.text.index("Finished Rule")
-    assert ativos_idx < response.text.index("Active Rule") < terminados_idx < rule_idx
     assert rule.id is not None
-    # Closed until asked for, saying how many there are.
-    finished = response.text.split('<details id="finished-rules"')[1].split("</details>")[0]
-    assert "Terminados (1)</summary>" in finished
+    active, finished = response.text.split('id="active-rules"')[1].split('id="finished-rules"')
+    assert "Active Rule" in active
+    assert "Finished Rule" not in active
     assert "Finished Rule" in finished
-    assert "Active Rule" not in finished
+    assert "Active Rule" not in finished.split("<dialog")[0]
 
 
 @pytest.mark.integration
@@ -504,5 +500,28 @@ def test_only_tables_with_rules_are_shown(client: TestClient, storage: Storage) 
     rule |= {"amount_str": "10", "installments": "3"}
     text = rules(client.post("/recurring", data=rule).text)
     assert text.count("<table>") == 1
-    assert "Ativos" in text
-    assert "Terminados" not in text
+    assert "Nenhuma regra ativa." not in text
+
+
+@pytest.mark.integration
+def test_each_sub_tab_has_the_categories_of_its_rules(client: TestClient, storage: Storage) -> None:
+    from patrimonio_core.schemas import RecurringRuleCreate
+    from patrimonio_core.services.recurring import create_rule
+
+    acc = _seed_account(storage, "CHIPS")
+    for category, end in (("Housing", None), ("Health", "2020-03")):
+        data = RecurringRuleCreate(
+            kind="fixed",
+            description=category,
+            to_account=acc.id,
+            amount_cents=100,
+            category=category,
+            start_period="2020-01",
+            end_period=end,
+        )
+        create_rule(data, storage)
+    active, finished = client.get("/transactions").text.split("data-category-filter-bar=")[1:]
+    assert 'data-category-chip="Housing"' in active
+    assert 'data-category-chip="Health"' not in active
+    assert 'data-category-chip="Health"' in finished
+    assert 'data-category-chip="Housing"' not in finished

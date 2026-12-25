@@ -37,18 +37,6 @@ if (hashTab) selectTab(hashGroup, hashTab);
 
 document.body.addEventListener("htmx:afterSwap", applyActiveTab);
 
-// What was opened (<details> with an id) stays open when its part of the page is replaced.
-// Toggle events do not bubble, hence the capture phase.
-const openDetails = new Set();
-document.addEventListener("toggle", (e) => {
-  if (e.target.matches("details[id]")) openDetails[e.target.open ? "add" : "delete"](e.target.id);
-}, true);
-document.body.addEventListener("htmx:afterSwap", () => {
-  document.querySelectorAll("details[id]").forEach((d) => {
-    if (openDetails.has(d.id)) d.open = true;
-  });
-});
-
 // Amounts are written as "1234,50" on leaving their field. What is typed is read as the server
 // does (patrimonio_core/money.py), half a cent rounded up, so that the field shows the amount
 // that will be saved. What is not an amount is left alone, and the server refuses it.
@@ -168,17 +156,19 @@ document.body.addEventListener("htmx:afterRequest", (e) => {
   form.reset();
 });
 
-// Category filter chips: multi-select OR filter over recurring-rule rows.
-// The chip bar lives outside the htmx-swapped #recurring-list, so selection
-// survives every post/skip/delete/inline-edit refresh; re-applied below.
+// Category filter chips: multi-select OR filter over the recurring rules in the element the bar
+// names. The bars live outside the htmx-swapped #recurring-list, so selection survives every
+// post/skip/delete/inline-edit refresh; re-applied below.
 function applyCategoryFilter() {
-  const bar = document.querySelector("[data-category-filter-bar]");
-  if (!bar) return;
-  const active = Array.from(bar.querySelectorAll(".chip.active")).map(
-    (chip) => chip.dataset.categoryChip
-  );
-  document.querySelectorAll("#recurring-list tr[data-category]").forEach((row) => {
-    row.style.display = active.length === 0 || active.includes(row.dataset.category) ? "" : "none";
+  document.querySelectorAll("[data-category-filter-bar]").forEach((bar) => {
+    const active = Array.from(bar.querySelectorAll(".chip.active")).map(
+      (chip) => chip.dataset.categoryChip
+    );
+    const rows = `${bar.dataset.categoryFilterBar} tr[data-category]`;
+    document.querySelectorAll(rows).forEach((row) => {
+      const shown = active.length === 0 || active.includes(row.dataset.category);
+      row.style.display = shown ? "" : "none";
+    });
   });
 }
 

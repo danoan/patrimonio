@@ -108,57 +108,57 @@
 
 {% if oob_banner %}{% include "partials/_pending_banner.html" %}{% endif %}
 <div id="recurring-list">
-  <div data-panel="list">
-    {% if active_rules %}
-    <div class="section-header">
-      <span class="section-title">{{ t('recurring_list.active_section') }}</span>
+  <div data-panel="active">
+    <div id="active-rules" data-panel="list">
+      {% if active_rules %}
+      {{ kind_subsections(active_rules) }}
+      {% else %}
+      <p style="color:var(--ink-muted);text-align:center;padding:2rem">{{ t('recurring_list.no_active_rules') }}</p>
+      {% endif %}
     </div>
-    {{ kind_subsections(active_rules) }}
-    {% else %}
-    <p style="color:var(--ink-muted);text-align:center;padding:2rem">{{ t('recurring_list.no_active_rules') }}</p>
-    {% endif %}
 
-    {% if finished_rules %}
-    <details id="finished-rules" style="margin-top:1.5rem">
-      <summary class="section-title" style="cursor:pointer">{{ t('recurring_list.finished_section') }} ({{ finished_rules | length }})</summary>
-      {{ kind_subsections(finished_rules) }}
-    </details>
-    {% endif %}
+    <div data-panel="by-account" hidden>
+      {% for group in account_groups %}
+      <details class="account-group">
+        <summary class="account-group__summary">
+          <span class="account-group__name">{{ account_codes.get(group.account, t('common.placeholder.external')) }}</span>
+          <span class="account-group__count">{{ t('recurring_list.rule_count', count=group.flows|length) }}</span>
+          <span class="account-group__total num {{ 'pos' if group.total_cents >= 0 else 'neg' }}">{{ group.total_cents | eur }}</span>
+        </summary>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ t('common.table.description') }}</th>
+                <th>{{ t('common.table.category') }}</th>
+                <th class="num">{{ t('common.table.amount') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for flow in group.flows %}
+              <tr>
+                <td>{{ flow.rule.description }}</td>
+                <td>{{ flow.rule.category or "—" }}</td>
+                <td class="num {{ 'pos' if flow.direction == 'in' else 'neg' }}">
+                  {{ '+' if flow.direction == 'in' else '−' }}{{ flow.rule.amount_cents | eur }}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      {% else %}
+      <p style="color:var(--ink-muted);text-align:center;padding:2rem">{{ t('recurring_list.no_active_rules') }}</p>
+      {% endfor %}
+    </div>
   </div>
 
-  <div data-panel="by-account" hidden>
-    {% for group in account_groups %}
-    <details class="account-group">
-      <summary class="account-group__summary">
-        <span class="account-group__name">{{ account_codes.get(group.account, t('common.placeholder.external')) }}</span>
-        <span class="account-group__count">{{ t('recurring_list.rule_count', count=group.flows|length) }}</span>
-        <span class="account-group__total num {{ 'pos' if group.total_cents >= 0 else 'neg' }}">{{ group.total_cents | eur }}</span>
-      </summary>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>{{ t('common.table.description') }}</th>
-              <th>{{ t('common.table.category') }}</th>
-              <th class="num">{{ t('common.table.amount') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for flow in group.flows %}
-            <tr>
-              <td>{{ flow.rule.description }}</td>
-              <td>{{ flow.rule.category or "—" }}</td>
-              <td class="num {{ 'pos' if flow.direction == 'in' else 'neg' }}">
-                {{ '+' if flow.direction == 'in' else '−' }}{{ flow.rule.amount_cents | eur }}
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </details>
+  <div id="finished-rules" data-panel="finished" hidden>
+    {% if finished_rules %}
+    {{ kind_subsections(finished_rules) }}
     {% else %}
-    <p style="color:var(--ink-muted);text-align:center;padding:2rem">{{ t('recurring_list.no_active_rules') }}</p>
-    {% endfor %}
+    <p style="color:var(--ink-muted);text-align:center;padding:2rem">{{ t('recurring_list.no_finished_rules') }}</p>
+    {% endif %}
   </div>
 </div>

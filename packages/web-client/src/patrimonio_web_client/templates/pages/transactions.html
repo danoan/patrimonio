@@ -1,4 +1,14 @@
 {% extends "base.html" %}
+{% macro category_chips(categories, rows_of) %}
+{% if categories %}
+<div class="chip-bar" data-category-filter-bar="{{ rows_of }}">
+  <span class="chip-bar__label">{{ t('recurring.category_filter_label') }}</span>
+  {% for cat in categories %}
+  <button type="button" class="chip" data-category-chip="{{ cat }}">{{ cat }}</button>
+  {% endfor %}
+</div>
+{% endif %}
+{% endmacro %}
 {% block title %}{{ t('transactions.page_title') }}{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ t('transactions.heading') }}</h1>
@@ -15,24 +25,25 @@
 </section>
 
 <section data-panel="recurring" hidden>
-  <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:1.25rem;flex-wrap:wrap">
-    <div data-tab-group style="display:flex;align-items:center;gap:0.5rem;margin-right:auto">
+  <div data-tab-group class="tab-bar">
+    <button type="button" class="tab-btn active" data-tab="active">{{ t('recurring_list.tab_active') }}</button>
+    <button type="button" class="tab-btn" data-tab="finished">{{ t('recurring_list.tab_finished') }}</button>
+    <div style="margin:0 0 0.5rem auto;display:flex;gap:0.5rem">
+      <button type="button" class="btn btn--secondary btn--small" hx-get="/recurring/apply/modal" hx-target="#apply-modal-container" hx-swap="innerHTML">{{ t('recurring.apply_button') }}</button>
+      <button type="button" class="btn btn--primary btn--small" data-modal-open="new-rule-modal">{{ t('recurring.new_rule_button') }}</button>
+    </div>
+  </div>
+
+  {# Outside the list, so that what is chosen here stays when the list is loaded again. #}
+  <div data-panel="active">
+    <div data-tab-group style="display:flex;align-items:center;gap:0.5rem;margin-bottom:1.25rem">
       <span class="chip-bar__label">{{ t('recurring_list.group_by_label') }}</span>
       <button type="button" class="btn btn--secondary btn--small active" data-tab="list">{{ t('recurring_list.group_by_none') }}</button>
       <button type="button" class="btn btn--secondary btn--small" data-tab="by-account">{{ t('recurring_list.group_by_account') }}</button>
     </div>
-    <button type="button" class="btn btn--secondary" hx-get="/recurring/apply/modal" hx-target="#apply-modal-container" hx-swap="innerHTML">{{ t('recurring.apply_button') }}</button>
-    <button type="button" class="btn btn--primary" data-modal-open="new-rule-modal">{{ t('recurring.new_rule_button') }}</button>
+    <div data-panel="list">{{ category_chips(active_categories, "#active-rules") }}</div>
   </div>
-
-  {% if categories %}
-  <div class="chip-bar" data-panel="list" data-category-filter-bar>
-    <span class="chip-bar__label">{{ t('recurring.category_filter_label') }}</span>
-    {% for cat in categories %}
-    <button type="button" class="chip" data-category-chip="{{ cat }}">{{ cat }}</button>
-    {% endfor %}
-  </div>
-  {% endif %}
+  <div data-panel="finished" hidden>{{ category_chips(finished_categories, "#finished-rules") }}</div>
 
   {% include "partials/_recurring_list.html" %}
 </section>

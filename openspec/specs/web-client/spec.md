@@ -440,16 +440,6 @@ The entries SHALL be limited with one click to those of last month or of the cur
 - WHEN "Current month" is chosen
 - THEN the table says that there are no entries in these dates
 
-### Requirement: Finished rules on request
-
-Finished recurring rules SHALL be hidden behind a title that says how many there are, and shown when it is clicked. They SHALL then stay shown while rules are changed.
-
-#### Scenario: Editing a finished rule
-
-- GIVEN two finished rules, shown after a click on "Finished (2)"
-- WHEN the category of one of them is changed
-- THEN they are still shown
-
 ### Requirement: Split by month
 
 The period of the split SHALL be chosen in the same way as that of the entries: last month, current month or custom dates, of which both are needed. The current month SHALL be used when the page is opened, so there is always a choice in use.
@@ -468,3 +458,19 @@ The amounts of a person shown in both the split and the table of people SHALL ha
 
 - WHEN the split page is opened in English
 - THEN its table has the columns "Gross Salary", "Net before PAS", "PAS" and "Net Salary"
+
+### Requirement: Active and finished rules
+
+The recurring rules SHALL be divided into two tabs: active, shown first, and finished. The one open SHALL stay open when a rule is changed. Each one SHALL be filtered by the categories of its own rules, and say so when it has none.
+
+#### Scenario: Editing a finished rule
+
+- GIVEN the tab of finished rules is open
+- WHEN the category of one of them is changed
+- THEN the same tab is still open
+
+#### Scenario: Filtering the active rules
+
+- GIVEN the active rules are limited to a category
+- WHEN the tab of finished rules is opened
+- THEN all the finished rules are shown

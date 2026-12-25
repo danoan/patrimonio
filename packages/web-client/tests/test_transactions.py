@@ -55,7 +55,7 @@ def test_get_transactions_page(client: TestClient, storage: Storage) -> None:
     assert response.status_code == 200
     assert '<h1 class="page-title">Lançamentos</h1>' in response.text
     tabs = re.findall(r'data-tab="([\w-]+)"', response.text)
-    assert tabs == ["entries", "recurring", "list", "by-account"]
+    assert tabs == ["entries", "recurring", "active", "finished", "list", "by-account"]
     assert 'href="/recurring"' not in response.text
 
 

@@ -357,8 +357,6 @@
     "status_pending": "pending",
     "status_ok": "ok",
     "no_active_rules": "No active rules.",
-    "active_section": "Active",
-    "finished_section": "Finished",
     "rule_count": "{count} rule(s)",
     "config_modal_title": "Rule settings",
     "notes_label": "Note",
@@ -367,7 +365,10 @@
     "fixed_expense_marker_tooltip": "Counts toward the couple's fixed expenses total",
     "group_by_label": "Group by:",
     "group_by_none": "None",
-    "group_by_account": "Account"
+    "group_by_account": "Account",
+    "tab_active": "Active",
+    "tab_finished": "Finished",
+    "no_finished_rules": "No finished rules."
   },
   "usd_events": {
     "col_fx": "Rate",
