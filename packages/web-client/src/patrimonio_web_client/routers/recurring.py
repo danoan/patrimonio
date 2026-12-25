@@ -6,7 +6,12 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from patrimonio_core.models import Account, RecurringRule
 from patrimonio_core.money import cents_to_input, fmt_eur
 from patrimonio_core.periods import current_period
-from patrimonio_core.schemas import PeriodInput, RecurringRuleCreate, RecurringRuleUpdate
+from patrimonio_core.schemas import (
+    PeriodInput,
+    PostPendingInput,
+    RecurringRuleCreate,
+    RecurringRuleUpdate,
+)
 from patrimonio_web_client.api import ApiClient, ApiDep, ApiRefusedError
 from patrimonio_web_client.forms import (
     MONEY,
@@ -99,14 +104,34 @@ def create_rule(
 
 
 @router.get("/apply/modal", response_class=HTMLResponse)
-def apply_modal(request: Request, api: ApiDep) -> HTMLResponse:
-    context = {"options": api.apply_options()}
+def apply_modal(request: Request, api: ApiDep, period: str | None = None) -> HTMLResponse:
+    """The rules to post for a month: at first, the earliest one that has any."""
+    options = api.apply_options()
+    period = period or next((o.period for o in options if o.pending_count), options[0].period)
+    overview = api.recurring_overview(period)
+    pending = [rule for rule in overview.active_rules if rule.id in overview.pending_ids]
+    context = {
+        "options": options,
+        "period": period,
+        "rules": sorted(pending, key=lambda rule: rule.day_of_month),
+        "account_names": {a.id: a.name for a in api.accounts(active_only=False)},
+    }
     return templates.TemplateResponse(request, "partials/_apply_modal.html", context)
 
 
-@router.post("/post-all", response_class=HTMLResponse)
-def post_all_rules(request: Request, period: Annotated[str, Form()], api: ApiDep) -> HTMLResponse:
-    api.post_pending_rules(PeriodInput(period=period))
+@router.post("/post-pending", response_class=HTMLResponse)
+def post_pending_rules(
+    request: Request,
+    api: ApiDep,
+    period: Annotated[str, Form()],
+    listed: Annotated[list[int], Form()],
+    amount_str: Annotated[list[str], Form()],
+    rule: Annotated[list[int], Form()],
+) -> HTMLResponse:
+    """Post the ticked rules (`rule`). `listed` has all those shown, in the order of the amounts."""
+    typed = dict(zip(listed, amount_str, strict=True))
+    amounts = {rule_id: cents(typed[rule_id]) for rule_id in rule}
+    api.post_pending_rules(PostPendingInput(period=period, amounts=amounts))
     return _render_list(request, api, entries_changed=True)
 
 

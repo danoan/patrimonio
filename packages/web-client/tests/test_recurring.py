@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from patrimonio_core.models import Account, Setting
-from patrimonio_core.periods import current_period
+from patrimonio_core.periods import current_period, shift_period
 from patrimonio_core.services.recurring import pending_for_period, require_rule
 from patrimonio_core.storage import Storage
 
@@ -12,6 +12,14 @@ from patrimonio_core.storage import Storage
 def _seed_account(storage: Storage, code: str) -> Account:
     a = Account(code=code, name=code, tier="immediate", opening_cents=0, opening_date="2024-01-01")
     return storage.accounts.save(a)
+
+
+def _all_pending(client: TestClient, period: str) -> dict[str, object]:
+    """What the posting dialog sends when nothing was changed in it."""
+    dialog = client.get(f"/recurring/apply/modal?period={period}").text
+    ids = re.findall(r'name="listed" value="(\d+)"', dialog)
+    amounts = re.findall(r'name="amount_str" value="([^"]+)"', dialog)
+    return {"period": period, "listed": ids, "rule": ids, "amount_str": amounts}
 
 
 @pytest.mark.integration
@@ -86,7 +94,7 @@ def test_post_all_pending_rules(client: TestClient, storage: Storage) -> None:
     )
 
     period = "2024-06"
-    response = client.post("/recurring/post-all", data={"period": period})
+    response = client.post("/recurring/post-pending", data=_all_pending(client, period))
     assert response.status_code == 200
     assert "Rent" in response.text
     assert not any(r.id in {rule1.id, rule2.id} for r in pending_for_period(period, storage))
@@ -414,26 +422,50 @@ def test_config_modal_edit_missing_rule_404(client: TestClient) -> None:
 
 
 @pytest.mark.integration
-def test_apply_modal_lists_three_months_and_marks_applied(
+def test_posting_dialog_lists_the_pending_rules_of_a_month(
     client: TestClient, storage: Storage
 ) -> None:
-    from patrimonio_core.schemas import RecurringRuleCreate
-    from patrimonio_core.services.recurring import create_rule, post_all_pending
+    acc = _seed_account(storage, "POST")
+    rule = {"kind": "fixed", "amount_str": "80"}
+    client.post("/recurring", data=rule | {"description": "Salary", "to_account": acc.id})
+    late = {"description": "Rent", "from_account": acc.id, "day_of_month": "20"}
+    client.post("/recurring", data=rule | late)
+    this_period, following = current_period(), shift_period(current_period(), 1)
 
-    acc = _seed_account(storage, "APPLY")
-    create_rule(
-        RecurringRuleCreate(
-            kind="fixed", description="Income", to_account=acc.id, amount_cents=80000
-        ),
-        storage,
-    )
-    this_period = current_period()
-    post_all_pending(this_period, storage)
+    dialog = client.get("/recurring/apply/modal").text
+    assert re.findall(r">(\d{4}-\d\d) \((\d+)\)<", dialog)[0] == (this_period, "2")
+    assert dialog.index("Salary") < dialog.index("Rent")  # by day
+    assert re.findall(r'data-flow="(\w+)"', dialog) == ["in", "out"]
+    assert dialog.count('value="80,00"') == 2
 
-    text = client.get("/recurring/apply/modal").text
-    assert text.count('name="period"') == 3
-    assert text.count("disabled") == 1  # only the already-applied current month
-    assert f'value="{this_period}"' in text
+    client.post("/recurring/post-pending", data=_all_pending(client, this_period))
+    dialog = client.get("/recurring/apply/modal").text  # nothing left this month: the next one
+    assert f'name="period" value="{following}"' in dialog
+    dialog = client.get(f"/recurring/apply/modal?period={this_period}").text
+    assert f"Nada pendente em {this_period}." in dialog
+    assert 'type="submit"' not in dialog
+
+
+@pytest.mark.integration
+def test_posting_the_ticked_rules_with_their_amounts(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "TICK")
+    for name in ("Rent", "Electricity", "Gym"):
+        rule = {"kind": "fixed", "description": name, "from_account": acc.id, "amount_str": "10"}
+        client.post("/recurring", data=rule)
+    ids = {rule.description: rule.id for rule in storage.recurring_rules.all()}
+    form: dict[str, object] = {
+        "period": current_period(),
+        "listed": [ids["Rent"], ids["Electricity"], ids["Gym"]],
+        "amount_str": ["10,00", "95,5", "not read, as it is not ticked"],
+        "rule": [ids["Rent"], ids["Electricity"]],
+    }
+    refused = client.post("/recurring/post-pending", data=form | {"rule": [ids["Gym"]]})
+    assert refused.status_code == 422
+    page = client.post("/recurring/post-pending", data=form)
+    assert "1 regra(s) pendente(s)" in page.text
+    assert page.headers["HX-Trigger"] == "entries-changed"
+    posted = {txn.comment: txn.amount_cents for txn in storage.txns.all()}
+    assert posted == {"Rent": 10_00, "Electricity": 95_50}
 
 
 @pytest.mark.integration
@@ -455,7 +487,7 @@ def test_apply_next_month_posts_only_that_month(client: TestClient, storage: Sto
     )
     upcoming = next_period(current_period())
 
-    response = client.post("/recurring/post-all", data={"period": upcoming})
+    response = client.post("/recurring/post-pending", data=_all_pending(client, upcoming))
     assert response.status_code == 200
     txn = next(x for x in storage.txns.all() if x.recurring_id == rule.id)
     assert txn.date.startswith(upcoming)
@@ -484,7 +516,7 @@ def test_applying_rules_updates_the_notice_and_the_entries(
     assert tabs.count('id="pending-banner"') == 0
     assert 'hx-trigger="entries-changed from:body"' in tabs
 
-    applied = client.post("/recurring/post-all", data={"period": current_period()})
+    applied = client.post("/recurring/post-pending", data=_all_pending(client, current_period()))
     assert 'id="pending-banner" hx-swap-oob="true"></div>' in applied.text
     assert applied.headers["HX-Trigger"] == "entries-changed"
 

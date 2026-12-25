@@ -109,6 +109,12 @@ def test_recurring_rules(api: TestClient) -> None:
     options = api.get("/recurring-rules/apply-options").json()
     assert [o["pending_count"] for o in options] == [0, 0, 1]
     last = {"period": options[-1]["period"]}
+    rule_id = int(url.rsplit("/", 1)[1])
+    path = "/recurring-rules/post-pending"
+    nothing: dict[str, int] = {}
+    assert api.post(path, json=last | {"amounts": nothing}).json() == []
+    assert api.post(path, json=last | {"amounts": {str(rule_id): 0}}).status_code == 422
+    assert api.post(path, json=last | {"amounts": {str(rule_id + 9): 100}}).status_code == 422
     assert len(api.post("/recurring-rules/post-pending", json=last).json()) == 1
     assert api.post(f"{url}/finish").json()["end_period"] == options[-1]["period"]
     assert api.post(f"{url}/finish").status_code == 422

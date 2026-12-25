@@ -86,7 +86,7 @@ id="{{ prefix }}-{{ name }}" name="{{ name }}" aria-describedby="{{ prefix }}-{{
     </div>
   </div>
 
-  <div class="modal__actions">
+  <div class="modal__actions modal__actions--sticky">
     <button type="button" class="btn btn--secondary" data-modal-close>{{ t('common.actions.cancel') }}</button>
     <button type="button" class="btn btn--secondary" data-panel="{{ prefix }}-payment" data-open-tab="{{ prefix }}-schedule">{{ t('rule_form.next') }}</button>
     <button type="button" class="btn btn--secondary" data-panel="{{ prefix }}-schedule" data-open-tab="{{ prefix }}-details" hidden>{{ t('rule_form.next') }}</button>

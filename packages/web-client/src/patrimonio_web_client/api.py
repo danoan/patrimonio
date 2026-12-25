@@ -49,6 +49,7 @@ from patrimonio_core.schemas import (
     PersonCreate,
     PersonUpdate,
     PfuInput,
+    PostPendingInput,
     PriceInput,
     RecurringRuleCreate,
     RecurringRuleUpdate,
@@ -218,8 +219,9 @@ class ApiClient:
 
     # --- Recurring rules ---
 
-    def recurring_overview(self) -> RecurringOverview:
-        return self._call(RecurringOverview, "GET", "/recurring-rules/overview")
+    def recurring_overview(self, period: str | None = None) -> RecurringOverview:
+        """What is pending is that of the period (default: the current month)."""
+        return self._call(RecurringOverview, "GET", "/recurring-rules/overview", period=period)
 
     def recurring_rule(self, rule_id: int) -> RecurringRule:
         return self._call(RecurringRule, "GET", f"/recurring-rules/{rule_id}")
@@ -236,7 +238,7 @@ class ApiClient:
     def apply_options(self) -> list[ApplyOption]:
         return self._call(list[ApplyOption], "GET", "/recurring-rules/apply-options")
 
-    def post_pending_rules(self, data: PeriodInput) -> list[RecurringEvent]:
+    def post_pending_rules(self, data: PostPendingInput) -> list[RecurringEvent]:
         return self._call(list[RecurringEvent], "POST", "/recurring-rules/post-pending", data)
 
     def post_recurring_rule(self, rule_id: int, data: PeriodInput) -> RecurringEvent:

@@ -49,7 +49,8 @@
     "instrument_not_found": "Instrumento não encontrado",
     "finished": "Regra terminada",
     "show_more": "Mostrar mais ({count})",
-    "show_less": "Mostrar menos"
+    "show_less": "Mostrar menos",
+    "posted": "Lançado"
   },
   "locale": {
     "name": "Português (Brasil)",
@@ -126,7 +127,6 @@
   },
   "recurring": {
     "pending_banner": "⏳ {count} regra(s) pendente(s) para {period}.",
-    "post_all_button": "Lançar todas",
     "type_label": "Tipo",
     "amount_label": "Valor (€)",
     "day_label": "Dia",
@@ -136,11 +136,7 @@
     "new_rule_button": "+ Nova regra recorrente",
     "new_rule_modal_title": "Nova regra recorrente",
     "category_filter_label": "Categorias:",
-    "apply_button": "Aplicar recorrentes",
-    "apply_modal_title": "Aplicar recorrentes",
-    "apply_modal_question": "Qual mês você quer aplicar?",
-    "apply_already_applied": "Já aplicado",
-    "apply_pending_count": "{count} pendente(s)"
+    "apply_button": "Lançar recorrentes"
   },
   "accounts": {
     "page_title": "Contas — Patrimônio",
@@ -445,5 +441,16 @@
     "with_entries": "Remover regra e lançamentos",
     "rule_only_hint": "Só a regra: os lançamentos ficam, e os saldos não mudam.",
     "with_entries_hint": "Regra e lançamentos: eles saem de todos os meses, e os saldos mudam. Isto não pode ser desfeito."
+  },
+  "posting": {
+    "title": "Lançar regras recorrentes",
+    "month_tooltip": "{count} pendente(s)",
+    "all": "Todas",
+    "amount_tooltip": "Pode ser mudado só para este mês: a regra mantém o seu valor.",
+    "nothing": "Nada pendente em {period}.",
+    "out": "Saídas",
+    "between": "Entre contas",
+    "unticked_hint": "As não marcadas continuam pendentes.",
+    "in": "Entradas"
   }
 }

@@ -2,7 +2,12 @@ from fastapi import APIRouter
 
 from patrimonio_core.models import ApplyOption, RecurringEvent, RecurringOverview, RecurringRule
 from patrimonio_core.periods import current_period
-from patrimonio_core.schemas import PeriodInput, RecurringRuleCreate, RecurringRuleUpdate
+from patrimonio_core.schemas import (
+    PeriodInput,
+    PostPendingInput,
+    RecurringRuleCreate,
+    RecurringRuleUpdate,
+)
 from patrimonio_core.services import recurring
 from patrimonio_web_api.dependencies import StorageDep
 
@@ -35,8 +40,11 @@ def list_apply_options(storage: StorageDep) -> list[ApplyOption]:
 
 
 @router.post("/post-pending")
-def post_pending(data: PeriodInput, storage: StorageDep) -> list[RecurringEvent]:
-    return recurring.post_all_pending(data.period, storage)
+def post_pending(data: PostPendingInput, storage: StorageDep) -> list[RecurringEvent]:
+    """All the pending rules of the month, or those chosen, with their amounts for that month."""
+    if data.amounts is None:
+        return recurring.post_all_pending(data.period, storage)
+    return recurring.post_chosen(data.period, data.amounts, storage)
 
 
 @router.get("/{rule_id}")

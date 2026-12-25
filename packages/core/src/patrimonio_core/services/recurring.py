@@ -95,16 +95,19 @@ def _require_not_acted_on(rule_id: int, period: str, storage: Storage) -> None:
         raise DomainError(f"Rule {rule_id} already acted on for period {period}")
 
 
-def post_rule(rule_id: int, period: str, storage: Storage) -> RecurringEvent:
-    """Create txn + event; snapshot amount at post time."""
+def post_rule(
+    rule_id: int, period: str, storage: Storage, amount_cents: int | None = None
+) -> RecurringEvent:
+    """Create txn + event, with the amount of the rule unless this month has another."""
     rule = require_rule(rule_id, storage)
+    amount_cents = amount_cents or rule.amount_cents
     _require_not_acted_on(rule_id, period, storage)
     txn = storage.txns.save(
         Txn(
             date=f"{period}-{min(rule.day_of_month, 28):02d}",
             from_account=rule.from_account,
             to_account=rule.to_account,
-            amount_cents=rule.amount_cents,
+            amount_cents=amount_cents,
             category=rule.category,
             comment=rule.description,
             tags=rule.tags,
@@ -116,7 +119,7 @@ def post_rule(rule_id: int, period: str, storage: Storage) -> RecurringEvent:
             rule_id=rule_id,
             period=period,
             status="posted",
-            amount_cents=rule.amount_cents,
+            amount_cents=amount_cents,
             txn_id=txn.id,
         )
     )
@@ -126,6 +129,19 @@ def post_all_pending(period: str, storage: Storage) -> list[RecurringEvent]:
     """Post every rule still pending for the period, in day-of-month order."""
     pending = sorted(pending_for_period(period, storage), key=lambda r: r.day_of_month)
     return [post_rule(rule.id, period, storage) for rule in pending]
+
+
+def post_chosen(period: str, amounts: dict[int, int], storage: Storage) -> list[RecurringEvent]:
+    """Post some of the pending rules, each with its amount for this month: `{rule_id: cents}`.
+
+    The others stay pending. Nothing is posted if one of them is not pending.
+    """
+    pending = {rule.id: rule for rule in pending_for_period(period, storage)}
+    for rule_id in amounts:
+        if rule_id not in pending:
+            raise DomainError(f"Rule {rule_id} is not pending for period {period}")
+    in_order = sorted(amounts, key=lambda rule_id: pending[rule_id].day_of_month)
+    return [post_rule(rule_id, period, storage, amounts[rule_id]) for rule_id in in_order]
 
 
 def skip_rule(rule_id: int, period: str, storage: Storage) -> RecurringEvent:

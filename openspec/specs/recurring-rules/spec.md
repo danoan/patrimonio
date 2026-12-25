@@ -143,3 +143,13 @@ Finishing a rule SHALL make the current month its last one, and skip that month 
 - GIVEN the current month is `2026-05`, and a rule posted for `2026-07`
 - WHEN the rule is finished
 - THEN its last month is `2026-07`
+
+### Requirement: Posting some of the pending rules
+
+It SHALL be possible to post some of the pending rules of a month at once, each with an amount for that month. The rules keep their own amounts, and those left out stay pending. If one of them is not pending, nothing SHALL be posted.
+
+#### Scenario: A higher bill
+
+- GIVEN a pending rule of 92,00 €
+- WHEN it is posted for `2026-03` with 95,50 €
+- THEN the transaction is of 95,50 €, and the rule is still of 92,00 €

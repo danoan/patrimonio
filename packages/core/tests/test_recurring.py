@@ -18,6 +18,7 @@ from patrimonio_core.services.recurring import (
     list_rules,
     pending_for_period,
     post_all_pending,
+    post_chosen,
     post_rule,
     rules_by_status,
     skip_rule,
@@ -872,3 +873,28 @@ def test_finish_rule_not_started_is_refused(storage: Storage) -> None:
     with pytest.raises(DomainError, match="not started"):
         finish_rule(rule.id, storage)
     assert list_rules(storage)[0].end_period is None
+
+
+@pytest.mark.unit
+def test_post_chosen_leaves_the_others_pending(storage: Storage) -> None:
+    account_id = _make_account(storage).id
+    usual, other_amount, left_out = (_make_rule(storage, account_id) for _ in range(3))
+    period = current_period()
+    amounts = {usual.id: usual.amount_cents, other_amount.id: 95_50}
+    post_chosen(period, amounts, storage)
+    assert {t.recurring_id: t.amount_cents for t in storage.txns.all()} == amounts
+    events = storage.recurring_events.for_period(period)
+    assert {e.rule_id: e.amount_cents for e in events} == amounts
+    assert [r.id for r in pending_for_period(period, storage)] == [left_out.id]
+    assert {r.amount_cents for r in list_rules(storage)} == {usual.amount_cents}
+
+
+@pytest.mark.unit
+def test_post_chosen_posts_nothing_if_one_is_not_pending(storage: Storage) -> None:
+    account_id = _make_account(storage).id
+    pending, posted = _make_rule(storage, account_id), _make_rule(storage, account_id)
+    period = current_period()
+    post_rule(posted.id, period, storage)
+    with pytest.raises(DomainError, match="not pending"):
+        post_chosen(period, {pending.id: 100, posted.id: 100}, storage)
+    assert len(storage.txns.all()) == 1

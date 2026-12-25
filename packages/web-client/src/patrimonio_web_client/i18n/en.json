@@ -49,7 +49,8 @@
     "instrument_not_found": "Instrument not found",
     "finished": "Rule finished",
     "show_more": "Show more ({count})",
-    "show_less": "Show less"
+    "show_less": "Show less",
+    "posted": "Posted"
   },
   "locale": {
     "name": "English",
@@ -126,7 +127,6 @@
   },
   "recurring": {
     "pending_banner": "⏳ {count} pending rule(s) for {period}.",
-    "post_all_button": "Post all",
     "type_label": "Type",
     "amount_label": "Amount (€)",
     "day_label": "Day",
@@ -136,11 +136,7 @@
     "new_rule_button": "+ New recurring rule",
     "new_rule_modal_title": "New recurring rule",
     "category_filter_label": "Categories:",
-    "apply_button": "Apply recurring",
-    "apply_modal_title": "Apply recurring",
-    "apply_modal_question": "Which month do you want to apply?",
-    "apply_already_applied": "Already applied",
-    "apply_pending_count": "{count} pending"
+    "apply_button": "Post recurring rules"
   },
   "accounts": {
     "page_title": "Accounts — Patrimônio",
@@ -445,5 +441,16 @@
     "with_entries": "Remove rule and entries",
     "rule_only_hint": "Only the rule: its entries stay, and balances do not change.",
     "with_entries_hint": "Rule and entries: they are removed from every month, and balances change. This cannot be undone."
+  },
+  "posting": {
+    "title": "Post recurring rules",
+    "month_tooltip": "{count} pending",
+    "all": "All",
+    "amount_tooltip": "Can be changed for this month only: the rule keeps its own amount.",
+    "nothing": "Nothing pending in {period}.",
+    "out": "Out",
+    "between": "Between accounts",
+    "unticked_hint": "Those not ticked stay pending.",
+    "in": "In"
   }
 }

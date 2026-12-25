@@ -37,10 +37,10 @@ if (hashTab) selectTab(hashGroup, hashTab);
 
 document.body.addEventListener("htmx:afterSwap", applyActiveTab);
 
-// Amounts are written as "1234,50" on leaving their field. What is typed is read as the server
-// does (patrimonio_core/money.py), half a cent rounded up, so that the field shows the amount
-// that will be saved. What is not an amount is left alone, and the server refuses it.
-function formatAmount(typed) {
+// What is typed as an amount, in cents, or null if it is not an amount. It is read as the server
+// does (patrimonio_core/money.py), half a cent rounded up. Whole cents: floating point numbers
+// would lose some.
+function centsOf(typed) {
   let text = typed.trim();
   const grouped = /^-?\d{1,3}(?:([\s.,])\d{3})(?:\1\d{3})*([.,]\d*)?$/.exec(text);
   if (grouped) {
@@ -49,11 +49,19 @@ function formatAmount(typed) {
     if (!isDecimal) text = text.replaceAll(sep, "");
   }
   const amount = /^(-?)(\d+)(?:[.,](\d*))?$/.exec(text);
-  if (!amount) return typed;
+  if (!amount) return null;
   const [, sign, units, decimals = ""] = amount;
-  // Whole cents: floating point numbers would lose some.
   const cents = BigInt(units + decimals.slice(0, 2).padEnd(2, "0")) + (decimals[2] >= "5" ? 1n : 0n);
-  return `${sign}${cents / 100n},${String(cents % 100n).padStart(2, "0")}`;
+  return sign ? -cents : cents;
+}
+
+// Amounts are written as "1234,50" on leaving their field, so that it shows the amount that will
+// be saved. What is not an amount is left alone, and the server refuses it.
+function formatAmount(typed) {
+  const cents = centsOf(typed);
+  if (cents === null) return typed;
+  const size = cents < 0n ? -cents : cents;
+  return `${typed.trim().startsWith("-") ? "-" : ""}${size / 100n},${String(size % 100n).padStart(2, "0")}`;
 }
 
 document.addEventListener("blur", (e) => {
@@ -178,6 +186,41 @@ document.addEventListener("invalid", (e) => {
   if (form?.querySelector(":invalid") !== e.target) return;
   openTab(e.target.closest("[data-panel]").dataset.panel);
 }, true);
+
+// Recurring rules to post (data-posting): the sums, and the number in the button, are those of the
+// ticked ones.
+const inEuros = (cents) =>
+  (Number(cents) / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+
+function showPostingSums(form) {
+  const sums = { in: 0n, out: 0n, between: 0n };
+  const rows = [...form.querySelectorAll("tr[data-flow]")];
+  const ticked = rows.filter((row) => row.querySelector("[name=rule]").checked);
+  if (!rows.length) return;
+  rows.forEach((row) => row.classList.toggle("row--off", !ticked.includes(row)));
+  ticked.forEach((row) => {
+    sums[row.dataset.flow] += centsOf(row.querySelector("[name=amount_str]").value) ?? 0n;
+  });
+  form.querySelectorAll("[data-sum]").forEach((e) => { e.textContent = inEuros(sums[e.dataset.sum]); });
+  form.querySelector("[data-count]").textContent = ticked.length;
+  form.querySelector("[type=submit]").disabled = ticked.length === 0;
+  const all = form.querySelector("[data-check-all]");
+  all.checked = ticked.length === rows.length;
+  all.indeterminate = ticked.length > 0 && !all.checked;
+}
+
+document.addEventListener("input", (e) => {
+  const form = e.target.closest("[data-posting]");
+  if (!form) return;
+  if (e.target.matches("[data-check-all]")) {
+    form.querySelectorAll("[name=rule]").forEach((box) => { box.checked = e.target.checked; });
+  }
+  showPostingSums(form);
+});
+
+document.body.addEventListener("htmx:afterSwap", (e) => {
+  e.target.querySelectorAll("[data-posting]").forEach(showPostingSums);
+});
 
 // Tables that show a few rows at first, and more with the button in the last one (data-few-rows).
 // Those with category chips only show the rows of the chosen categories: any of them, or all if

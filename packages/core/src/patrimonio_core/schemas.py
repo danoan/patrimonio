@@ -227,6 +227,12 @@ class PeriodInput(_Input):
     period: Period
 
 
+class PostPendingInput(PeriodInput):
+    """The pending rules to post, by id, each with its amount for that month. None: all of them."""
+
+    amounts: dict[int, PositiveCents] | None = None
+
+
 class InstrumentCreate(_Input):
     ticker: Ticker
     name: OptionalText = None

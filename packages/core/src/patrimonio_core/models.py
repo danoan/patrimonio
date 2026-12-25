@@ -235,10 +235,6 @@ class ApplyOption(BaseModel):
     period: str
     pending_count: int
 
-    @property
-    def applied(self) -> bool:
-        return self.pending_count == 0
-
 
 class AccountRuleFlow(BaseModel):
     rule: RecurringRule
