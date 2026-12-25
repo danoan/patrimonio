@@ -224,16 +224,12 @@
     "heading": "Couple's split"
   },
   "split": {
-    "person_net_hint": "Net income (net before taxes − tax), before splitting fixed costs.",
+    "person_net_hint": "Net salary (net before PAS − PAS), before splitting fixed costs.",
     "pct_of_total": "{pct} of total",
     "joint_income": "Joint income",
     "fixed_costs_hint": "Sum of entries in the selected range carrying the fixed-expense tag configured in Settings.",
     "pct_of_joint_income": "{pct} of joint income",
     "col_person": "Person",
-    "col_gross": "Gross",
-    "col_net_before_taxes": "Net before taxes",
-    "col_withholding": "Tax",
-    "col_net": "Net",
     "col_contribution": "Contribution",
     "col_personal": "Personal",
     "col_proportion": "Proportion",

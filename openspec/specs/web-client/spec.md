@@ -459,3 +459,12 @@ The period of the split SHALL be chosen in the same way as that of the entries: 
 - GIVEN it is March 2026
 - WHEN "Last month" is chosen
 - THEN the fixed costs are those from 2026-02-01 to 2026-02-28
+
+### Requirement: Same names in the split
+
+The amounts of a person shown in both the split and the table of people SHALL have the same names and tooltips.
+
+#### Scenario: In English
+
+- WHEN the split page is opened in English
+- THEN its table has the columns "Gross Salary", "Net before PAS", "PAS" and "Net Salary"

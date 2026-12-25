@@ -151,6 +151,12 @@ def test_division_with_people(client: TestClient, storage: Storage) -> None:
     response = client.get("/division")
     assert response.status_code == 200
     assert "Daniel" in response.text
+    # The columns have the names, and the tooltips, of the table of people.
+    names = r'<th class="num"( title="[^"]+")>([^<]+)</th>'
+    household = re.findall(names, client.get("/settings").text.split('id="salaries"')[1])
+    split = re.findall(names, response.text)
+    assert len(split) == 4
+    assert set(split) <= set(household)
 
 
 @pytest.mark.integration
