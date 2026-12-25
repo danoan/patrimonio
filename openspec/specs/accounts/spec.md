@@ -4,6 +4,11 @@
 
 The household's accounts, what each one holds, and how those that follow the market are valued.
 
+Known gap, not intended behavior, to be settled by a change:
+
+- The web pages show the amounts of every account in euros, whatever its currency. The CLI shows
+  dollars as dollars.
+
 ## Requirements
 
 ### Requirement: Account details
@@ -33,13 +38,24 @@ The balance of an account without valuations SHALL be computed, never stored: op
 
 ### Requirement: Balance from a valuation
 
-For an account with recorded valuations, the balance SHALL be the one of the latest month recorded, whatever the ledger says.
+An account SHALL count as valued while it has at least one recorded valuation. Nothing else marks it as such: any account can be valued, whatever its type or tier. Its balance is then the one of the latest month recorded, whatever the ledger says, and transactions do not change it until another valuation is recorded.
 
 #### Scenario: An investment that gained value
 
 - GIVEN an account that received 1 000,00 €
 - WHEN a balance of 1 100,00 € is recorded for this month
 - THEN its balance is 1 100,00 €
+
+#### Scenario: A deposit after the valuation
+
+- GIVEN an account with a valuation of 1 100,00 € for this month
+- WHEN it receives 200,00 €
+- THEN its balance is still 1 100,00 €
+
+#### Scenario: No valuation yet
+
+- GIVEN an account of type `variable` without valuations
+- THEN its balance comes from the ledger
 
 #### Scenario: The valuation is deleted
 

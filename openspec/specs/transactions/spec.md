@@ -4,6 +4,11 @@
 
 The ledger: every movement of money, and the follow-up of those that expect something in return, such as money lent.
 
+Known gap, not intended behavior, to be settled by a change:
+
+- A transaction or a recurring rule between accounts in different currencies is accepted, with the
+  same amount for both: 50,00 € sent to an account in dollars arrive as $50.00.
+
 ## Requirements
 
 ### Requirement: Recording a transaction
