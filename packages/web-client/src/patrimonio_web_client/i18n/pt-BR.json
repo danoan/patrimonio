@@ -333,12 +333,12 @@
     "hint": "Despesas derivadas das transações categorizadas aparecerão aqui."
   },
   "ledger": {
-    "pending_heading": "Pendentes",
+    "pending_heading": "A resolver",
     "regular_heading": "Movimentos",
-    "no_pending": "Nenhum movimento pendente.",
     "page_summary": "{total} lançamento(s) — página {page} de {total_pages}",
     "prev_button": "← Anterior",
-    "next_button": "Próxima →"
+    "next_button": "Próxima →",
+    "pending_hint": "Movimentos acompanhados até que algo aconteça, como um dinheiro emprestado que deve voltar. Contam nos saldos como qualquer outro."
   },
   "positions": {
     "col_ticker": "Ticker",
@@ -358,7 +358,6 @@
     "status_pending": "pendente",
     "status_ok": "ok",
     "no_active_rules": "Nenhuma regra ativa.",
-    "no_finished_rules": "Nenhuma regra terminada.",
     "active_section": "Ativos",
     "finished_section": "Terminados",
     "rule_count": "{count} regra(s)",
@@ -379,7 +378,7 @@
     "no_events": "Sem eventos registrados."
   },
   "resolution": {
-    "pending_label": "Pendente",
+    "pending_label": "A resolver",
     "resolved_label": "Resolvido",
     "modal_title": "Resolver lançamento",
     "pair_label": "Lançamento correspondente",

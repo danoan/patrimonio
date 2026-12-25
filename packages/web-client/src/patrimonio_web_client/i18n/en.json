@@ -333,12 +333,12 @@
     "hint": "Expenses derived from categorized transactions will appear here."
   },
   "ledger": {
-    "pending_heading": "Pending",
+    "pending_heading": "To resolve",
     "regular_heading": "Transactions",
-    "no_pending": "No pending transactions.",
     "page_summary": "{total} entries — page {page} of {total_pages}",
     "prev_button": "← Previous",
-    "next_button": "Next →"
+    "next_button": "Next →",
+    "pending_hint": "Entries tracked until something else happens, such as money lent that has to come back. They count in the balances like any other."
   },
   "positions": {
     "col_ticker": "Ticker",
@@ -358,7 +358,6 @@
     "status_pending": "pending",
     "status_ok": "ok",
     "no_active_rules": "No active rules.",
-    "no_finished_rules": "No finished rules.",
     "active_section": "Active",
     "finished_section": "Finished",
     "rule_count": "{count} rule(s)",
@@ -379,7 +378,7 @@
     "no_events": "No events recorded."
   },
   "resolution": {
-    "pending_label": "Pending",
+    "pending_label": "To resolve",
     "resolved_label": "Resolved",
     "modal_title": "Resolve transaction",
     "pair_label": "Matching transaction",

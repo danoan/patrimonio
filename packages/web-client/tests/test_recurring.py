@@ -174,14 +174,6 @@ def test_create_rule_with_past_start_backfills_txns(client: TestClient, storage:
 
 
 @pytest.mark.integration
-def test_recurring_page_shows_active_and_finished_sections(client: TestClient) -> None:
-    response = client.get("/recurring")
-    assert response.status_code == 200
-    assert "Ativos" in response.text
-    assert "Terminados" in response.text
-
-
-@pytest.mark.integration
 def test_finished_rule_appears_under_terminados(client: TestClient, storage: Storage) -> None:
     from patrimonio_core.periods import current_period, shift_period
     from patrimonio_core.schemas import RecurringRuleCreate
@@ -200,12 +192,18 @@ def test_finished_rule_appears_under_terminados(client: TestClient, storage: Sto
         ),
         storage,
     )
+    create_rule(
+        RecurringRuleCreate(
+            kind="fixed", description="Active Rule", to_account=acc.id, amount_cents=1000
+        ),
+        storage,
+    )
     response = client.get("/recurring")
     assert response.status_code == 200
     terminados_idx = response.text.index("Terminados")
     ativos_idx = response.text.index("Ativos")
     rule_idx = response.text.index("Finished Rule")
-    assert ativos_idx < terminados_idx < rule_idx
+    assert ativos_idx < response.text.index("Active Rule") < terminados_idx < rule_idx
     assert rule.id is not None
 
 
@@ -486,3 +484,20 @@ def test_applying_rules_updates_the_notice_and_the_entries(
     applied = client.post("/recurring/post-all", data={"period": current_period()})
     assert 'id="pending-banner" hx-swap-oob="true"></div>' in applied.text
     assert applied.headers["HX-Trigger"] == "entries-changed"
+
+
+@pytest.mark.integration
+def test_only_tables_with_rules_are_shown(client: TestClient, storage: Storage) -> None:
+    def rules(page: str) -> str:
+        return page.split('id="recurring-list"')[1].split('data-panel="by-account"')[0]
+
+    empty = rules(client.get("/transactions").text)
+    assert "Nenhuma regra ativa." in empty
+    assert "<table>" not in empty
+    acc = _seed_account(storage, "ONE")
+    rule = {"kind": "installment", "description": "TV", "from_account": acc.id}
+    rule |= {"amount_str": "10", "installments": "3"}
+    text = rules(client.post("/recurring", data=rule).text)
+    assert text.count("<table>") == 1
+    assert "Ativos" in text
+    assert "Terminados" not in text

@@ -399,11 +399,12 @@ def test_resolved_txn_moves_from_pending_to_regular_table(
 
     before = client.get("/transactions")
     ledger = before.text.split('id="ledger"')[1]
-    assert ledger.index("Lent money") < ledger.index("Movimentos")
+    assert ledger.index(">A resolver<") < ledger.index("Lent money") < ledger.index(">Movimentos<")
 
     response = client.post(f"/transactions/{txn.id}/resolve", data={"resolution_note": "Paid"})
     assert response.status_code == 200
     assert response.text.index("Movimentos") < response.text.index("Lent money")
+    assert "A resolver" not in response.text  # nothing is left in that table
 
 
 @pytest.mark.integration

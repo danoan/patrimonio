@@ -6,7 +6,7 @@
 {% set tags_list = (rule.tags or "").split(",") | map("trim") | list %}
 {{ rule.description }}{% if fixed_expense_tag and fixed_expense_tag in tags_list %}<span class="tag-marker" title="{{ t('recurring_list.fixed_expense_marker_tooltip') }}">●</span>{% endif %}
 {%- endmacro %}
-{% macro rules_table(rules, empty_message) %}
+{% macro rules_table(rules) %}
 <div class="table-wrap">
   <table>
     <thead>
@@ -89,41 +89,41 @@
           </div>
         </td>
       </tr>
-      {% else %}
-      <tr>
-        <td colspan="10" style="color:var(--ink-muted);text-align:center;padding:2rem">
-          {{ empty_message }}
-        </td>
-      </tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
 {% endmacro %}
-{% macro kind_subsections(rules, empty_message) %}
+{% macro kind_subsections(rules) %}
+{% for kind in ("fixed", "installment") %}
+{% set rules_of_kind = rules | selectattr("kind", "equalto", kind) | list %}
+{% if rules_of_kind %}
 <div class="section-header" style="margin-top:1rem">
-  <span class="section-title" style="font-size:0.85rem;color:var(--ink-muted)">{{ t('recurring_kind.fixed') }}</span>
+  <span class="section-title" style="font-size:0.85rem;color:var(--ink-muted)">{{ t('recurring_kind.' ~ kind) }}</span>
 </div>
-{{ rules_table(rules | selectattr("kind", "equalto", "fixed") | list, empty_message) }}
-
-<div class="section-header" style="margin-top:1rem">
-  <span class="section-title" style="font-size:0.85rem;color:var(--ink-muted)">{{ t('recurring_kind.installment') }}</span>
-</div>
-{{ rules_table(rules | selectattr("kind", "equalto", "installment") | list, empty_message) }}
+{{ rules_table(rules_of_kind) }}
+{% endif %}
+{% endfor %}
 {% endmacro %}
 
 {% if oob_banner %}{% include "partials/_pending_banner.html" %}{% endif %}
 <div id="recurring-list">
   <div data-panel="list">
+    {% if active_rules %}
     <div class="section-header">
       <span class="section-title">{{ t('recurring_list.active_section') }}</span>
     </div>
-    {{ kind_subsections(active_rules, t('recurring_list.no_active_rules')) }}
+    {{ kind_subsections(active_rules) }}
+    {% else %}
+    <p style="color:var(--ink-muted);text-align:center;padding:2rem">{{ t('recurring_list.no_active_rules') }}</p>
+    {% endif %}
 
+    {% if finished_rules %}
     <div class="section-header" style="margin-top:1.5rem">
       <span class="section-title">{{ t('recurring_list.finished_section') }}</span>
     </div>
-    {{ kind_subsections(finished_rules, t('recurring_list.no_finished_rules')) }}
+    {{ kind_subsections(finished_rules) }}
+    {% endif %}
   </div>
 
   <div data-panel="by-account" hidden>

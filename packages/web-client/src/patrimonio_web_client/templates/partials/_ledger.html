@@ -73,25 +73,21 @@
 <div id="ledger" class="table-wrap">
   {# Loads the same page again when recurring rules create or delete entries. #}
   <div hidden hx-get="/transactions?page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}" hx-trigger="entries-changed from:body" hx-target="#ledger" hx-swap="outerHTML"></div>
+  {% if pending_txns %}
   <div class="section-header">
-    <span class="section-title">{{ t('ledger.pending_heading') }}</span>
+    <span class="section-title" title="{{ t('ledger.pending_hint') }}">{{ t('ledger.pending_heading') }}</span>
   </div>
   <table>
     {{ txn_thead() }}
     <tbody>
       {% for txn in pending_txns %}
       {{ txn_row(txn) }}
-      {% else %}
-      <tr>
-        <td colspan="10" style="color:var(--ink-muted);text-align:center;padding:2rem">
-          {{ t('ledger.no_pending') }}
-        </td>
-      </tr>
       {% endfor %}
     </tbody>
   </table>
+  {% endif %}
 
-  <div class="section-header" style="margin-top:1.5rem">
+  <div class="section-header"{% if pending_txns %} style="margin-top:1.5rem"{% endif %}>
     <span class="section-title">{{ t('ledger.regular_heading') }}</span>
   </div>
   <table>
