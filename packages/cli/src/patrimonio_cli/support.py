@@ -12,8 +12,9 @@ from sqlalchemy.exc import OperationalError, ProgrammingError
 from patrimonio_connectors.config import connector_from_env
 from patrimonio_connectors.errors import UnusableDatabaseError
 from patrimonio_core.errors import DomainError
-from patrimonio_core.models import Account
+from patrimonio_core.models import Account, Maker
 from patrimonio_core.money import parse_cents
+from patrimonio_core.recording import recording
 from patrimonio_core.services import accounts
 from patrimonio_core.storage import Connector, Storage
 
@@ -51,7 +52,7 @@ def open_storage(ctx: typer.Context) -> Generator[Storage]:
     """One transaction on the configured database; undone if the command fails."""
     with readable_errors():
         connector: Connector = ctx.obj or connector_from_env()
-        with connector.transaction() as storage:
+        with recording(connector, Maker(made_by="cli")) as storage:
             yield storage
 
 

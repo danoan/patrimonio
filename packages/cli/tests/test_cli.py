@@ -134,3 +134,11 @@ def test_import_from_the_first_versions(tmp_path: Path, monkeypatch: pytest.Monk
 def test_an_unsupported_database(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "mysql://host/db")
     assert "must start with" in _run(None, "networth", ok=False)
+
+
+def test_changes_are_in_the_history(storage: InMemoryStorage) -> None:
+    _add_accounts(storage)
+    _run(storage, "accounts", "list")  # changes nothing
+    _run(storage, "transactions", "add", "5", "--from", "NOPE", ok=False)
+    assert [change.made_by for change in storage.changes.all()] == ["cli", "cli"]
+    assert [row.entity for row in storage.changed_rows.all()] == ["accounts", "accounts"]

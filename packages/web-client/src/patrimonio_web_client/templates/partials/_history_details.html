@@ -1,0 +1,21 @@
+{% for row in details %}
+<div class="history-details__title">{{ row.title }}</div>
+<table>
+  <thead>
+    <tr>
+      <th>{{ t('history.col_field') }}</th>
+      <th>{{ t('history.col_before') }}</th>
+      <th>{{ t('history.col_after') }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for field in row.fields %}
+    <tr>
+      <td>{{ field.label }}</td>
+      <td>{{ field.before }}</td>
+      <td>{{ field.after }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endfor %}

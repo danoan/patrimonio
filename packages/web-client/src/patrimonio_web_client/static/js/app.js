@@ -16,6 +16,10 @@ function selectTab(group, btn) {
   group.querySelectorAll("[data-tab]").forEach((b) => b.classList.remove("active"));
   btn.classList.add("active");
   applyActiveTab();
+  // For panels that are loaded again when opened, with hx-trigger="shown".
+  document.querySelectorAll(`[data-panel="${btn.dataset.tab}"]`).forEach((p) => {
+    p.dispatchEvent(new Event("shown"));
+  });
 }
 
 document.addEventListener("click", (e) => {

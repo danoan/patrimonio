@@ -207,6 +207,16 @@ tbody tr:has(:focus-visible) .row-actions .btn--ghost.btn--ghost.btn--ghost,
 [data-new-row] .row-actions .btn--ghost.btn--ghost { opacity: 1; }
 .row-actions .in-use { color: var(--tier-deferred); }
 
+/* History of the changes. */
+tr.undone details { color: var(--ink-muted); text-decoration: line-through; }
+tr.undone .history-details { display: inline-block; text-decoration: none; }
+.history-note { font-size: 0.75rem; color: var(--ink-muted); }
+#history summary { cursor: pointer; }
+.changes > tbody > tr > td { vertical-align: baseline; }
+.history-details table { margin: 0.25rem 0 0.75rem; }
+.history-details td, .history-details th { padding: 0.25rem 0.75rem 0.25rem 0; overflow-wrap: anywhere; }
+.history-details__title { font-weight: 500; margin-top: 0.75rem; }
+
 /* An entry dated after today. */
 tr.later td { font-style: italic; }
 tr.later td:not(:last-child) { opacity: 0.6; }
@@ -646,6 +656,24 @@ input.num-input, input.plain-number {
   .cards .editable-input { font-size: 1rem; padding: 0.4rem 0.65rem; }
   .cards [data-new-row] td { flex: 1 0 100%; }
   .cards [data-new-row] td::before { content: attr(data-label); font-size: 0.75rem; color: var(--ink-muted); }
+}
+
+/* The same for the history, whose details are tables themselves. */
+@media (max-width: 600px) {
+  .changes, .changes > tbody { display: block; }
+  .changes > thead { display: none; }
+  .changes > tbody > tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.75rem;
+    padding: 0.65rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .changes > tbody > tr > td { padding: 0; border: none; font-size: 0.8rem; color: var(--ink-muted); }
+  .changes > tbody > tr > td:last-child { margin-left: auto; }
+  .changes > tbody > tr > td:nth-child(3) { flex: 1 0 100%; order: 1; font-size: 0.95rem; color: var(--ink); }
+  .changes > tbody > tr > td[colspan] { flex: 1 0 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

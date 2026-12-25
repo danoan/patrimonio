@@ -13,8 +13,16 @@ from patrimonio_core.models import (
     TxnFilter,
     TxnNote,
 )
+from patrimonio_core.recording import RECORDED, recording
 from patrimonio_core.schemas import RecurringRuleCreate, TxnCreate
-from patrimonio_core.services import ledger, networth, recurring, stocks
+from patrimonio_core.services import (
+    history,
+    income_tax,
+    ledger,
+    networth,
+    recurring,
+    stocks,
+)
 from patrimonio_core.storage import Connector, Storage
 
 pytestmark = pytest.mark.integration
@@ -338,3 +346,85 @@ def test_networth_history_is_cached(connector: Connector) -> None:
         first = networth.monthly_history(s)
         assert len(s.networth_snapshots.all()) == 3 * (len(first) - 1)
         assert networth.monthly_history(s) == first
+
+
+def test_history_queries(connector: Connector) -> None:
+    with connector.transaction() as s:
+        first, second, third = (
+            s.changes.save(models.Change(at="2026-01-01", made_by=made_by, agent_name=name))
+            for made_by, name in (("web", None), ("claude-1", "Claude"), ("web", None))
+        )
+        assert s.changes.page(None, 0, 2) == [third, second]
+        assert s.changes.page("web", 1, 5) == [first]
+        assert (s.changes.count(None), s.changes.count("web"), s.changes.count("cli")) == (3, 2, 0)
+        assert s.changes.makers() == [
+            models.Maker(made_by="claude-1", agent_name="Claude"),
+            models.Maker(made_by="web"),
+        ]
+        undone = s.changes.save(first.model_copy(update={"undone_by": third.id}))
+        assert s.changes.get(first.id) == undone
+
+        state = {"name": "Água", "amount_cents": 3_000_000_000, "rate": 0.1, "tags": None}
+        rows = [
+            s.changed_rows.save(
+                models.ChangedRow(
+                    change_id=change.id, entity="txns", key=key, before=before, after=state
+                )
+            )
+            for change, key, before in (
+                (first, "1", None),
+                (first, "2", None),
+                (second, "1", state),
+            )
+        ]
+        assert s.changed_rows.for_change(first.id) == rows[:2]
+        assert s.changed_rows.last_for("txns", "1") == rows[2]
+        assert s.changed_rows.last_for("accounts", "1") is None
+
+
+def test_undoing_with_references(connector: Connector) -> None:
+    """The database checks the references, so the order in which rows come back matters."""
+    web = models.Maker(made_by="web")
+
+    def data() -> dict[str, list[str]]:
+        with connector.transaction() as s:
+            return {name: sorted(map(repr, getattr(s, name).all())) for name in RECORDED}
+
+    def undo_last() -> None:
+        with recording(connector, web) as s:
+            history.undo(s.changes.page(None, 0, 1)[0].id, s)
+
+    with connector.transaction() as s:
+        account = _account(s)
+        income_tax.seed_default_brackets(s)
+    with recording(connector, web) as s:
+        rule = recurring.create_rule(
+            RecurringRuleCreate(
+                kind="fixed", description="Rent", amount_cents=5, from_account=account.id
+            ),
+            s,
+        )
+    with recording(connector, web) as s:
+        for period in ("2026-01", "2026-02"):
+            recurring.post_rule(rule.id, period, s)
+    with recording(connector, web) as s:
+        first, second = sorted(s.txns.all(), key=lambda t: t.id)
+        ledger.resolve_txn(first.id, s, resolved_txn_id=second.id)
+        ledger.add_txn_note(second.id, "Olá", s)
+
+    for delete_txns in (True, False):
+        before = data()
+        with recording(connector, web) as s:
+            recurring.delete_rule(rule.id, s, delete_txns=delete_txns)
+        after = data()
+        undo_last()
+        assert data() == before
+        undo_last()
+        assert data() == after
+        undo_last()
+        assert data() == before
+
+    with recording(connector, web) as s:
+        income_tax.replace_brackets([(0, 5, 0.1)], s)
+    undo_last()
+    assert data() == before

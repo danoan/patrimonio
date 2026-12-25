@@ -1,4 +1,4 @@
-<form id="settings-form" hx-post="/settings" hx-swap="outerHTML" data-changes-only>
+<form id="settings-form" hx-post="/settings" hx-swap="outerHTML" data-changes-only{% if oob %} hx-swap-oob="true"{% endif %}>
   <section data-panel="taxes">
     <div class="section-header"><span class="section-title">{{ t('settings.pfu_section') }}</span></div>
     <div class="field">

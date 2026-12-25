@@ -19,10 +19,12 @@ It is refused, naming the later change, if one of the rows was changed since, or
 since refers to a row that would be deleted. Undoing that one first clears the way.
 
 One case is not visible in the rows: the gain of a sale is computed from the trades before it and kept.
-Undoing a trade is therefore refused if the same stock was sold later.
+Undoing a trade is therefore refused if the same stock was sold later, or if more shares would then have been
+sold than bought.
 
 ### What is not recorded
 
+- Requests that only read. Opening the page of the income tax stores the default brackets if there are none.
 - When an agent was last used, and the saved totals of past months: nobody decided them.
 - The token of an agent, not even its hash. Adding and revoking agents is listed, but cannot be undone: a
   revoked token must stay useless.
@@ -31,8 +33,8 @@ Undoing a trade is therefore refused if the same stock was sold later.
 
 ### Who made a change
 
-The API trusts its clients, as it does today. The MCP server sends the agent it recognized by its token,
-and the name is copied, as revoking deletes the agent. The API does not know which of the two people
+The API trusts its clients, as it does today. The MCP server sends the client id of the agent it recognized
+by its token, in the header `X-Agent`, and the name is copied, as revoking deletes the agent. The API does not know which of the two people
 uses the web client, so its changes say "web client".
 
 ### Kept forever, undone one by one

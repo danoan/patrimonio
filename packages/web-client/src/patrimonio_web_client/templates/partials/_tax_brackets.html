@@ -1,4 +1,4 @@
-<div id="tax-brackets" style="margin-top:2rem">
+<div id="tax-brackets" style="margin-top:2rem"{% if oob %} hx-swap-oob="true"{% endif %}>
   <div class="section-header">
     <span class="section-title">{{ t('income_tax.brackets_section') }}</span>
     <form hx-post="/settings/tax-brackets/reset" hx-target="#tax-brackets" hx-swap="outerHTML">

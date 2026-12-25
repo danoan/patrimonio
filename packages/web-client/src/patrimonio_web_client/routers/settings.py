@@ -21,6 +21,7 @@ from patrimonio_web_client.forms import (
 )
 from patrimonio_web_client.fuzzy import search
 from patrimonio_web_client.i18n import translate
+from patrimonio_web_client.routers.history import history_context
 from patrimonio_web_client.templates_env import templates
 
 router = APIRouter(prefix="/settings")
@@ -46,6 +47,7 @@ def show_settings(request: Request, api: ApiDep) -> HTMLResponse:
         "agents": api.agents(),
         "brackets": api.income_tax().brackets,
         **_settings_context(api.settings()),
+        **history_context(api),
     }
     return templates.TemplateResponse(request, "pages/settings.html", context)
 

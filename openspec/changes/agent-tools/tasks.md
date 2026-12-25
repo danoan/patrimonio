@@ -12,8 +12,9 @@
 ## 2. MCP server
 
 - [ ] 2.1 Add the tools that read, each tested with a real MCP client
-- [ ] 2.2 Add the tools that change data, those for stocks included, declared as such, with a test per scenario
-- [ ] 2.3 Test that no tool gives gross salaries or tax rates
+- [ ] 2.2 Send the client id of the agent to the API, in the header `X-Agent`, so that the history has it
+- [ ] 2.3 Add the tools that change data, those for stocks included, declared as such, with a test per scenario
+- [ ] 2.4 Test that no tool gives gross salaries or tax rates
 
 ## 3. Web client
 

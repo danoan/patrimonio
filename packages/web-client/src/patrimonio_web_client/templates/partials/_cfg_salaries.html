@@ -3,7 +3,7 @@
 {% macro person_edit_url(person_id, field) -%}
 /settings/people/{{ person_id }}/field/{{ field }}/edit
 {%- endmacro %}
-<div id="salaries" class="table-wrap">
+<div id="salaries" class="table-wrap"{% if oob %} hx-swap-oob="true"{% endif %}>
   <table>
     <thead>
       <tr>

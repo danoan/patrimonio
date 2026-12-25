@@ -46,6 +46,13 @@ def list_agents(storage: Storage) -> list[AgentInfo]:
     return [_info(agent) for agent in sorted(storage.agents.all(), key=lambda a: a.id)]
 
 
+def require_client(client_id: str, storage: Storage) -> AgentInfo:
+    agent = next((a for a in storage.agents.all() if a.client_id == client_id), None)
+    if agent is None:
+        raise NotFoundError(f"Agent {client_id} not found")
+    return _info(agent)
+
+
 def revoke_agent(agent_id: int, storage: Storage) -> None:
     if storage.agents.get(agent_id) is None:
         raise NotFoundError(f"Agent {agent_id} not found")

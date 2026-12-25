@@ -11,8 +11,11 @@ from patrimonio_core.models import (
     Account,
     AccountValuation,
     Agent,
+    Change,
+    ChangedRow,
     ExpectedYield,
     Instrument,
+    Maker,
     NetworthSnapshot,
     Person,
     Price,
@@ -131,6 +134,28 @@ class AgentRepository(Repository[Agent, int], Protocol):
         ...
 
 
+class ChangeRepository(Repository[Change, int], Protocol):
+    def page(self, made_by: str | None, offset: int, limit: int) -> list[Change]:
+        """Newest first; of everyone if `made_by` is None."""
+        ...
+
+    def count(self, made_by: str | None) -> int: ...
+
+    def makers(self) -> list[Maker]:
+        """Everyone who made a change, ordered by `made_by`."""
+        ...
+
+
+class ChangedRowRepository(Repository[ChangedRow, int], Protocol):
+    def for_change(self, change_id: int) -> list[ChangedRow]:
+        """In the order they were recorded."""
+        ...
+
+    def last_for(self, entity: str, key: str) -> ChangedRow | None:
+        """The latest change to this entity."""
+        ...
+
+
 class Storage(Protocol):
     @property
     def accounts(self) -> Repository[Account, int]: ...
@@ -164,6 +189,10 @@ class Storage(Protocol):
     def settings(self) -> Repository[Setting, str]: ...
     @property
     def networth_snapshots(self) -> Repository[NetworthSnapshot, tuple[str, str]]: ...
+    @property
+    def changes(self) -> ChangeRepository: ...
+    @property
+    def changed_rows(self) -> ChangedRowRepository: ...
 
 
 class Connector(Protocol):

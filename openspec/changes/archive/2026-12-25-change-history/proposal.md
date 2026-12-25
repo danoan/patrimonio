@@ -38,4 +38,5 @@ Out of scope:
 - `core`: a model, a repository and a service; a storage that records what goes through it.
 - `connectors`: a migration that adds a table, and the repository.
 - `web-api`: operations to list and undo, and a header in which the MCP server names the agent.
-- `web-client`: the tab. `mcp-server` and `cli`: they say who they are.
+- `web-client`: the tab. `cli`: its changes are recorded as its own. `mcp-server`: nothing until it has
+  tools that change data (`agent-tools`).

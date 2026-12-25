@@ -11,6 +11,7 @@ from patrimonio_core.storage import Connector
 from patrimonio_web_api.routers import (
     accounts,
     agents,
+    history,
     household,
     networth,
     recurring,
@@ -71,6 +72,7 @@ def create_app(connector: Connector | None = None) -> FastAPI:
         usd_events,
         household,
         agents,
+        history,
     ):
         app.include_router(module.router)
     return app

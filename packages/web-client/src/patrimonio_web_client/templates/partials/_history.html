@@ -1,0 +1,63 @@
+{% from "partials/_more_row.html" import load_more_row with context %}
+{% set query = "made_by=" ~ (made_by | urlencode) ~ "&shown=" %}
+<div id="history">
+  <div class="form-row" style="margin-bottom:1rem">
+    <div class="field">
+      <label for="history-made-by">{{ t('history.col_made_by') }}</label>
+      <select id="history-made-by" name="made_by" hx-get="/settings/history" hx-target="#history" hx-swap="outerHTML">
+        <option value="">{{ t('history.everyone') }}</option>
+        {% for maker in history.makers %}
+        <option value="{{ maker.made_by }}" {% if maker.made_by == made_by %}selected{% endif %}>{% if maker.agent_name %}{{ maker.agent_name }} ({{ maker.made_by }}){% else %}{{ t('history.made_by.' ~ maker.made_by) }}{% endif %}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="changes">
+      <thead>
+        <tr>
+          <th>{{ t('history.col_at') }}</th>
+          <th>{{ t('history.col_made_by') }}</th>
+          <th>{{ t('history.col_what') }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in history.entries %}
+        <tr{% if entry.change.undone_by %} class="undone"{% endif %}>
+          <td class="nowrap">{{ entry.change.at | local_time }}</td>
+          <td class="nowrap"{% if entry.change.agent_name %} title="{{ entry.change.made_by }}"{% endif %}>{{ entry.change | maker(current_locale()) }}</td>
+          <td>
+            <details>
+              <summary hx-get="/settings/history/{{ entry.change.id }}" hx-target="next .history-details" hx-swap="innerHTML" hx-trigger="click once">{{ entry | sentence(current_locale()) }}</summary>
+              <div class="history-details"></div>
+            </details>
+          </td>
+          <td class="nowrap" style="text-align:right">
+            {% if entry.change.undone_by %}
+            <span class="history-note">{{ t('history.undone') }}</span>
+            {% elif entry.undoable %}
+            <button
+              type="button"
+              class="btn btn--secondary"
+              data-notify="undone"
+              hx-post="/settings/history/{{ entry.change.id }}/undo?{{ query }}{{ shown }}"
+              hx-target="#history"
+              hx-swap="outerHTML"
+              hx-confirm="{{ t('history.confirm_undo', what=entry | sentence(current_locale())) }}"
+            >{{ t('history.undo_button') }}</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="4" style="color:var(--ink-muted);text-align:center;padding:1.5rem">{{ t('history.none') }}</td>
+        </tr>
+        {% endfor %}
+        {% if left or shown > few_changes %}
+        {{ load_more_row(4, left, "/settings/history?" ~ query ~ next_shown, "#history") }}
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>

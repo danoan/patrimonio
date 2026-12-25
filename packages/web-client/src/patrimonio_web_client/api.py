@@ -15,6 +15,8 @@ from patrimonio_core.models import (
     AccountValuation,
     AgentInfo,
     ApplyOption,
+    HistoryEntry,
+    HistoryPage,
     HouseholdSettings,
     IncomeTaxReport,
     Instrument,
@@ -37,6 +39,7 @@ from patrimonio_core.models import (
     TxnFilter,
     TxnNote,
     TxnPage,
+    UndoBlocker,
     UsdEvent,
     UsdReport,
     ValuationReport,
@@ -348,6 +351,20 @@ class ApiClient:
 
     def revoke_agent(self, agent_id: int) -> None:
         self._send("DELETE", f"/agents/{agent_id}")
+
+    def history(self, made_by: str | None, limit: int) -> HistoryPage:
+        limit = min(limit, _LARGEST_PAGE)
+        return self._call(HistoryPage, "GET", "/history", made_by=made_by, limit=limit)
+
+    def change(self, change_id: int) -> HistoryEntry:
+        return self._call(HistoryEntry, "GET", f"/history/{change_id}")
+
+    def undo(self, change_id: int) -> None:
+        self._send("POST", f"/history/{change_id}/undo")
+
+    def undo_blocker(self, change_id: int) -> UndoBlocker | None:
+        response = self._send("GET", f"/history/{change_id}/blocker")
+        return None if response.json() is None else UndoBlocker.model_validate(response.json())
 
     def set_pfu(self, data: PfuInput) -> HouseholdSettings:
         return self._call(HouseholdSettings, "PUT", "/settings/pfu", data)

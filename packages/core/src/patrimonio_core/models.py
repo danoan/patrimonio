@@ -6,6 +6,7 @@ Dates are ISO strings ('YYYY-MM-DD') and periods are 'YYYY-MM'. Money is integer
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -180,6 +181,28 @@ class NetworthSnapshot(BaseModel):
     period: str
     tier: str
     total_cents: int
+
+
+class Change(BaseModel):
+    """What one request or command changed, in the history."""
+
+    id: int = 0
+    at: str = Field(default_factory=_now)
+    made_by: str  # 'web', 'cli' or the client id of an agent
+    agent_name: str | None = None  # copied: the agent may be revoked later
+    undoes: int | None = None  # the change that this one undid
+    undone_by: int | None = None  # the change that undid this one, while that is in effect
+
+
+class ChangedRow(BaseModel):
+    """One entity before and after a change. None: it did not exist."""
+
+    id: int = 0
+    change_id: int
+    entity: str  # the repository of `Storage` it is in
+    key: str  # tells it apart from the others in there
+    before: dict[str, Any] | None
+    after: dict[str, Any] | None
 
 
 # --- Computed results -------------------------------------------------------
@@ -383,3 +406,31 @@ class AgentInfo(BaseModel):
 class NewAgent(BaseModel):
     agent: AgentInfo
     token: str  # only known now
+
+
+class Maker(BaseModel):
+    """Who makes changes. See `Change` for the fields."""
+
+    made_by: str
+    agent_name: str | None = None
+
+
+class HistoryEntry(BaseModel):
+    change: Change
+    kind: Literal["change", "undo", "redo"]
+    undoable: bool  # unless a later change depends on it: see `UndoBlocker`
+    rows: list[ChangedRow]
+    names: dict[str, str]  # of what the rows refer to: {"accounts/3": "CC"}
+
+
+class HistoryPage(BaseModel):
+    entries: list[HistoryEntry]  # newest first
+    total: int
+    makers: list[Maker]  # everyone in the history, whatever was chosen
+
+
+class UndoBlocker(BaseModel):
+    """Why a change cannot be undone."""
+
+    reason: Literal["undone", "agent", "later_change", "shares", "outside"]
+    change: HistoryEntry | None = None  # the later one that depends on it

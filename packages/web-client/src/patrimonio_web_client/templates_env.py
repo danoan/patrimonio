@@ -8,6 +8,7 @@ from jinja2.runtime import Context
 from patrimonio_core.money import cents_to_input, fmt_eur, fmt_pct, fmt_usd
 from patrimonio_core.services.ledger import is_resolved
 from patrimonio_web_client.flows import flow_of, signed_eur
+from patrimonio_web_client.history import maker, sentence
 from patrimonio_web_client.i18n import SUPPORTED_LOCALES, resolve_locale, translate
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -24,6 +25,8 @@ def local_time(moment: str) -> str:
 
 
 templates.env.filters["local_time"] = local_time
+templates.env.filters["sentence"] = sentence  # type: ignore[assignment]
+templates.env.filters["maker"] = maker  # type: ignore[assignment]
 
 
 @pass_context

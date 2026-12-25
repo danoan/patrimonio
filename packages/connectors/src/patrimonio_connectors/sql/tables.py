@@ -5,6 +5,7 @@ BIGINT cents.
 """
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -12,6 +13,7 @@ from sqlalchemy import (
     Double,
     ForeignKey,
     Identity,
+    Index,
     Integer,
     MetaData,
     Table,
@@ -243,4 +245,29 @@ networth_snapshot = Table(
     Column("period", Text, primary_key=True),
     Column("tier", Text, primary_key=True),
     Column("total_cents", BigInteger, nullable=False),
+)
+
+change = Table(
+    "change",
+    metadata,
+    _id(),
+    Column("at", Text, nullable=False),
+    Column("made_by", Text, nullable=False),
+    Column("agent_name", Text),
+    _ref("undoes", "change.id", optional=True),
+    _ref("undone_by", "change.id", optional=True),
+    sqlite_autoincrement=True,
+)
+
+changed_row = Table(
+    "changed_row",
+    metadata,
+    _id(),
+    Column("change_id", Integer, ForeignKey("change.id"), nullable=False, index=True),
+    Column("entity", Text, nullable=False),
+    Column("key", Text, nullable=False),
+    Column("before", JSON(none_as_null=True)),
+    Column("after", JSON(none_as_null=True)),
+    Index("ix_changed_row_entity_key", "entity", "key"),
+    sqlite_autoincrement=True,
 )

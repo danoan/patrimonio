@@ -10,8 +10,11 @@ from patrimonio_core.models import (
     Account,
     AccountValuation,
     Agent,
+    Change,
+    ChangedRow,
     ExpectedYield,
     Instrument,
+    Maker,
     NetworthSnapshot,
     Person,
     Price,
@@ -184,6 +187,31 @@ class MemoryAgentRepository(MemoryRepository[Agent, int]):
             self.save(agent.model_copy(update={"last_used_at": at}))
 
 
+class MemoryChangeRepository(MemoryRepository[Change, int]):
+    def _of(self, made_by: str | None) -> list[Change]:
+        return [c for c in self.all() if made_by in (None, c.made_by)]
+
+    def page(self, made_by: str | None, offset: int, limit: int) -> list[Change]:
+        found = sorted(self._of(made_by), key=lambda c: c.id, reverse=True)
+        return found[offset : offset + limit]
+
+    def count(self, made_by: str | None) -> int:
+        return len(self._of(made_by))
+
+    def makers(self) -> list[Maker]:
+        names = {c.made_by: c.agent_name for c in self.all()}
+        return [Maker(made_by=made_by, agent_name=names[made_by]) for made_by in sorted(names)]
+
+
+class MemoryChangedRowRepository(MemoryRepository[ChangedRow, int]):
+    def for_change(self, change_id: int) -> list[ChangedRow]:
+        return [r for r in self.all() if r.change_id == change_id]
+
+    def last_for(self, entity: str, key: str) -> ChangedRow | None:
+        found = (r for r in self.all() if (r.entity, r.key) == (entity, key))
+        return max(found, key=lambda r: r.id, default=None)
+
+
 class InMemoryStorage:
     """Both a `Storage` and its own `Connector`."""
 
@@ -206,6 +234,8 @@ class InMemoryStorage:
         self.networth_snapshots = MemoryRepository[NetworthSnapshot, tuple[str, str]](
             lambda e: (e.period, e.tier)
         )
+        self.changes = MemoryChangeRepository(lambda e: e.id)
+        self.changed_rows = MemoryChangedRowRepository(lambda e: e.id)
 
     @contextmanager
     def transaction(self) -> Generator["InMemoryStorage"]:

@@ -252,8 +252,16 @@ def test_settings_are_divided_into_tabs(client: TestClient) -> None:
         "taxes",
         "household",
         "agents",
+        "history",
     ]
-    contents = ('name="pfu"', 'name="tag"', 'id="tax-brackets"', 'id="salaries"', 'id="agents"')
+    contents = (
+        'name="pfu"',
+        'name="tag"',
+        'id="tax-brackets"',
+        'id="salaries"',
+        'id="agents"',
+        'id="history"',
+    )
     for panel, content in zip(panels, contents, strict=True):
         assert content in panel
     for name in ("Impostos", "Divisão", "Família"):

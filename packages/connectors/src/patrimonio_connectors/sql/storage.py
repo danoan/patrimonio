@@ -191,6 +191,34 @@ class SqlAgentRepository(SqlRepository[models.Agent, int]):
         self._connection.execute(statement)
 
 
+class SqlChangeRepository(SqlRepository[models.Change, int]):
+    def _of(self, made_by: str | None) -> list[ColumnElement[bool]]:
+        return [] if made_by is None else [self._c.made_by == made_by]
+
+    def page(self, made_by: str | None, offset: int, limit: int) -> list[models.Change]:
+        statement = select(self._table).where(*self._of(made_by)).order_by(self._c.id.desc())
+        return self._fetch(statement.offset(offset).limit(limit))
+
+    def count(self, made_by: str | None) -> int:
+        statement = select(func.count()).select_from(self._table).where(*self._of(made_by))
+        return self._connection.execute(statement).scalar_one()
+
+    def makers(self) -> list[models.Maker]:
+        statement = select(self._c.made_by, self._c.agent_name).distinct()
+        rows = self._connection.execute(statement).mappings()
+        makers = [models.Maker.model_validate(dict(row)) for row in rows]
+        return sorted(makers, key=lambda maker: maker.made_by)  # not in the order of the database
+
+
+class SqlChangedRowRepository(SqlRepository[models.ChangedRow, int]):
+    def for_change(self, change_id: int) -> list[models.ChangedRow]:
+        return self._where(self._c.change_id == change_id)
+
+    def last_for(self, entity: str, key: str) -> models.ChangedRow | None:
+        found = select(self._table).where(self._c.entity == entity, self._c.key == key)
+        return next(iter(self._fetch(found.order_by(self._c.id.desc()).limit(1))), None)
+
+
 class SqlStorage:
     """A `Storage` over one open connection; whoever opened it owns the transaction."""
 
@@ -230,4 +258,8 @@ class SqlStorage:
         )
         self.networth_snapshots = SqlRepository[models.NetworthSnapshot, tuple[str, str]](
             connection, tables.networth_snapshot, models.NetworthSnapshot
+        )
+        self.changes = SqlChangeRepository(connection, tables.change, models.Change)
+        self.changed_rows = SqlChangedRowRepository(
+            connection, tables.changed_row, models.ChangedRow
         )

@@ -81,7 +81,7 @@ The web client has no login of its own, so when deployed it MUST be behind a pro
 
 ### Requirement: Settings in tabs
 
-The Settings page SHALL be divided into four tabs: taxes, split, household and agents. Each one SHALL have its own address.
+The Settings page SHALL be divided into five tabs: taxes, split, household, agents and history. Each one SHALL have its own address.
 
 #### Scenario: Opening the settings
 
@@ -701,3 +701,23 @@ The page of an account SHALL show its balance as of today and, only if there are
 
 - GIVEN an account whose entries are all dated up to today
 - THEN a single balance is shown
+
+### Requirement: History in the settings
+
+The tab of the history SHALL list the changes, the newest first, in pages, each with its date and time, who made it, a sentence that says what it did, and a button to undo it, which asks for confirmation. A change opens to show the values before and after. The list can be limited to the changes of the web client, the CLI or one agent. Undoing takes effect at once, without the button that saves the settings.
+
+#### Scenario: Undoing
+
+- GIVEN a deleted entry
+- WHEN its change is undone and confirmed
+- THEN a message says so, the change is shown as undone, and the undoing is at the top of the list
+
+#### Scenario: A later change depends on it
+
+- WHEN a change that cannot be undone yet is undone
+- THEN a message names the later change, and nothing else happens
+
+#### Scenario: What an agent did
+
+- WHEN the list is limited to "Claude Code"
+- THEN only its changes are shown

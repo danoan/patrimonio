@@ -15,6 +15,7 @@ from patrimonio_web_client.routers import (
     accounts,
     agents,
     division,
+    history,
     income_tax,
     locale,
     overview,
@@ -88,6 +89,7 @@ def create_app(http: httpx2.Client | None = None) -> FastAPI:
         income_tax,
         settings,
         agents,
+        history,
         locale,
     ):
         app.include_router(module.router)

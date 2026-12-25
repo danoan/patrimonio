@@ -1,10 +1,21 @@
-# Delta for History
+# History Specification
 
-## ADDED Requirements
+## Purpose
+
+What was changed in the household's data, by whom, and how to undo it.
+
+Not in the history: what does not go through the application, such as the import from the first
+version, the example database and schema upgrades; and what nobody decided, such as when an agent was
+last used.
+
+Known gap, not intended behavior: undoing something of a past month does not correct the chart of the
+net worth, whose past months are computed once (see `net-worth`).
+
+## Requirements
 
 ### Requirement: Every change is recorded
 
-The system SHALL record every change to the household's data with its date and time, who made it (the web client, the CLI, or an agent by its name and client id), what it did, and the values before and after. What is done by one request or command is one change. A refused operation leaves no record. Records are kept forever.
+The system SHALL record every change to the household's data with its date and time, who made it (the web client, the CLI, or an agent by its name and client id), what it did, and the values before and after. What is done by one request or command is one change. A refused operation leaves no record, nor does one that changes nothing. Records are kept forever.
 
 #### Scenario: Correcting an amount
 
@@ -46,7 +57,7 @@ A change SHALL be undoable: what it created is deleted, what it deleted returns,
 
 ### Requirement: Later changes are safe
 
-A change MUST NOT be undone while a later one depends on it. The refusal SHALL name the later change.
+A change MUST NOT be undone while a later one depends on it. The refusal SHALL name the later change or, if there is none, say what is in the way.
 
 #### Scenario: Corrected twice
 
