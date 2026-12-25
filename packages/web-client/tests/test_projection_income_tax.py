@@ -22,25 +22,30 @@ def _seed_account(storage: Storage, code: str, opening: int = 100_000) -> Accoun
 
 
 @pytest.mark.integration
-def test_projection_page_empty(client: TestClient) -> None:
-    response = client.get("/projection")
-    assert response.status_code == 200
+def test_the_projection_is_at_the_end_of_the_overview(client: TestClient, storage: Storage) -> None:
+    _seed_account(storage, "PROJ", opening=500_000)
+    page = client.get("/").text
+    assert (
+        page.index('id="kpis"') < page.index("Últimos lançamentos") < page.index('id="projection"')
+    )
+    assert "próximos 24 meses" in page
+    assert page.count('role="img"') == 2  # the chart of the past, and that of the projection
+    assert 'href="/projection"' not in page
 
 
 @pytest.mark.integration
-def test_projection_page_with_accounts(client: TestClient, storage: Storage) -> None:
-    _seed_account(storage, "PROJ1", opening=500_000)
-    response = client.get("/projection")
-    assert response.status_code == 200
-    assert "PROJ1" not in response.text  # account codes aren't on this page
-    assert "immediate" in response.text
+def test_months_of_the_projection(client: TestClient, storage: Storage) -> None:
+    _seed_account(storage, "PROJ")
+    part = client.get("/partials/projection?months=12").text
+    assert part.startswith('<section id="projection"')
+    assert part.count("<tr>") == 1 + 12
+    assert "próximos 12 meses" in client.get("/?months=12").text
 
 
 @pytest.mark.integration
-def test_projection_months_param(client: TestClient, storage: Storage) -> None:
-    _seed_account(storage, "PROJ2")
-    response = client.get("/projection?months=12")
-    assert response.status_code == 200
+def test_the_former_projection_page_opens_the_overview(client: TestClient) -> None:
+    response = client.get("/projection?months=36", follow_redirects=False)
+    assert response.headers["location"] == "/?months=36#projection"
 
 
 @pytest.mark.integration

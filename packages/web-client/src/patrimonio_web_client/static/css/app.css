@@ -550,6 +550,7 @@ input.num-input, input.plain-number {
 .htmx-request .htmx-indicator { opacity: 1; }
 
 /* ── Nothing to do yet ───────────────────────────── */
+.btn--secondary.active { border-color: var(--accent); color: var(--accent); }
 .btn:disabled { opacity: 0.4; cursor: default; pointer-events: none; }
 
 /* ── Title with the main action of the page ──────── */

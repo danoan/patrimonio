@@ -18,7 +18,6 @@
       <li><a href="/division" {% if request.url.path.startswith("/division") %}class="active"{% endif %}>{{ t('nav.division') }}</a></li>
       <li><a href="/accounts" {% if request.url.path.startswith("/accounts") %}class="active"{% endif %}>{{ t('nav.accounts') }}</a></li>
       <li><a href="/stocks" {% if request.url.path.startswith("/stocks") %}class="active"{% endif %}>{{ t('nav.stocks') }}</a></li>
-      <li><a href="/projection" {% if request.url.path.startswith("/projection") %}class="active"{% endif %}>{{ t('nav.projection') }}</a></li>
       <li><a href="/income-tax" {% if request.url.path.startswith("/income-tax") %}class="active"{% endif %}>{{ t('nav.income_tax') }}</a></li>
       <li><a href="/settings" {% if request.url.path.startswith("/settings") %}class="active"{% endif %}>{{ t('nav.settings') }}</a></li>
     </ul>

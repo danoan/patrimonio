@@ -61,7 +61,6 @@
     "division": "Split",
     "accounts": "Accounts",
     "stocks": "Stocks",
-    "projection": "Projection",
     "income_tax": "Tax",
     "settings": "Settings"
   },
@@ -221,7 +220,6 @@
     "fixed_costs_period": "Fixed costs (range)"
   },
   "projection": {
-    "page_title": "Projection — Patrimônio",
     "heading": "Projection",
     "next_months": "next {months} months",
     "months_12": "12 m",

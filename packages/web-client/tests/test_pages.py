@@ -30,7 +30,8 @@ def test_overview_page(client: TestClient) -> None:
 def test_overview_chart_placeholder_when_no_txns(client: TestClient) -> None:
     response = client.get("/")
     assert response.status_code == 200
-    assert "<svg" not in response.text
+    history, _projection = response.text.split('id="projection"')
+    assert "<svg" not in history
     assert "Histórico disponível após lançamentos" in response.text
 
 
@@ -45,8 +46,9 @@ def test_overview_chart_renders_with_multi_month_history(
     )
     response = client.get("/")
     assert response.status_code == 200
-    assert "<svg" in response.text
-    assert "2024-01" in response.text
+    history, _projection = response.text.split('id="projection"')
+    assert "<svg" in history
+    assert "2024-01" in history
 
 
 @pytest.mark.integration
