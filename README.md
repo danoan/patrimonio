@@ -118,6 +118,8 @@ TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:5432/postgres pytest
 
 ## Documentation
 
+- [`openspec/specs/`](openspec/specs) — what the application does, area by area;
+  [`openspec/changes/`](openspec/changes) — changes being considered or made
 - [`docs/deploy.md`](docs/deploy.md) — running it with Docker behind Traefik, and moving the data
   of the first version
 - [`docs/alembic.md`](docs/alembic.md) — changing the database schema

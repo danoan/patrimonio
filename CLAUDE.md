@@ -85,6 +85,20 @@ When working on a feature, if a workflow, tool, or non-obvious process seems wor
 
 Note: the one-off spreadsheet-migration pipeline (`scripts/` — CSV readers and `ingest.py`) has been removed from the working tree; it did its job seeding the ledger from the original Google Sheet and isn't part of the running app.
 
+## Specs and changes (OpenSpec)
+
+- `openspec/specs/<area>/spec.md` — what the application does today: requirements with scenarios. Known gaps are listed in the Purpose.
+- `openspec/changes/<name>/` — one folder per change being considered or made: `proposal.md` (why and what), `specs/` (requirements added, modified or removed), `design.md` (decisions, if any), `tasks.md`. Finished ones move to `changes/archive/YYYY-MM-DD-<name>/`.
+
+Before changing behavior, look for the spec and for an open change. A change to what users or API clients can observe starts as a folder there, agreed with the user before the code is written; when it is done, its requirements are merged into `specs/`. Refactors, typos and fixes that restore what a spec already says need none.
+
+Validate after editing (needs Docker only; with Node 22 or later, run the last line's `npx` command directly):
+
+```bash
+docker run --rm -e OPENSPEC_TELEMETRY=0 -v "$PWD/openspec:/repo/openspec:ro" -w /repo node:22-alpine \
+  npx -y @fission-ai/openspec@2.4.2 validate --all --strict
+```
+
 ## Conventions
 
 - **Language:** everything in the repo is English — file names, routes, identifiers, DB tables/columns, stored values, translation keys, comments, test fixtures, commit messages. Portuguese exists only as text in the locale file. Names of French tax schemes (PFU, PAS) are kept as proper nouns.
