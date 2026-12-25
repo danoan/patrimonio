@@ -1,4 +1,4 @@
-"""Every storage must behave the same: each test runs on both implementations."""
+"""Every storage must behave the same: each test runs on all of them."""
 
 import pytest
 
@@ -12,11 +12,11 @@ from patrimonio_core.storage import Connector, Storage
 pytestmark = pytest.mark.integration
 
 
-@pytest.fixture(name="connector", params=["memory", "postgres"])
+@pytest.fixture(name="connector", params=["memory", "sqlite", "postgres"])
 def connector_fixture(request: pytest.FixtureRequest) -> Connector:
     if request.param == "memory":
         return InMemoryStorage()
-    return request.getfixturevalue("postgres")
+    return request.getfixturevalue(request.param)
 
 
 def _account(storage: Storage, code: str = "A") -> Account:
@@ -106,6 +106,14 @@ def test_save_assigns_an_id_then_replaces(connector: Connector) -> None:
         assert {a.name for a in s.accounts.all()} == {"Renamed", "B"}
 
 
+def test_ids_are_never_reused(connector: Connector) -> None:
+    """A page still showing a deleted row must not act on a newer one."""
+    with connector.transaction() as s:
+        deleted = _account(s, "OLD")
+        s.accounts.delete(deleted.id)
+        assert _account(s, "NEW").id > deleted.id
+
+
 def test_save_replaces_by_natural_key(connector: Connector) -> None:
     with connector.transaction() as s:
         s.settings.save(models.Setting(key="k", value="old"))
@@ -172,6 +180,8 @@ def test_txn_queries(connector: Connector) -> None:
         assert s.txns.resolved_by(march.id) == [paired]
         assert s.txns.search("rent", 0, 9) == [march]
         assert s.txns.search("FOOD", 0, 9) == [january]
+        accented = _txn(s, "2023-01-01", comment="Água e Pão")
+        assert s.txns.search("água E PÃO", 0, 9) == [accented]
         assert s.txns.search("2024-02", flagged.id, 2) == [paired, noted]
         assert s.txns.search("0%", 0, 9) == [march]
         assert s.txns.search("_", 0, 9) == []

@@ -179,8 +179,9 @@ def delete_transaction(
 ) -> None:
     with open_storage(ctx) as storage:
         _print_txns([ledger.require_txn(txn_id, storage)], storage)
-        if not yes:
-            typer.confirm("Delete this transaction?", abort=True)
+    if not yes:  # asked outside a transaction, which could keep others waiting
+        typer.confirm("Delete this transaction?", abort=True)
+    with open_storage(ctx) as storage:
         ledger.delete_txn(txn_id, storage)
     typer.echo(f"Deleted transaction {txn_id}.")
 

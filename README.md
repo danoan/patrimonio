@@ -19,7 +19,7 @@ A private household wealth tracker for two people, built to replace a shared Goo
 ```
 packages/
   core/         the library: models, schemas, logic, and the storage interface
-  connectors/   storage implementations: Postgres
+  connectors/   storage implementations: Postgres and SQLite
   web-api/      JSON API over core
   web-client/   the web UI (server-rendered Jinja2 + HTMX), a client of web-api
   cli/          terminal interface over core
@@ -27,7 +27,7 @@ packages/
 
 ```
 browser → web-client → web-api ┐
-                               ├→ core ←─ implements storage ─ connectors → Postgres
+                               ├→ core ←─ implements storage ─ connectors → Postgres or SQLite
                terminal → cli ┘
 ```
 
@@ -63,7 +63,12 @@ Python 3.12, FastAPI, SQLAlchemy Core, Alembic, Typer; `pyright` strict, `ruff`,
 
 ## Getting started
 
-You need a Postgres server. For development, one in Docker will do:
+`DATABASE_URL` in `.env` selects the database:
+
+- `sqlite:///patrimonio.db` — a file, nothing to install. Requests take turns using it, which is
+  fine for a household.
+- `postgresql://user:password@host/database` — a Postgres server, as in the Docker deployment. The
+  one `.env.example` points at can be started with the first command below; skip it for SQLite.
 
 ```bash
 docker run -d --name patrimonio-dev-db -p 127.0.0.1:5432:5432 \
@@ -71,7 +76,7 @@ docker run -d --name patrimonio-dev-db -p 127.0.0.1:5432:5432 \
 
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env
+cp .env.example .env      # and choose DATABASE_URL in it
 patrimonio db upgrade
 
 # in two terminals
@@ -109,8 +114,8 @@ tox                                                                # the same, i
 ```
 
 Each package has its tests next to it (`pytest packages/core` runs one package). The tests of the
-Postgres connector are skipped unless `TEST_DATABASE_URL` names a server they may use; they work in
-temporary schemas and leave nothing behind:
+connectors run on SQLite, and also on Postgres if `TEST_DATABASE_URL` names a server they may use.
+They work in temporary schemas there and leave nothing behind:
 
 ```bash
 TEST_DATABASE_URL=postgresql://patrimonio:patrimonio@127.0.0.1:5432/patrimonio pytest
@@ -119,7 +124,7 @@ TEST_DATABASE_URL=postgresql://patrimonio:patrimonio@127.0.0.1:5432/patrimonio p
 ## Documentation
 
 - [`docs/deploy.md`](docs/deploy.md) — running it with Docker behind Traefik, and moving the data
-  of the SQLite version
+  of the first version
 - [`docs/alembic.md`](docs/alembic.md) — changing the database schema
 
 ## Conventions

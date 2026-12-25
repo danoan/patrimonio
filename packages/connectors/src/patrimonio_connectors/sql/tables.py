@@ -31,6 +31,8 @@ metadata = MetaData(
 
 
 def _id() -> Column[int]:
+    """Tables with one also set `sqlite_autoincrement`: without it, SQLite gives a new row the
+    id of the last one if that was deleted. Postgres never reuses ids."""
     return Column("id", Integer, Identity(), primary_key=True)
 
 
@@ -54,6 +56,7 @@ account = Table(
     Column("active", Boolean, nullable=False),
     Column("sort_order", Integer, nullable=False),
     UniqueConstraint("code"),
+    sqlite_autoincrement=True,
 )
 
 account_valuation = Table(
@@ -83,6 +86,7 @@ recurring_rule = Table(
     Column("notes", Text),
     Column("tags", Text),
     Column("created_at", Text, nullable=False),
+    sqlite_autoincrement=True,
 )
 
 instrument = Table(
@@ -93,6 +97,7 @@ instrument = Table(
     Column("name", Text),
     Column("currency", Text, nullable=False),
     UniqueConstraint("ticker"),
+    sqlite_autoincrement=True,
 )
 
 trade = Table(
@@ -110,6 +115,7 @@ trade = Table(
     Column("is_opening", Boolean, nullable=False),
     Column("source_year", Integer),
     Column("created_at", Text, nullable=False),
+    sqlite_autoincrement=True,
 )
 
 price = Table(
@@ -139,6 +145,7 @@ txn = Table(
     Column("resolution_note", Text),
     Column("created_at", Text, nullable=False),
     CheckConstraint("amount_cents > 0", name="positive_amount"),
+    sqlite_autoincrement=True,
 )
 
 txn_note = Table(
@@ -148,6 +155,7 @@ txn_note = Table(
     Column("txn_id", Integer, ForeignKey("txn.id"), nullable=False, index=True),
     Column("text", Text, nullable=False),
     Column("created_at", Text, nullable=False),
+    sqlite_autoincrement=True,
 )
 
 recurring_event = Table(
@@ -161,6 +169,7 @@ recurring_event = Table(
     _ref("txn_id", "txn.id", optional=True),
     Column("created_at", Text, nullable=False),
     UniqueConstraint("rule_id", "period"),
+    sqlite_autoincrement=True,
 )
 
 usd_event = Table(
@@ -175,6 +184,7 @@ usd_event = Table(
     Column("fx_eur_per_usd", Double, nullable=False),
     _ref("landed_txn_id", "txn.id", optional=True),
     Column("created_at", Text, nullable=False),
+    sqlite_autoincrement=True,
 )
 
 person = Table(
@@ -187,6 +197,7 @@ person = Table(
     Column("net_taxable_cents", BigInteger, nullable=False),
     Column("net_taxable_avg_cents", BigInteger, nullable=False),
     Column("withholding_rate", Double, nullable=False),
+    sqlite_autoincrement=True,
 )
 
 tax_bracket = Table(
@@ -196,6 +207,7 @@ tax_bracket = Table(
     Column("lower_cents", BigInteger, nullable=False),
     Column("upper_cents", BigInteger, nullable=False),
     Column("rate", Double, nullable=False),
+    sqlite_autoincrement=True,
 )
 
 expected_yield = Table(

@@ -3,10 +3,10 @@ from typing import Annotated
 
 import typer
 
-from patrimonio_cli.support import fail, readable_errors
+from patrimonio_cli.support import readable_errors
 from patrimonio_connectors.config import connector_from_env
-from patrimonio_connectors.postgres import schema
-from patrimonio_connectors.sqlite_import import ImportFailedError, import_sqlite
+from patrimonio_connectors.sql import schema
+from patrimonio_connectors.sqlite_import import import_sqlite
 
 app = typer.Typer(help="Maintain the database named by DATABASE_URL.", no_args_is_help=True)
 
@@ -30,14 +30,11 @@ def create_revision(message: str) -> None:
 def import_from_sqlite(
     file: Annotated[Path, typer.Argument(help="Database file of an earlier version.")],
 ) -> None:
-    """Copy the data of the old SQLite version. The file is only read; the target must be empty."""
+    """Copy the data of the first versions. The file is only read; the target must be empty."""
     with readable_errors():
         connector = connector_from_env()
         schema.upgrade(connector)
-        try:
-            report = import_sqlite(file, connector)
-        except ImportFailedError as exc:
-            fail(f"{exc}\nNothing was imported.")
+        report = import_sqlite(file, connector)
     for table, rows in report.copied.items():
         typer.echo(f"{table}: {rows}")
     for warning in report.warnings:

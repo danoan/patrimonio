@@ -64,10 +64,11 @@ docker compose up -d --build
 docker compose logs -f api   # "The database schema is up to date.", then uvicorn starts
 ```
 
-## Moving from the SQLite version
+## Moving from the first version
 
-The data has to be copied into Postgres once. The old file is only read, never changed, and
-nothing is written unless every row can be.
+The first version kept its data in a SQLite file, with other tables than the current ones, so the
+data has to be copied into Postgres once. The old file is only read, never changed, and nothing is
+written unless every row can be.
 
 ```bash
 # 1. Stop the old container and keep a copy of its file.

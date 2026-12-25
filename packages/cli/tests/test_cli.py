@@ -1,3 +1,6 @@
+import sqlite3
+from pathlib import Path
+
 import pytest
 from typer.testing import CliRunner
 
@@ -104,3 +107,30 @@ def test_mistakes_are_explained_and_change_nothing(
 def test_a_database_that_cannot_be_reached(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "postgresql://nobody@127.0.0.1:1/none")
     assert "cannot use the database" in _run(None, "networth", ok=False)
+
+
+def test_database_commands_on_sqlite(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/new.db")
+    assert "Run: patrimonio db upgrade" in _run(None, "networth", ok=False)
+    assert "up to date" in _run(None, "db", "upgrade")
+    _run(None, "accounts", "add", "CC", "Checking", "--tier", "immediate")
+    assert "CC" in _run(None, "accounts", "list")
+    assert "does not exist" in _run(None, "db", "import-sqlite", "missing.db", ok=False)
+
+
+def test_import_from_the_first_versions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    old = sqlite3.connect(tmp_path / "old.db")
+    old.executescript(
+        "CREATE TABLE recurringrule (id); CREATE TABLE setting (key, value);"
+        "INSERT INTO setting VALUES ('pfu', '0.31');"
+    )
+    old.close()
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/old.db")
+    assert "earlier version" in _run(None, "db", "upgrade", ok=False)
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/new.db")
+    assert "Imported 1 rows." in _run(None, "db", "import-sqlite", str(tmp_path / "old.db"))
+
+
+def test_an_unsupported_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "mysql://host/db")
+    assert "must start with" in _run(None, "networth", ok=False)

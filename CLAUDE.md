@@ -8,7 +8,7 @@ Private household wealth tracker couples. FastAPI + SQLModel + HTMX.
 # Bootstrap (first time)
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env && patrimonio db upgrade    # needs a Postgres server, see README
+cp .env.example .env && patrimonio db upgrade    # Postgres or SQLite, see README
 
 # Run (two terminals)
 uvicorn patrimonio_web_api.main:create_app --factory --reload --port 8001
@@ -27,7 +27,7 @@ Five packages under `packages/`, each installable on its own:
 
 ```
 web-client ──HTTP──► web-api ┐
-                             ├─► core ◄── connectors (Postgres)
+                             ├─► core ◄── connectors (Postgres, SQLite)
                          cli ┘
 ```
 
@@ -35,7 +35,7 @@ web-client ──HTTP──► web-api ┐
   - `storage.py` is the persistence interface (`Storage`, with one repository per entity). Services take a `Storage` and never commit. Entities come back as detached copies: a change counts only once passed to `save`.
   - `memory.py` is an in-memory implementation, used by the tests of every package.
   - Services raise `DomainError` for broken rules and `NotFoundError` for missing entities.
-- **`connectors`** (`patrimonio_connectors`) — implementations of `Storage`. `postgres/tables.py` holds the table definitions, whose columns match the fields of the core models. A new repository method needs both implementations and a case in `test_storage_contract.py`, which runs on both.
+- **`connectors`** (`patrimonio_connectors`) — implementations of `Storage`. `postgres.py` and `sqlite.py` only open the database; tables, queries and migrations are shared, in `sql/`, and must work on both. `sql/tables.py` holds the table definitions, whose columns match the fields of the core models. `DATABASE_URL` selects the connector (`config.py`). A new repository method needs an implementation here and in `core/memory.py`, and a case in `test_storage_contract.py`, which runs on all three.
 - **`web-api`** — JSON over core. Routers only translate HTTP; one transaction per request, committed before the response. Errors are always `{"detail": "<message>"}` with 404 or 422. No authentication: never expose it publicly.
 - **`web-client`** — `api.py` is the only way to data; never import connectors or call services that need a `Storage` here. `forms.py` turns typed text into values, `routers/` render, `templates/` hold no Python logic (use Jinja2 filters for formatting).
 - **`cli`** — Typer commands calling core on the configured database.
@@ -70,7 +70,7 @@ Tests live in `packages/<name>/tests/`, with two pytest markers:
 - `@pytest.mark.unit` — pure domain tests on `InMemoryStorage`. One module per service in `packages/core/tests/`.
 - `@pytest.mark.integration` — HTTP, the terminal, or a real database. The web client's tests run against the real API, over an in-memory storage.
 
-The connector tests need `TEST_DATABASE_URL` (a Postgres server they may create temporary schemas on) and are skipped without it — set it whenever `core/storage.py` or `connectors` change.
+The connector tests always run on SQLite (temporary files). Those on Postgres need `TEST_DATABASE_URL` (a server they may create temporary schemas on) and are skipped without it — set it whenever `core/storage.py` or `connectors` change.
 
 Coverage floor is 85%. Services should approach 100%; routers are lighter.
 
@@ -79,7 +79,7 @@ Coverage floor is 85%. Services should approach 100%; routers are lighter.
 Project docs live in `docs/`. Current guides:
 
 - [`docs/alembic.md`](docs/alembic.md) — changing the database schema
-- [`docs/deploy.md`](docs/deploy.md) — Docker deployment, and importing the data of the old SQLite version
+- [`docs/deploy.md`](docs/deploy.md) — Docker deployment, and importing the data of the first version
 
 When working on a feature, if a workflow, tool, or non-obvious process seems worth documenting, ask the user whether to add a guide before writing it.
 

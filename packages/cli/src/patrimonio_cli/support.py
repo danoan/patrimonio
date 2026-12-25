@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from patrimonio_connectors.config import connector_from_env
+from patrimonio_connectors.errors import UnusableDatabaseError
 from patrimonio_core.errors import DomainError
 from patrimonio_core.models import Account
 from patrimonio_core.money import parse_cents
@@ -35,10 +36,14 @@ def readable_errors() -> Generator[None]:
         fail("; ".join(parts))
     except DomainError as exc:
         fail(str(exc))
-    except OperationalError as exc:
-        fail(f"cannot use the database: {exc.orig}")
-    except ProgrammingError as exc:
-        fail(f"{exc.orig}\nIs the schema up to date? Run: patrimonio db upgrade")
+    except UnusableDatabaseError as exc:
+        fail(str(exc))
+    except (OperationalError, ProgrammingError) as exc:
+        message = f"cannot use the database: {exc.orig}"
+        # Postgres reports a missing table as the latter, SQLite as the former.
+        if isinstance(exc, ProgrammingError) or "no such" in str(exc.orig):
+            message += "\nIs the schema up to date? Run: patrimonio db upgrade"
+        fail(message)
 
 
 @contextmanager

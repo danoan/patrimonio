@@ -30,6 +30,7 @@ def upgrade() -> None:
         sa.Column("sort_order", sa.Integer(), nullable=False),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_account")),
         sa.UniqueConstraint("code", name=op.f("uq_account_code")),
+        sqlite_autoincrement=True,
     )
     op.create_table(
         "instrument",
@@ -39,6 +40,7 @@ def upgrade() -> None:
         sa.Column("currency", sa.Text(), nullable=False),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_instrument")),
         sa.UniqueConstraint("ticker", name=op.f("uq_instrument_ticker")),
+        sqlite_autoincrement=True,
     )
     op.create_table(
         "networth_snapshot",
@@ -57,6 +59,7 @@ def upgrade() -> None:
         sa.Column("net_taxable_avg_cents", sa.BigInteger(), nullable=False),
         sa.Column("withholding_rate", sa.Double(), nullable=False),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_person")),
+        sqlite_autoincrement=True,
     )
     op.create_table(
         "setting",
@@ -71,6 +74,7 @@ def upgrade() -> None:
         sa.Column("upper_cents", sa.BigInteger(), nullable=False),
         sa.Column("rate", sa.Double(), nullable=False),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_tax_bracket")),
+        sqlite_autoincrement=True,
     )
     op.create_table(
         "account_valuation",
@@ -126,6 +130,7 @@ def upgrade() -> None:
             ["to_account"], ["account.id"], name=op.f("fk_recurring_rule_to_account")
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_recurring_rule")),
+        sqlite_autoincrement=True,
     )
     op.create_table(
         "trade",
@@ -145,6 +150,7 @@ def upgrade() -> None:
             ["instrument_id"], ["instrument.id"], name=op.f("fk_trade_instrument_id")
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_trade")),
+        sqlite_autoincrement=True,
     )
     op.create_table(
         "txn",
@@ -176,6 +182,7 @@ def upgrade() -> None:
             ["trade_id"], ["trade.id"], name=op.f("fk_txn_trade_id"), ondelete="SET NULL"
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_txn")),
+        sqlite_autoincrement=True,
     )
     op.create_index(op.f("ix_txn_date"), "txn", ["date"], unique=False)
     op.create_index(op.f("ix_txn_from_account"), "txn", ["from_account"], unique=False)
@@ -195,6 +202,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["txn_id"], ["txn.id"], name=op.f("fk_recurring_event_txn_id")),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_recurring_event")),
         sa.UniqueConstraint("rule_id", "period", name=op.f("uq_recurring_event_rule_id")),
+        sqlite_autoincrement=True,
     )
     op.create_table(
         "txn_note",
@@ -204,6 +212,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.Text(), nullable=False),
         sa.ForeignKeyConstraint(["txn_id"], ["txn.id"], name=op.f("fk_txn_note_txn_id")),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_txn_note")),
+        sqlite_autoincrement=True,
     )
     op.create_index(op.f("ix_txn_note_txn_id"), "txn_note", ["txn_id"], unique=False)
     op.create_table(
@@ -224,6 +233,7 @@ def upgrade() -> None:
             ["landed_txn_id"], ["txn.id"], name=op.f("fk_usd_event_landed_txn_id")
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_usd_event")),
+        sqlite_autoincrement=True,
     )
 
 

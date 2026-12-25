@@ -1,4 +1,4 @@
-"""One-off copy of a database from the SQLite versions of Patrimônio into Postgres.
+"""One-off copy of a database from the SQLite files of the first versions of Patrimônio.
 
 Understands both the last deployed schema (tiers 'Imediato'/'Diferido'/'Alocado', table
 `irbracket`, columns `net_imposable_*`/`ir_rate`) and the later one with English names.
@@ -15,14 +15,15 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import Connection, Table, func, select, text
 
-from patrimonio_connectors.postgres import tables
-from patrimonio_connectors.postgres.connector import PostgresConnector
+from patrimonio_connectors.errors import UnusableDatabaseError
+from patrimonio_connectors.sql import tables
+from patrimonio_connectors.sql.connector import SqlConnector
 from patrimonio_core import models
 
 type Row = dict[str, Any]
 
 
-class ImportFailedError(Exception):
+class ImportFailedError(UnusableDatabaseError):
     """Nothing was written; the message says why."""
 
 
@@ -109,6 +110,10 @@ def _read_all(path: Path) -> dict[str, list[Row]]:
     db = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
     try:
         db.row_factory = sqlite3.Row
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'recurring_rule'").fetchone():
+            raise ImportFailedError(
+                f"{path} is already in the current format; point DATABASE_URL at it instead"
+            )
         for source in _SOURCES:
             rows = result[source.table.name] = []
             for raw in _read_rows(source, db):
@@ -128,8 +133,8 @@ def _read_all(path: Path) -> dict[str, list[Row]]:
 
 
 def _resolve_dangling(data: dict[str, list[Row]]) -> list[str]:
-    """SQLite never enforced references, Postgres does. Clear an optional reference to a
-    row that is gone; leave out a row that cannot exist without its target."""
+    """The first versions did not enforce references, the current schema does. Clear an
+    optional reference to a row that is gone; leave out a row that needs its target."""
     warnings: list[str] = []
     for source in _SOURCES:
         rows = data[source.table.name]
@@ -165,14 +170,15 @@ def _write(table: Table, rows: list[Row], connection: Connection) -> None:
                 )
     else:
         connection.execute(table.insert(), rows)
-    if "id" in table.c:  # new rows continue after the imported ids
+    if "id" in table.c and connection.dialect.name == "postgresql":
+        # New rows continue after the imported ids. SQLite does that by itself.
         connection.execute(
             text("SELECT setval(pg_get_serial_sequence(:table, 'id'), :last)"),
             {"table": table.name, "last": max(r["id"] for r in rows)},
         )
 
 
-def import_sqlite(path: Path, connector: PostgresConnector) -> ImportReport:
+def import_sqlite(path: Path, connector: SqlConnector) -> ImportReport:
     """Copy every row, keeping ids. The target must have its schema and no data."""
     data = _read_all(path)
     warnings = _resolve_dangling(data)

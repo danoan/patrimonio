@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from patrimonio_connectors.postgres.connector import PostgresConnector
+from patrimonio_connectors.sql.connector import SqlConnector
+from patrimonio_connectors.sqlite import SqliteConnector
 from patrimonio_connectors.sqlite_import import ImportFailedError, import_sqlite
 from patrimonio_core.models import Account, Person
 
@@ -59,12 +60,12 @@ def _sqlite_file(path: Path, script: str) -> Path:
 
 @pytest.mark.parametrize("script", [_DEPLOYED, _RENAMED], ids=["deployed", "renamed"])
 def test_import_copies_rows_from_either_schema(
-    script: str, tmp_path: Path, postgres: PostgresConnector
+    script: str, tmp_path: Path, database: SqlConnector
 ) -> None:
     source = _sqlite_file(tmp_path / "old.db", script)
     before = source.read_bytes()
 
-    report = import_sqlite(source, postgres)
+    report = import_sqlite(source, database)
 
     assert source.read_bytes() == before
     assert {name: n for name, n in report.copied.items() if n} == {
@@ -77,7 +78,7 @@ def test_import_copies_rows_from_either_schema(
     }
     # The reference to a deleted rule is cleared; the note of a deleted txn is left out.
     assert len(report.warnings) == 2
-    with postgres.transaction() as s:
+    with database.transaction() as s:
         assert s.accounts.get(7) == Account(
             id=7,
             code="A",
@@ -110,11 +111,11 @@ def test_import_copies_rows_from_either_schema(
         assert s.txns.save(paired.model_copy(update={"id": 0})).id == 10
 
 
-def test_import_refuses_a_database_with_data(tmp_path: Path, postgres: PostgresConnector) -> None:
+def test_import_refuses_a_database_with_data(tmp_path: Path, database: SqlConnector) -> None:
     source = _sqlite_file(tmp_path / "old.db", _RENAMED)
-    import_sqlite(source, postgres)
+    import_sqlite(source, database)
     with pytest.raises(ImportFailedError, match="already has data"):
-        import_sqlite(source, postgres)
+        import_sqlite(source, database)
 
 
 @pytest.mark.parametrize(
@@ -127,24 +128,29 @@ def test_import_refuses_a_database_with_data(tmp_path: Path, postgres: PostgresC
     ],
 )
 def test_nothing_is_written_when_the_source_is_unusable(
-    change: str, message: str | None, tmp_path: Path, postgres: PostgresConnector
+    change: str, message: str | None, tmp_path: Path, database: SqlConnector
 ) -> None:
     source = _sqlite_file(tmp_path / "old.db", _DEPLOYED + change + ";")
     if message is None:  # rows whose account is gone still import, unattached
-        assert import_sqlite(source, postgres).copied["txn"] == 2
+        assert import_sqlite(source, database).copied["txn"] == 2
         return
     with pytest.raises(ImportFailedError, match=message):
-        import_sqlite(source, postgres)
-    with postgres.transaction() as s:
+        import_sqlite(source, database)
+    with database.transaction() as s:
         assert s.accounts.all() == []
 
 
-def test_unreadable_sources_are_reported(tmp_path: Path, postgres: PostgresConnector) -> None:
+def test_unreadable_sources_are_reported(tmp_path: Path, database: SqlConnector) -> None:
     with pytest.raises(ImportFailedError, match="does not exist"):
-        import_sqlite(tmp_path / "missing.db", postgres)
+        import_sqlite(tmp_path / "missing.db", database)
     not_a_database = tmp_path / "text.db"
     not_a_database.write_text("hello " * 100)
     with pytest.raises(ImportFailedError, match="cannot read"):
-        import_sqlite(not_a_database, postgres)
+        import_sqlite(not_a_database, database)
     with pytest.raises(ImportFailedError, match="holds no"):
-        import_sqlite(_sqlite_file(tmp_path / "empty.db", "CREATE TABLE x (y);"), postgres)
+        import_sqlite(_sqlite_file(tmp_path / "empty.db", "CREATE TABLE x (y);"), database)
+
+
+def test_a_current_file_is_not_an_old_one(sqlite: SqliteConnector) -> None:
+    with pytest.raises(ImportFailedError, match="already in the current format"):
+        import_sqlite(Path(sqlite.engine.url.database or ""), sqlite)
