@@ -1,0 +1,14 @@
+# Everything needed to work on the repository: pip install -r requirements-dev.txt
+-e packages/core
+-e packages/connectors
+-e packages/web-api
+-e packages/web-client
+-e packages/cli
+
+coverage>=7.7
+httpx2  # used by the test clients
+pyright
+pytest
+pytest-cov
+ruff
+tox

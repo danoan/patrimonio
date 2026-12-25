@@ -1,0 +1,86 @@
+"""What every command needs: a storage, readable errors, input parsing and tables."""
+
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
+from datetime import date
+from typing import Annotated, NoReturn
+
+import typer
+from pydantic import ValidationError
+from sqlalchemy.exc import OperationalError, ProgrammingError
+
+from patrimonio_connectors.config import connector_from_env
+from patrimonio_core.errors import DomainError
+from patrimonio_core.models import Account
+from patrimonio_core.money import parse_cents
+from patrimonio_core.services import accounts
+from patrimonio_core.storage import Connector, Storage
+
+
+def fail(message: str) -> NoReturn:
+    typer.echo(f"Error: {message}", err=True)
+    raise typer.Exit(1)
+
+
+@contextmanager
+def readable_errors() -> Generator[None]:
+    """End the command with one line instead of a traceback, for the errors users cause."""
+    try:
+        yield
+    except ValidationError as exc:
+        parts = (
+            f"{'.'.join(str(p) for p in e['loc'])}: {e['msg'].removeprefix('Value error, ')}"
+            for e in exc.errors()
+        )
+        fail("; ".join(parts))
+    except DomainError as exc:
+        fail(str(exc))
+    except OperationalError as exc:
+        fail(f"cannot use the database: {exc.orig}")
+    except ProgrammingError as exc:
+        fail(f"{exc.orig}\nIs the schema up to date? Run: patrimonio db upgrade")
+
+
+@contextmanager
+def open_storage(ctx: typer.Context) -> Generator[Storage]:
+    """One transaction on the configured database; undone if the command fails."""
+    with readable_errors():
+        connector: Connector = ctx.obj or connector_from_env()
+        with connector.transaction() as storage:
+            yield storage
+
+
+def cents(raw: str) -> int:
+    try:
+        return parse_cents(raw)
+    except ValueError as exc:
+        raise DomainError(f"{raw!r} is not an amount") from exc
+
+
+DateOption = Annotated[str, typer.Option("--date", help="YYYY-MM-DD. Default: today.")]
+
+
+def today() -> str:
+    return date.today().isoformat()
+
+
+def account_by_code(code: str, storage: Storage) -> Account:
+    account = accounts.get_account(code, storage)
+    if account is None:
+        raise DomainError(f"account '{code}' not found")
+    return account
+
+
+def account_id_by_code(code: str | None, storage: Storage) -> int | None:
+    return account_by_code(code, storage).id if code else None
+
+
+def print_table(headers: Sequence[str], rows: Sequence[Sequence[str]], numeric: set[int]) -> None:
+    """Left-aligned columns, except the `numeric` ones."""
+    widths = [max(len(row[i]) for row in [headers, *rows]) for i in range(len(headers))]
+    for row in [headers, *rows]:
+        cells = (
+            cell.rjust(width) if i in numeric else cell.ljust(width)
+            for i, (cell, width) in enumerate(zip(row, widths, strict=True))
+        )
+        typer.echo("  ".join(cells).rstrip())

@@ -1,0 +1,271 @@
+"""Every storage must behave the same: each test runs on both implementations."""
+
+import pytest
+
+from patrimonio_core import models
+from patrimonio_core.memory import InMemoryStorage
+from patrimonio_core.models import Account, RecurringEvent, RecurringRule, Trade, Txn, TxnNote
+from patrimonio_core.schemas import RecurringRuleCreate, TxnCreate
+from patrimonio_core.services import ledger, networth, recurring, stocks
+from patrimonio_core.storage import Connector, Storage
+
+pytestmark = pytest.mark.integration
+
+
+@pytest.fixture(name="connector", params=["memory", "postgres"])
+def connector_fixture(request: pytest.FixtureRequest) -> Connector:
+    if request.param == "memory":
+        return InMemoryStorage()
+    return request.getfixturevalue("postgres")
+
+
+def _account(storage: Storage, code: str = "A") -> Account:
+    return storage.accounts.save(
+        Account(code=code, name=code, tier="immediate", opening_date="2024-01-01")
+    )
+
+
+def _txn(storage: Storage, date: str, **fields: object) -> Txn:
+    return storage.txns.save(Txn.model_validate({"date": date, "amount_cents": 100, **fields}))
+
+
+def test_every_repository_round_trips(connector: Connector) -> None:
+    with connector.transaction() as s:
+        account = _account(s)
+        txn = _txn(s, "2024-01-01", to_account=account.id, tags="a, b", needs_resolution=True)
+        instrument = s.instruments.save(models.Instrument(ticker="T"))
+        rule = s.recurring_rules.save(
+            RecurringRule(kind="fixed", description="Rent", amount_cents=3_000_000_000)
+        )
+        event = s.recurring_events.save(
+            RecurringEvent(rule_id=rule.id, period="2024-01", status="posted", txn_id=txn.id)
+        )
+        note = s.txn_notes.save(TxnNote(txn_id=txn.id, text="olá"))
+        trade = s.trades.save(
+            Trade(instrument_id=instrument.id, kind="buy", date="2024-01-01", qty=1, price_cents=2)
+        )
+        price = s.prices.save(
+            models.Price(instrument_id=instrument.id, as_of="2024-01-01", price_cents=5)
+        )
+        usd = s.usd_events.save(
+            models.UsdEvent(
+                date="2024-01-01",
+                kind="sale",
+                gross_usd_cents=2,
+                net_usd_cents=1,
+                fx_eur_per_usd=0.9234567,
+            )
+        )
+        person = s.people.save(
+            models.Person(
+                name="Ana",
+                gross_cents=1,
+                net_before_taxes_cents=1,
+                net_taxable_cents=1,
+                net_taxable_avg_cents=1,
+                withholding_rate=0.124,
+            )
+        )
+        bracket = s.tax_brackets.save(
+            models.TaxBracket(lower_cents=0, upper_cents=99_999_999_999, rate=0.45)
+        )
+        expected = s.expected_yields.save(
+            models.ExpectedYield(account_id=account.id, annual_rate=0.031)
+        )
+        setting = s.settings.save(models.Setting(key="k", value="v"))
+        snapshot = s.networth_snapshots.save(
+            models.NetworthSnapshot(period="2024-01", tier="immediate", total_cents=-5)
+        )
+        valuation = s.valuations.save(
+            models.AccountValuation(account_id=account.id, period="2024-01", balance_cents=1)
+        )
+
+    with connector.transaction() as s:
+        assert s.accounts.all() == [account]
+        assert s.txns.get(txn.id) == txn
+        assert s.instruments.get(instrument.id) == instrument
+        assert s.recurring_rules.get(rule.id) == rule
+        assert s.recurring_events.get(event.id) == event
+        assert s.txn_notes.get(note.id) == note
+        assert s.trades.get(trade.id) == trade
+        assert s.prices.get((instrument.id, "2024-01-01")) == price
+        assert s.usd_events.get(usd.id) == usd
+        assert s.people.get(person.id) == person
+        assert s.tax_brackets.get(bracket.id) == bracket
+        assert s.expected_yields.get(account.id) == expected
+        assert s.settings.get("k") == setting
+        assert s.networth_snapshots.get(("2024-01", "immediate")) == snapshot
+        assert s.valuations.get((account.id, "2024-01")) == valuation
+
+
+def test_save_assigns_an_id_then_replaces(connector: Connector) -> None:
+    with connector.transaction() as s:
+        first, second = _account(s, "A"), _account(s, "B")
+        assert 0 < first.id < second.id
+        s.accounts.save(first.model_copy(update={"name": "Renamed"}))
+        assert {a.name for a in s.accounts.all()} == {"Renamed", "B"}
+
+
+def test_save_replaces_by_natural_key(connector: Connector) -> None:
+    with connector.transaction() as s:
+        s.settings.save(models.Setting(key="k", value="old"))
+        s.settings.save(models.Setting(key="k", value="new"))
+        assert [x.value for x in s.settings.all()] == ["new"]
+
+
+def test_get_and_delete_of_a_missing_row(connector: Connector) -> None:
+    with connector.transaction() as s:
+        assert s.accounts.get(1) is None
+        s.accounts.delete(1)
+
+
+def test_returned_entities_are_detached(connector: Connector) -> None:
+    with connector.transaction() as s:
+        account = _account(s)
+        account.name = "changed but not saved"
+        stored = s.accounts.get(account.id)
+        assert stored is not None
+        assert stored.name == "A"
+
+
+def test_transaction_rolls_back_on_error(connector: Connector) -> None:
+    with connector.transaction() as s:
+        _account(s, "KEPT")
+    with pytest.raises(RuntimeError), connector.transaction() as s:
+        _account(s, "LOST")
+        raise RuntimeError
+    with connector.transaction() as s:
+        assert [a.code for a in s.accounts.all()] == ["KEPT"]
+        assert _account(s, "NEXT").id > 0
+
+
+def test_txn_queries(connector: Connector) -> None:
+    with connector.transaction() as s:
+        assert s.txns.first_date() is None
+        a, b = _account(s, "A"), _account(s, "B")
+        assert s.txns.net_flow(a.id) == 0
+        march = _txn(s, "2024-03-01", to_account=a.id, amount_cents=500, comment="100% Rent")
+        january = _txn(s, "2024-01-01", from_account=a.id, to_account=b.id, category="Food")
+        flagged = _txn(s, "2024-02-01", to_account=a.id, needs_resolution=True)
+        blank_note = _txn(
+            s, "2024-02-01", to_account=b.id, needs_resolution=True, resolution_note=""
+        )
+        noted = _txn(s, "2024-02-02", needs_resolution=True, resolution_note="ok")
+        paired = _txn(s, "2024-02-03", needs_resolution=True, resolved_txn_id=march.id)
+
+        assert s.txns.first_date() == "2024-01-01"
+        assert s.txns.for_account(a.id) == [january, flagged, march]
+        assert s.txns.net_flow(a.id) == 500
+        assert s.txns.net_flow(a.id, start="2024-02-01") == 600
+        assert s.txns.net_flow(a.id, end="2024-01-31") == -100
+        assert s.txns.recent(2) == [march, paired]
+        assert s.txns.pending() == [blank_note, flagged]
+        assert s.txns.count_not_pending(None, None) == 4
+        assert s.txns.not_pending(None, None, 1, 2) == [paired, noted]
+        assert s.txns.not_pending("2024-02-01", "2024-02-28", 0, 9) == [paired, noted]
+        assert s.txns.count_not_pending("2024-02-01", "2024-02-28") == 2
+        assert {t.id for t in s.txns.between("2024-01-01", "2024-02-01")} == {
+            january.id,
+            flagged.id,
+            blank_note.id,
+        }
+        assert s.txns.resolved_by(march.id) == [paired]
+        assert s.txns.search("rent", 0, 9) == [march]
+        assert s.txns.search("FOOD", 0, 9) == [january]
+        assert s.txns.search("2024-02", flagged.id, 2) == [paired, noted]
+        assert s.txns.search("0%", 0, 9) == [march]
+        assert s.txns.search("_", 0, 9) == []
+
+
+def test_remaining_queries(connector: Connector) -> None:
+    with connector.transaction() as s:
+        account = _account(s)
+        txn = _txn(s, "2024-01-01", to_account=account.id)
+        for text in ("one", "two"):
+            s.txn_notes.save(TxnNote(txn_id=txn.id, text=text))
+        assert s.txn_notes.counts() == {txn.id: 2}
+        assert [n.text for n in s.txn_notes.for_txn(txn.id)] == ["one", "two"]
+
+        instrument = s.instruments.save(models.Instrument(ticker="T"))
+        assert s.prices.latest(instrument.id) is None
+        for as_of, cents in (("2024-02-01", 2), ("2024-01-01", 1)):
+            s.prices.save(models.Price(instrument_id=instrument.id, as_of=as_of, price_cents=cents))
+        latest = s.prices.latest(instrument.id)
+        assert latest is not None
+        assert latest.price_cents == 2
+
+        for day in ("2024-02-01", "2024-01-01"):
+            s.trades.save(
+                Trade(instrument_id=instrument.id, kind="buy", date=day, qty=1, price_cents=1)
+            )
+        dates = [t.date for t in s.trades.for_instrument(instrument.id)]
+        assert dates == ["2024-01-01", "2024-02-01"]
+
+        for period in ("2024-02", "2024-01"):
+            s.valuations.save(
+                models.AccountValuation(account_id=account.id, period=period, balance_cents=1)
+            )
+        periods = [v.period for v in s.valuations.for_account(account.id)]
+        assert periods == ["2024-01", "2024-02"]
+
+
+def test_deletes_leave_no_dangling_references(connector: Connector) -> None:
+    """Postgres enforces references; the services must detach or remove dependents first."""
+    with connector.transaction() as s:
+        account = _account(s)
+        rules = [
+            recurring.create_rule(
+                RecurringRuleCreate(
+                    kind="fixed", description=name, to_account=account.id, amount_cents=100
+                ),
+                s,
+            )
+            for name in ("keep", "drop")
+        ]
+        kept, dropped = (recurring.post_rule(rule.id, "2024-01", s) for rule in rules)
+        assert kept.txn_id is not None
+        assert dropped.txn_id is not None
+        ledger.add_txn_note(dropped.txn_id, "note", s)
+        pair = ledger.create_txn(
+            TxnCreate(date="2024-01-02", to_account=account.id, amount_cents=1), s
+        )
+        ledger.resolve_txn(pair.id, s, resolved_txn_id=dropped.txn_id)
+        s.usd_events.save(
+            models.UsdEvent(
+                date="2024-01-01",
+                kind="sale",
+                gross_usd_cents=1,
+                net_usd_cents=1,
+                fx_eur_per_usd=1,
+                landed_txn_id=dropped.txn_id,
+            )
+        )
+        instrument = s.instruments.save(models.Instrument(ticker="T"))
+        trade = s.trades.save(
+            Trade(instrument_id=instrument.id, kind="buy", date="2024-01-01", qty=1, price_cents=1)
+        )
+        _txn(s, "2024-01-03", to_account=account.id, trade_id=trade.id)
+
+    with connector.transaction() as s:
+        recurring.delete_rule(rules[0].id, s)
+        recurring.delete_rule(rules[1].id, s, delete_txns=True)
+        stocks.delete_trade(trade.id, s)
+
+    with connector.transaction() as s:
+        assert s.recurring_rules.all() == []
+        assert s.recurring_events.all() == []
+        assert s.txn_notes.all() == []
+        assert s.txns.get(dropped.txn_id) is None
+        assert s.txns.get(kept.txn_id) is not None
+        detached = s.txns.get(pair.id)
+        assert detached is not None
+        assert detached.resolved_txn_id is None
+        assert [e.landed_txn_id for e in s.usd_events.all()] == [None]
+
+
+def test_networth_history_is_cached(connector: Connector) -> None:
+    with connector.transaction() as s:
+        _txn(s, "2024-01-01", to_account=_account(s).id)
+        first = networth.monthly_history(s)
+        assert len(s.networth_snapshots.all()) == 3 * (len(first) - 1)
+        assert networth.monthly_history(s) == first

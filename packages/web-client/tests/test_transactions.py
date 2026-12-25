@@ -1,0 +1,503 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from patrimonio_core.models import Account
+from patrimonio_core.services.ledger import require_txn
+from patrimonio_core.storage import Storage
+
+
+def _seed_account(
+    storage: Storage, code: str, tier: str = "immediate", opening: int = 0
+) -> Account:
+    a = Account(code=code, name=code, tier=tier, opening_cents=opening, opening_date="2024-01-01")
+    return storage.accounts.save(a)
+
+
+@pytest.mark.integration
+def test_post_movement_returns_ledger_fragment(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC1", opening=0)
+    response = client.post(
+        "/transactions",
+        data={
+            "date": "2024-06-01",
+            "to_account": str(acc.id),
+            "amount_str": "100.00",
+            "comment": "Test",
+        },
+    )
+    assert response.status_code == 200
+    assert "Test" in response.text
+
+
+@pytest.mark.integration
+def test_post_movement_updates_balance(client: TestClient, storage: Storage) -> None:
+    from patrimonio_core.services.balances import balance
+
+    acc = _seed_account(storage, "CC2", opening=50000)
+    client.post(
+        "/transactions",
+        data={
+            "date": "2024-06-01",
+            "to_account": str(acc.id),
+            "amount_str": "200.00",
+        },
+    )
+    assert balance(acc.id, storage) == 50000 + 20000
+
+
+@pytest.mark.integration
+def test_get_transactions_page(client: TestClient, storage: Storage) -> None:
+    response = client.get("/transactions")
+    assert response.status_code == 200
+    assert "Lançar" in response.text
+
+
+@pytest.mark.integration
+def test_transactions_lists_recent_transactions(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC3", opening=0)
+    client.post(
+        "/transactions",
+        data={
+            "date": "2024-06-01",
+            "to_account": str(acc.id),
+            "amount_str": "50.00",
+            "comment": "June salary",
+        },
+    )
+    response = client.get("/transactions")
+    assert "June salary" in response.text
+
+
+@pytest.mark.integration
+def test_transactions_filters_by_date_range(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC4", opening=0)
+    client.post(
+        "/transactions",
+        data={
+            "date": "2024-01-01",
+            "to_account": str(acc.id),
+            "amount_str": "10.00",
+            "comment": "January",
+        },
+    )
+    client.post(
+        "/transactions",
+        data={
+            "date": "2024-12-01",
+            "to_account": str(acc.id),
+            "amount_str": "20.00",
+            "comment": "December",
+        },
+    )
+    response = client.get("/transactions", params={"date_from": "2024-06-01"})
+    assert "December" in response.text
+    assert "January" not in response.text
+
+
+@pytest.mark.integration
+def test_transactions_pagination(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC5", opening=0)
+    for i in range(1, 4):
+        client.post(
+            "/transactions",
+            data={
+                "date": f"2024-01-0{i}",
+                "to_account": str(acc.id),
+                "amount_str": "10.00",
+                "comment": f"Txn{i}",
+            },
+        )
+    response = client.get(
+        "/transactions",
+        params={"page": 1, "date_from": "2024-01-01", "date_to": "2024-01-03"},
+    )
+    assert response.status_code == 200
+    assert "página 1 de 1" in response.text
+
+
+@pytest.mark.integration
+def test_transactions_htmx_request_returns_fragment_only(
+    client: TestClient, storage: Storage
+) -> None:
+    response = client.get("/transactions", headers={"HX-Request": "true"})
+    assert response.status_code == 200
+    assert "sidebar__logo" not in response.text
+    assert 'id="ledger"' in response.text
+
+
+@pytest.mark.integration
+def test_transactions_plain_get_returns_full_page(client: TestClient, storage: Storage) -> None:
+    response = client.get("/transactions")
+    assert response.status_code == 200
+    assert "sidebar__logo" in response.text
+
+
+@pytest.mark.integration
+def test_delete_transaction_removes_it(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC6", opening=0)
+    post_response = client.post(
+        "/transactions",
+        data={
+            "date": "2024-06-01",
+            "to_account": str(acc.id),
+            "amount_str": "75.00",
+            "comment": "To remove",
+        },
+    )
+    assert "To remove" in post_response.text
+    txn_id = next(x.id for x in storage.txns.all() if x.comment == "To remove")
+
+    delete_response = client.request("DELETE", f"/transactions/{txn_id}")
+    assert delete_response.status_code == 200
+    assert "To remove" not in delete_response.text
+
+    list_response = client.get("/transactions")
+    assert "To remove" not in list_response.text
+
+
+@pytest.mark.integration
+def test_post_movement_with_needs_resolution_checkbox(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC7", opening=0)
+    response = client.post(
+        "/transactions",
+        data={
+            "date": "2024-06-01",
+            "to_account": str(acc.id),
+            "amount_str": "50.00",
+            "comment": "Lent money",
+            "needs_resolution": "on",
+        },
+    )
+    assert response.status_code == 200
+    txn = next((x for x in storage.txns.all() if x.comment == "Lent money"), None)
+    assert txn is not None
+    assert txn.needs_resolution == 1
+
+
+@pytest.mark.integration
+def test_toggle_needs_resolution_route(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC8", opening=0)
+    client.post(
+        "/transactions",
+        data={"date": "2024-06-01", "to_account": str(acc.id), "amount_str": "10.00"},
+    )
+    txn = next(iter(storage.txns.all()), None)
+    assert txn is not None
+
+    response = client.patch(f"/transactions/{txn.id}/needs-resolution?needs_resolution=true")
+    assert response.status_code == 200
+    txn = require_txn(txn.id, storage)
+    assert txn.needs_resolution == 1
+
+    response = client.patch(f"/transactions/{txn.id}/needs-resolution?needs_resolution=false")
+    assert response.status_code == 200
+    txn = require_txn(txn.id, storage)
+    assert txn.needs_resolution == 0
+
+
+@pytest.mark.integration
+def test_resolve_edit_route_renders_modal(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC9", opening=0)
+    client.post(
+        "/transactions",
+        data={"date": "2024-06-01", "to_account": str(acc.id), "amount_str": "10.00"},
+    )
+    txn = next(iter(storage.txns.all()), None)
+    assert txn is not None
+
+    response = client.get(f"/transactions/{txn.id}/resolve/edit")
+    assert response.status_code == 200
+    assert 'id="resolve-modal"' in response.text
+
+
+@pytest.mark.integration
+def test_resolve_candidates_excludes_self_and_filters(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC10", opening=0)
+    client.post(
+        "/transactions",
+        data={
+            "date": "2024-06-01",
+            "to_account": str(acc.id),
+            "amount_str": "10.00",
+            "comment": "Rent",
+        },
+    )
+    client.post(
+        "/transactions",
+        data={
+            "date": "2024-06-02",
+            "to_account": str(acc.id),
+            "amount_str": "20.00",
+            "comment": "Groceries",
+        },
+    )
+    aluguel = next((x for x in storage.txns.all() if x.comment == "Rent"), None)
+    assert aluguel is not None
+
+    response = client.get(f"/transactions/{aluguel.id}/resolve/candidates", params={"q": "Rent"})
+    assert response.status_code == 200
+    assert "Rent" not in response.text
+    assert "Groceries" not in response.text
+
+    response = client.get(
+        f"/transactions/{aluguel.id}/resolve/candidates", params={"q": "Groceries"}
+    )
+    assert "Groceries" in response.text
+
+
+@pytest.mark.integration
+def test_post_resolve_with_pair_succeeds(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC11", opening=0)
+    client.post(
+        "/transactions",
+        data={"date": "2024-06-01", "to_account": str(acc.id), "amount_str": "10.00"},
+    )
+    client.post(
+        "/transactions",
+        data={"date": "2024-06-02", "to_account": str(acc.id), "amount_str": "10.00"},
+    )
+    txns = storage.txns.all()
+    a, b = txns[0], txns[1]
+
+    response = client.post(f"/transactions/{a.id}/resolve", data={"resolved_txn_id": str(b.id)})
+    assert response.status_code == 200
+    a = require_txn(a.id, storage)
+    assert a.resolved_txn_id == b.id
+
+
+@pytest.mark.integration
+def test_post_resolve_with_note_succeeds(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC12", opening=0)
+    client.post(
+        "/transactions",
+        data={"date": "2024-06-01", "to_account": str(acc.id), "amount_str": "10.00"},
+    )
+    txn = next(iter(storage.txns.all()), None)
+    assert txn is not None
+
+    response = client.post(f"/transactions/{txn.id}/resolve", data={"resolution_note": "Forgiven"})
+    assert response.status_code == 200
+    txn = require_txn(txn.id, storage)
+    assert txn.resolution_note == "Forgiven"
+
+
+@pytest.mark.integration
+def test_post_resolve_requires_one_field_returns_error(
+    client: TestClient, storage: Storage
+) -> None:
+    acc = _seed_account(storage, "CC13", opening=0)
+    client.post(
+        "/transactions",
+        data={"date": "2024-06-01", "to_account": str(acc.id), "amount_str": "10.00"},
+    )
+    txn = next(iter(storage.txns.all()), None)
+    assert txn is not None
+
+    response = client.post(f"/transactions/{txn.id}/resolve", data={})
+    assert response.status_code == 200
+    assert response.headers["HX-Retarget"] == "#resolve-modal-container"
+    assert response.headers["HX-Reswap"] == "innerHTML"
+
+
+@pytest.mark.integration
+def test_delete_resolve_clears_link(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC14", opening=0)
+    client.post(
+        "/transactions",
+        data={"date": "2024-06-01", "to_account": str(acc.id), "amount_str": "10.00"},
+    )
+    client.post(
+        "/transactions",
+        data={"date": "2024-06-02", "to_account": str(acc.id), "amount_str": "10.00"},
+    )
+    txns = storage.txns.all()
+    a, b = txns[0], txns[1]
+    client.post(f"/transactions/{a.id}/resolve", data={"resolved_txn_id": str(b.id)})
+
+    response = client.request("DELETE", f"/transactions/{a.id}/resolve")
+    assert response.status_code == 200
+    a = require_txn(a.id, storage)
+    assert a.resolved_txn_id is None
+
+
+@pytest.mark.integration
+def test_delete_transaction_that_is_a_resolved_pair_clears_dependent(
+    client: TestClient, storage: Storage
+) -> None:
+    acc = _seed_account(storage, "CC15", opening=0)
+    client.post(
+        "/transactions",
+        data={"date": "2024-06-01", "to_account": str(acc.id), "amount_str": "10.00"},
+    )
+    client.post(
+        "/transactions",
+        data={"date": "2024-06-02", "to_account": str(acc.id), "amount_str": "10.00"},
+    )
+    txns = storage.txns.all()
+    a, b = txns[0], txns[1]
+    client.post(f"/transactions/{a.id}/resolve", data={"resolved_txn_id": str(b.id)})
+
+    response = client.request("DELETE", f"/transactions/{b.id}")
+    assert response.status_code == 200
+    a = require_txn(a.id, storage)
+    assert a.resolved_txn_id is None
+
+
+@pytest.mark.integration
+def test_ledger_splits_pending_and_regular_tables(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC17", opening=0)
+    client.post(
+        "/transactions",
+        data={
+            "date": "2024-06-01",
+            "to_account": str(acc.id),
+            "amount_str": "10.00",
+            "comment": "Loan",
+            "needs_resolution": "on",
+        },
+    )
+    client.post(
+        "/transactions",
+        data={
+            "date": "2024-06-02",
+            "to_account": str(acc.id),
+            "amount_str": "20.00",
+            "comment": "Regular purchase",
+        },
+    )
+
+    response = client.get("/transactions")
+    assert response.status_code == 200
+    pending_pos = response.text.index("Loan")
+    regular_pos = response.text.index("Regular purchase")
+    assert pending_pos < regular_pos
+
+
+@pytest.mark.integration
+def test_resolved_txn_moves_from_pending_to_regular_table(
+    client: TestClient, storage: Storage
+) -> None:
+    acc = _seed_account(storage, "CC18", opening=0)
+    client.post(
+        "/transactions",
+        data={
+            "date": "2024-06-01",
+            "to_account": str(acc.id),
+            "amount_str": "10.00",
+            "comment": "Lent money",
+            "needs_resolution": "on",
+        },
+    )
+    txn = next((x for x in storage.txns.all() if x.comment == "Lent money"), None)
+    assert txn is not None
+
+    before = client.get("/transactions")
+    assert before.text.index("Lent money") < before.text.index("Movimentos")
+
+    response = client.post(f"/transactions/{txn.id}/resolve", data={"resolution_note": "Paid"})
+    assert response.status_code == 200
+    assert response.text.index("Movimentos") < response.text.index("Lent money")
+
+
+@pytest.mark.integration
+def test_resolve_via_account_statement_view(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC16", opening=0)
+    client.post(
+        "/transactions",
+        data={"date": "2024-06-01", "to_account": str(acc.id), "amount_str": "10.00"},
+    )
+    txn = next(iter(storage.txns.all()), None)
+    assert txn is not None
+
+    response = client.post(
+        f"/transactions/{txn.id}/resolve",
+        params={"view": "statement", "account_id": acc.id},
+        data={"resolution_note": "Forgiven"},
+    )
+    assert response.status_code == 200
+    assert 'id="account-statement"' in response.text
+    txn = require_txn(txn.id, storage)
+    assert txn.resolution_note == "Forgiven"
+
+
+@pytest.mark.integration
+def test_notes_modal_shows_empty_state(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC19", opening=0)
+    client.post(
+        "/transactions",
+        data={"date": "2024-06-01", "to_account": str(acc.id), "amount_str": "10.00"},
+    )
+    txn = next(iter(storage.txns.all()), None)
+    assert txn is not None
+
+    response = client.get(f"/transactions/{txn.id}/notes")
+    assert response.status_code == 200
+    assert 'id="notes-modal"' in response.text
+
+
+@pytest.mark.integration
+def test_post_txn_note_adds_it_and_updates_badge(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC20", opening=0)
+    client.post(
+        "/transactions",
+        data={"date": "2024-06-01", "to_account": str(acc.id), "amount_str": "10.00"},
+    )
+    txn = next(iter(storage.txns.all()), None)
+    assert txn is not None
+
+    response = client.post(f"/transactions/{txn.id}/notes", data={"text": "First note"})
+    assert response.status_code == 200
+    assert "First note" in response.text
+    assert f'id="txn-notes-badge-{txn.id}"' in response.text
+    assert 'hx-swap-oob="true"' in response.text
+
+
+@pytest.mark.integration
+def test_post_txn_note_blank_returns_error(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC21", opening=0)
+    client.post(
+        "/transactions",
+        data={"date": "2024-06-01", "to_account": str(acc.id), "amount_str": "10.00"},
+    )
+    txn = next(iter(storage.txns.all()), None)
+    assert txn is not None
+
+    response = client.post(f"/transactions/{txn.id}/notes", data={"text": "  "})
+    assert response.status_code == 200
+    assert "editable-error" in response.text
+
+
+@pytest.mark.integration
+def test_delete_txn_note_removes_it(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC22", opening=0)
+    client.post(
+        "/transactions",
+        data={"date": "2024-06-01", "to_account": str(acc.id), "amount_str": "10.00"},
+    )
+    txn = next(iter(storage.txns.all()), None)
+    assert txn is not None
+    client.post(f"/transactions/{txn.id}/notes", data={"text": "To remove"})
+    note = next((x for x in storage.txn_notes.all() if x.txn_id == txn.id), None)
+    assert note is not None
+
+    response = client.request("DELETE", f"/transactions/{txn.id}/notes/{note.id}")
+    assert response.status_code == 200
+    assert "To remove" not in response.text
+
+
+@pytest.mark.integration
+def test_notes_badge_appears_in_ledger_and_statement(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "CC23", opening=0)
+    client.post(
+        "/transactions",
+        data={"date": "2024-06-01", "to_account": str(acc.id), "amount_str": "10.00"},
+    )
+    txn = next(iter(storage.txns.all()), None)
+    assert txn is not None
+    client.post(f"/transactions/{txn.id}/notes", data={"text": "A note"})
+
+    ledger_response = client.get("/transactions")
+    assert f'id="txn-notes-badge-{txn.id}"' in ledger_response.text
+
+    statement_response = client.get("/accounts/CC23")
+    assert f'id="txn-notes-badge-{txn.id}"' in statement_response.text

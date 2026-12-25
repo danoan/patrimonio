@@ -1,0 +1,153 @@
+from patrimonio_core.errors import DomainError, NotFoundError
+from patrimonio_core.models import AccountStatement, StatementRow, Txn, TxnNote, TxnPage
+from patrimonio_core.schemas import TxnCreate, TxnUpdate, apply_update
+from patrimonio_core.services.accounts import require_account
+from patrimonio_core.services.balances import balance
+from patrimonio_core.storage import Storage
+
+
+def require_txn(txn_id: int, storage: Storage) -> Txn:
+    txn = storage.txns.get(txn_id)
+    if txn is None:
+        raise NotFoundError(f"Txn {txn_id} not found")
+    return txn
+
+
+def create_txn(data: TxnCreate, storage: Storage) -> Txn:
+    for account_id in (data.from_account, data.to_account):
+        if account_id is not None:
+            require_account(account_id, storage)
+    return storage.txns.save(Txn(**data.model_dump()))
+
+
+def account_statement(account_id: int, storage: Storage) -> list[StatementRow]:
+    """Return txns for account ordered by date ASC with running balance."""
+    running = require_account(account_id, storage).opening_cents
+    rows: list[StatementRow] = []
+    for txn in storage.txns.for_account(account_id):
+        direction = "in" if txn.to_account == account_id else "out"
+        running += txn.amount_cents if direction == "in" else -txn.amount_cents
+        rows.append(StatementRow(txn=txn, running_balance=running, direction=direction))
+    return rows
+
+
+def statement_with_balance(account_id: int, storage: Storage) -> AccountStatement:
+    return AccountStatement(
+        account_id=account_id,
+        balance_cents=balance(account_id, storage),
+        rows=account_statement(account_id, storage),
+    )
+
+
+def update_txn(txn_id: int, changes: TxnUpdate, storage: Storage) -> Txn:
+    return storage.txns.save(apply_update(require_txn(txn_id, storage), changes))
+
+
+def delete_txn(txn_id: int, storage: Storage) -> None:
+    """Delete a transaction with its notes, detaching whatever else refers to it."""
+    require_txn(txn_id, storage)
+    for dependent in storage.txns.resolved_by(txn_id):
+        storage.txns.save(dependent.model_copy(update={"resolved_txn_id": None}))
+    for note in storage.txn_notes.for_txn(txn_id):
+        storage.txn_notes.delete(note.id)
+    # The rule's month still counts as posted: deleting the entry must not re-post it.
+    for event in storage.recurring_events.for_txn(txn_id):
+        storage.recurring_events.save(event.model_copy(update={"txn_id": None}))
+    for usd_event in storage.usd_events.all():
+        if usd_event.landed_txn_id == txn_id:
+            storage.usd_events.save(usd_event.model_copy(update={"landed_txn_id": None}))
+    storage.txns.delete(txn_id)
+
+
+def is_resolved(txn: Txn) -> bool:
+    return txn.resolved_txn_id is not None or bool(txn.resolution_note)
+
+
+def list_txn_notes(txn_id: int, storage: Storage) -> list[TxnNote]:
+    """Newest first."""
+    notes = storage.txn_notes.for_txn(txn_id)
+    return sorted(notes, key=lambda n: (n.created_at, n.id), reverse=True)
+
+
+def add_txn_note(txn_id: int, text: str, storage: Storage) -> TxnNote:
+    require_txn(txn_id, storage)
+    text = text.strip()
+    if not text:
+        raise DomainError("note text is required")
+    return storage.txn_notes.save(TxnNote(txn_id=txn_id, text=text))
+
+
+def delete_txn_note(note_id: int, storage: Storage) -> None:
+    if storage.txn_notes.get(note_id) is None:
+        raise NotFoundError(f"TxnNote {note_id} not found")
+    storage.txn_notes.delete(note_id)
+
+
+def txn_note_counts(storage: Storage) -> dict[int, int]:
+    """txn_id → number of notes, for the transactions that have any."""
+    return storage.txn_notes.counts()
+
+
+def list_pending_txns(storage: Storage) -> list[Txn]:
+    """Return every txn flagged for tracking that hasn't been resolved yet."""
+    return storage.txns.pending()
+
+
+def set_needs_resolution(txn_id: int, needs_resolution: bool, storage: Storage) -> Txn:
+    return update_txn(txn_id, TxnUpdate(needs_resolution=needs_resolution), storage)
+
+
+def resolve_txn(
+    txn_id: int,
+    storage: Storage,
+    resolved_txn_id: int | None = None,
+    resolution_note: str | None = None,
+) -> Txn:
+    txn = require_txn(txn_id, storage)
+    resolution_note = resolution_note or None
+    if resolved_txn_id is None and resolution_note is None:
+        raise DomainError("at least one of resolved_txn_id or resolution_note must be set")
+    if resolved_txn_id is not None:
+        if resolved_txn_id == txn_id:
+            raise DomainError("a transaction cannot be its own pair")
+        require_txn(resolved_txn_id, storage)
+    return storage.txns.save(
+        txn.model_copy(
+            update={"resolved_txn_id": resolved_txn_id, "resolution_note": resolution_note}
+        )
+    )
+
+
+def unresolve_txn(txn_id: int, storage: Storage) -> Txn:
+    txn = require_txn(txn_id, storage)
+    return storage.txns.save(
+        txn.model_copy(update={"resolved_txn_id": None, "resolution_note": None})
+    )
+
+
+def search_txns(query: str, exclude_id: int, storage: Storage, limit: int = 20) -> list[Txn]:
+    return storage.txns.search(query, exclude_id, limit)
+
+
+def recent_txns(storage: Storage, limit: int = 50) -> list[Txn]:
+    return storage.txns.recent(limit)
+
+
+def list_txns(
+    storage: Storage,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    page: int = 1,
+    page_size: int = 50,
+) -> TxnPage:
+    """Return a page of non-pending txns filtered by an optional [date_from, date_to] range.
+
+    Pending txns (flagged for tracking, not yet resolved) are excluded — they're
+    listed separately via `list_pending_txns` and shown in their own table.
+    """
+    start, end = date_from or None, date_to or None
+    total = storage.txns.count_not_pending(start, end)
+    total_pages = max(1, -(-total // page_size))  # ceil division
+    page = min(max(page, 1), total_pages)
+    txns = storage.txns.not_pending(start, end, offset=(page - 1) * page_size, limit=page_size)
+    return TxnPage(txns=txns, page=page, page_size=page_size, total=total, total_pages=total_pages)

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "patrimonio-cli"
+version = "0.1.0"
+description = "Terminal interface for Patrimônio"
+requires-python = ">=3.12"
+dependencies = [
+  "patrimonio-core",
+  "patrimonio-connectors",
+  "typer",
+]
+
+[project.scripts]
+patrimonio = "patrimonio_cli.main:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/patrimonio_cli"]

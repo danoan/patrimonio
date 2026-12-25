@@ -1,6 +1,6 @@
 # Patrimônio
 
-A private household wealth tracker for two people, built to replace a shared Google Sheet with a proper auditable ledger. FastAPI + SQLModel on the backend, server-rendered Jinja2 + HTMX on the front — no SPA, no JS build step.
+A private household wealth tracker for two people, built to replace a shared Google Sheet with a proper auditable ledger. A Python library at the core, with a web API, a server-rendered web UI (no SPA, no JS build step) and a command line on top.
 
 ## What it does
 
@@ -14,62 +14,118 @@ A private household wealth tracker for two people, built to replace a shared Goo
 - **Income tax estimate** — annual income tax estimate from gross income and marginal brackets.
 - **Settings** — accounts, persons, PFU rate, and other configuration.
 
-## Stack
-
-- Python 3.12, FastAPI + Uvicorn
-- SQLModel (SQLAlchemy + Pydantic) over SQLite (WAL mode), migrations via Alembic
-- Jinja2 + HTMX for server-rendered, partial-swap UI
-- `pyright` in strict mode, `ruff` for lint/format, `pytest` + `pytest-cov`
-
-### Architecture
+## Structure
 
 ```
-routers/  →  services/  →  models/ + db
-templates/  (no logic)        ↑
-                           schemas/ (at router boundary)
+packages/
+  core/         the library: models, schemas, logic, and the storage interface
+  connectors/   storage implementations: Postgres
+  web-api/      JSON API over core
+  web-client/   the web UI (server-rendered Jinja2 + HTMX), a client of web-api
+  cli/          terminal interface over core
 ```
 
-- `app/services/` — pure functions, no HTTP or template concerns
-- `app/routers/` — HTTP + Jinja2 rendering only, no domain logic
-- `app/templates/` — no Python logic; formatting via Jinja2 filters (`| eur`, `| usd`)
-- `app/money.py` — `Money` dataclass; amounts are `INTEGER` cents in the DB and `Decimal` in Python, never `float`
+```
+browser → web-client → web-api ┐
+                               ├→ core ←─ implements storage ─ connectors → Postgres
+               terminal → cli ┘
+```
+
+- **core** depends on no database and no web framework, only on pydantic. Each operation is a
+  function that takes a `Storage` (`patrimonio_core/storage.py`). It includes an in-memory one,
+  so the library works by itself:
+
+  ```python
+  from patrimonio_core.memory import InMemoryStorage
+  from patrimonio_core.schemas import AccountCreate
+  from patrimonio_core.services import accounts, balances
+
+  storage = InMemoryStorage()
+  accounts.create_account(
+      AccountCreate(
+          code="SAV",
+          name="Savings",
+          tier="immediate",
+          account_type="savings",
+          opening_cents=100_00,
+          opening_date="2026-01-01",
+      ),
+      storage,
+  )
+  balances.grand_total(storage)  # 10000
+  ```
+
+- **web-api** and **cli** open one database transaction per request or command, committed only
+  if it succeeds.
+- **web-client** never touches the database: everything goes through the API.
+
+Python 3.12, FastAPI, SQLAlchemy Core, Alembic, Typer; `pyright` strict, `ruff`, `pytest`.
 
 ## Getting started
 
+You need a Postgres server. For development, one in Docker will do:
+
 ```bash
+docker run -d --name patrimonio-dev-db -p 127.0.0.1:5432:5432 \
+  -e POSTGRES_USER=patrimonio -e POSTGRES_PASSWORD=patrimonio postgres:17-alpine
+
 python3.12 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -r requirements-dev.txt
+cp .env.example .env
+patrimonio db upgrade
 
-# apply migrations
-alembic upgrade head
-
-# run the dev server
-uvicorn app.main:app --reload
+# in two terminals
+uvicorn patrimonio_web_api.main:create_app --factory --reload --port 8001
+uvicorn patrimonio_web_client.main:create_app --factory --reload --port 8000
 ```
 
-The app serves at `http://127.0.0.1:8000`. The UI defaults to Brazilian Portuguese, with a language switch in the sidebar (cookie-based).
+The UI is at `http://127.0.0.1:8000`, the API's interactive documentation at
+`http://127.0.0.1:8001/docs`. The UI defaults to Brazilian Portuguese, with a language switch in
+the sidebar (cookie-based).
+
+From the terminal:
+
+```bash
+patrimonio accounts add CC "Checking" --tier immediate
+patrimonio transactions add 19,99 --from CC --comment Lunch
+patrimonio networth
+patrimonio --help
+```
 
 ## Localization
 
-Code, routes, stored values and translation keys are English; everything the user reads lives in `app/i18n/<locale>.json`. To change a text, edit that file. To add a language, copy `en.json` to a new file named after its locale code (e.g. `fr.json`), translate the values, and restart — it shows up in the sidebar under its own `locale.name` / `locale.short_name`. The tests check that all catalogs have the same keys and placeholders.
+Code, routes, stored values and translation keys are English; everything the web UI says lives in
+`packages/web-client/src/patrimonio_web_client/i18n/<locale>.json`. To change a text, edit that
+file. To add a language, copy `en.json` to a new file named after its locale code (e.g.
+`fr.json`), translate the values, and restart — it shows up in the sidebar under its own
+`locale.name` / `locale.short_name`. The tests check that all catalogs have the same keys and
+placeholders. The CLI and the API's error messages are in English only.
 
 ## Checks
 
 ```bash
-ruff check . && ruff format --check . && pytest   # what must pass before committing
-tox                                                 # authoritative gate, same as CI
+ruff check . && ruff format --check . && pyright && pytest --cov   # before committing
+tox                                                                # the same, in clean environments
 ```
 
-Tests are split by marker: `unit` (pure service tests, no DB) and `integration` (routers + DB via `TestClient`). Coverage floor is 85%; current coverage is ~92% across 366 tests.
+Each package has its tests next to it (`pytest packages/core` runs one package). The tests of the
+Postgres connector are skipped unless `TEST_DATABASE_URL` names a server they may use; they work in
+temporary schemas and leave nothing behind:
+
+```bash
+TEST_DATABASE_URL=postgresql://patrimonio:patrimonio@127.0.0.1:5432/patrimonio pytest
+```
 
 ## Documentation
 
-- [`docs/alembic.md`](docs/alembic.md) — Alembic migration workflows
+- [`docs/deploy.md`](docs/deploy.md) — running it with Docker behind Traefik, and moving the data
+  of the SQLite version
+- [`docs/alembic.md`](docs/alembic.md) — changing the database schema
 
 ## Conventions
 
-- Money is never a float — cents as `INTEGER` in the DB, `Decimal` via the `Money` dataclass.
+- Money is never a float — integer cents in storage, `Decimal` for calculations.
 - Tier values are exactly `"immediate"`, `"deferred"`, `"allocated"`.
 - Periods use `"YYYY-MM"` format; `day_of_month` is capped at 28.
 - Currencies are `"EUR"` (default) or `"USD"`, with no implicit cross-currency arithmetic.
-- All user-facing strings go through the `t()` i18n helper (`app/i18n/pt-BR.json`, `app/i18n/en.json`) — templates never contain literal text.
+- All text in the web UI goes through the `t()` i18n helper — templates never contain literal text.

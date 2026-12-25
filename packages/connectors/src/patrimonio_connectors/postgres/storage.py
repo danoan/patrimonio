@@ -1,0 +1,201 @@
+from typing import Any, cast
+
+from pydantic import BaseModel
+from sqlalchemy import ColumnElement, Connection, Select, Table, and_, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
+
+from patrimonio_connectors.postgres import tables
+from patrimonio_core import models
+
+
+class PostgresRepository[T: BaseModel, K]:
+    """Stores one core model in one table whose columns are the model's fields."""
+
+    def __init__(self, connection: Connection, table: Table, model: type[T]) -> None:
+        self._connection = connection
+        self._model = model
+        self._table = table
+        self._c = table.c
+        self._pk = list(table.primary_key.columns)
+
+    def _has_key(self, key: K) -> ColumnElement[bool]:
+        values = cast(tuple[Any, ...], key if isinstance(key, tuple) else (key,))
+        return and_(*(column == value for column, value in zip(self._pk, values, strict=True)))
+
+    def _fetch(self, statement: Select[Any]) -> list[T]:
+        rows = self._connection.execute(statement).mappings()
+        return [self._model.model_validate(dict(row)) for row in rows]
+
+    def _where(self, *conditions: ColumnElement[bool]) -> list[T]:
+        return self._fetch(select(self._table).where(*conditions).order_by(*self._pk))
+
+    def get(self, key: K, /) -> T | None:
+        return next(iter(self._where(self._has_key(key))), None)
+
+    def all(self) -> list[T]:
+        return self._where()
+
+    def save(self, entity: T, /) -> T:
+        values = entity.model_dump()
+        if values.get("id") == 0:
+            del values["id"]
+        statement = insert(self._table).values(values)
+        key_columns = {column.name for column in self._pk}
+        if key_columns <= values.keys():
+            changes = {name: value for name, value in values.items() if name not in key_columns}
+            statement = statement.on_conflict_do_update(index_elements=self._pk, set_=changes)
+        row = self._connection.execute(statement.returning(self._table)).mappings().one()
+        return self._model.model_validate(dict(row))
+
+    def delete(self, key: K, /) -> None:
+        self._connection.execute(self._table.delete().where(self._has_key(key)))
+
+
+class PostgresTxnRepository(PostgresRepository[models.Txn, int]):
+    def _newest_first(self, *conditions: ColumnElement[bool]) -> Select[Any]:
+        order = (self._c.date.desc(), self._c.id.desc())
+        return select(self._table).where(*conditions).order_by(*order)
+
+    def _within(self, start: str | None, end: str | None) -> list[ColumnElement[bool]]:
+        conditions: list[ColumnElement[bool]] = []
+        if start is not None:
+            conditions.append(self._c.date >= start)
+        if end is not None:
+            conditions.append(self._c.date <= end)
+        return conditions
+
+    def _is_pending(self) -> ColumnElement[bool]:
+        return and_(
+            self._c.needs_resolution,
+            self._c.resolved_txn_id.is_(None),
+            func.coalesce(self._c.resolution_note, "") == "",
+        )
+
+    def for_account(self, account_id: int) -> list[models.Txn]:
+        involved = or_(self._c.from_account == account_id, self._c.to_account == account_id)
+        return self._fetch(select(self._table).where(involved).order_by(self._c.date, self._c.id))
+
+    def for_rule(self, rule_id: int) -> list[models.Txn]:
+        return self._where(self._c.recurring_id == rule_id)
+
+    def resolved_by(self, txn_id: int) -> list[models.Txn]:
+        return self._where(self._c.resolved_txn_id == txn_id)
+
+    def between(self, start: str, end: str) -> list[models.Txn]:
+        return self._where(*self._within(start, end))
+
+    def net_flow(self, account_id: int, start: str | None = None, end: str | None = None) -> int:
+        amount = func.sum(self._c.amount_cents)
+        inflow = amount.filter(self._c.to_account == account_id)
+        outflow = amount.filter(self._c.from_account == account_id)
+        statement = select(func.coalesce(inflow, 0) - func.coalesce(outflow, 0)).where(
+            *self._within(start, end)
+        )
+        return int(self._connection.execute(statement).scalar_one())
+
+    def first_date(self) -> str | None:
+        return self._connection.execute(select(func.min(self._c.date))).scalar_one()
+
+    def recent(self, limit: int) -> list[models.Txn]:
+        return self._fetch(self._newest_first().limit(limit))
+
+    def search(self, query: str, exclude_id: int, limit: int) -> list[models.Txn]:
+        columns = (self._c.comment, self._c.category, self._c.date)
+        matches = or_(*(column.icontains(query, autoescape=True) for column in columns))
+        return self._fetch(self._newest_first(matches, self._c.id != exclude_id).limit(limit))
+
+    def pending(self) -> list[models.Txn]:
+        return self._fetch(self._newest_first(self._is_pending()))
+
+    def not_pending(
+        self, start: str | None, end: str | None, offset: int, limit: int
+    ) -> list[models.Txn]:
+        statement = self._newest_first(~self._is_pending(), *self._within(start, end))
+        return self._fetch(statement.offset(offset).limit(limit))
+
+    def count_not_pending(self, start: str | None, end: str | None) -> int:
+        statement = select(func.count()).where(~self._is_pending(), *self._within(start, end))
+        return self._connection.execute(statement).scalar_one()
+
+
+class PostgresTxnNoteRepository(PostgresRepository[models.TxnNote, int]):
+    def for_txn(self, txn_id: int) -> list[models.TxnNote]:
+        return self._where(self._c.txn_id == txn_id)
+
+    def counts(self) -> dict[int, int]:
+        statement = select(self._c.txn_id, func.count()).group_by(self._c.txn_id)
+        return {row[0]: row[1] for row in self._connection.execute(statement)}
+
+
+class PostgresRecurringEventRepository(PostgresRepository[models.RecurringEvent, int]):
+    def for_rule(self, rule_id: int) -> list[models.RecurringEvent]:
+        return self._where(self._c.rule_id == rule_id)
+
+    def for_period(self, period: str) -> list[models.RecurringEvent]:
+        return self._where(self._c.period == period)
+
+    def for_txn(self, txn_id: int) -> list[models.RecurringEvent]:
+        return self._where(self._c.txn_id == txn_id)
+
+
+class PostgresTradeRepository(PostgresRepository[models.Trade, int]):
+    def for_instrument(self, instrument_id: int) -> list[models.Trade]:
+        return self._fetch(
+            select(self._table)
+            .where(self._c.instrument_id == instrument_id)
+            .order_by(self._c.date, self._c.id)
+        )
+
+
+class PostgresValuationRepository(PostgresRepository[models.AccountValuation, tuple[int, str]]):
+    def for_account(self, account_id: int) -> list[models.AccountValuation]:
+        return self._where(self._c.account_id == account_id)
+
+
+class PostgresPriceRepository(PostgresRepository[models.Price, tuple[int, str]]):
+    def latest(self, instrument_id: int) -> models.Price | None:
+        prices = self._where(self._c.instrument_id == instrument_id)
+        return prices[-1] if prices else None
+
+
+class PostgresStorage:
+    """A `Storage` over one open connection; whoever opened it owns the transaction."""
+
+    def __init__(self, connection: Connection) -> None:
+        self.accounts = PostgresRepository[models.Account, int](
+            connection, tables.account, models.Account
+        )
+        self.valuations = PostgresValuationRepository(
+            connection, tables.account_valuation, models.AccountValuation
+        )
+        self.txns = PostgresTxnRepository(connection, tables.txn, models.Txn)
+        self.txn_notes = PostgresTxnNoteRepository(connection, tables.txn_note, models.TxnNote)
+        self.recurring_rules = PostgresRepository[models.RecurringRule, int](
+            connection, tables.recurring_rule, models.RecurringRule
+        )
+        self.recurring_events = PostgresRecurringEventRepository(
+            connection, tables.recurring_event, models.RecurringEvent
+        )
+        self.instruments = PostgresRepository[models.Instrument, int](
+            connection, tables.instrument, models.Instrument
+        )
+        self.trades = PostgresTradeRepository(connection, tables.trade, models.Trade)
+        self.prices = PostgresPriceRepository(connection, tables.price, models.Price)
+        self.usd_events = PostgresRepository[models.UsdEvent, int](
+            connection, tables.usd_event, models.UsdEvent
+        )
+        self.people = PostgresRepository[models.Person, int](
+            connection, tables.person, models.Person
+        )
+        self.tax_brackets = PostgresRepository[models.TaxBracket, int](
+            connection, tables.tax_bracket, models.TaxBracket
+        )
+        self.expected_yields = PostgresRepository[models.ExpectedYield, int](
+            connection, tables.expected_yield, models.ExpectedYield
+        )
+        self.settings = PostgresRepository[models.Setting, str](
+            connection, tables.setting, models.Setting
+        )
+        self.networth_snapshots = PostgresRepository[models.NetworthSnapshot, tuple[str, str]](
+            connection, tables.networth_snapshot, models.NetworthSnapshot
+        )

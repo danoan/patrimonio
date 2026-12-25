@@ -1,19 +1,21 @@
 # Patrimônio
 
-Private household wealth tracker for two people. FastAPI + SQLModel + HTMX, deployed on a personal server.
+Private household wealth tracker couples. FastAPI + SQLModel + HTMX.
 
 ## Dev commands
 
 ```bash
 # Bootstrap (first time)
 python3.12 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -r requirements-dev.txt
+cp .env.example .env && patrimonio db upgrade    # needs a Postgres server, see README
 
-# Run
-uvicorn app.main:app --reload
+# Run (two terminals)
+uvicorn patrimonio_web_api.main:create_app --factory --reload --port 8001
+uvicorn patrimonio_web_client.main:create_app --factory --reload --port 8000
 
-# Check (all three must pass before committing)
-ruff check . && ruff format --check . && pytest
+# Check (all must pass before committing)
+ruff check . && ruff format --check . && pyright && pytest --cov
 
 # Authoritative gate (same as CI)
 tox
@@ -21,28 +23,35 @@ tox
 
 ## Architecture
 
+Five packages under `packages/`, each installable on its own:
+
 ```
-routers/  →  services/  →  models/ + db
-templates/  (no logic)        ↑
-                           schemas/ (at router boundary)
+web-client ──HTTP──► web-api ┐
+                             ├─► core ◄── connectors (Postgres)
+                         cli ┘
 ```
 
-- **`services/`** — pure functions that take data and return data. No HTTP, no templates.
-- **`routers/`** — HTTP + Jinja2 only. No domain logic.
-- **`templates/`** — no Python logic; use Jinja2 filters for formatting.
+- **`core`** (`patrimonio_core`) — `models.py`, `schemas.py`, `services/`, `money.py`. Depends on pydantic only: no database, HTTP or terminal code.
+  - `storage.py` is the persistence interface (`Storage`, with one repository per entity). Services take a `Storage` and never commit. Entities come back as detached copies: a change counts only once passed to `save`.
+  - `memory.py` is an in-memory implementation, used by the tests of every package.
+  - Services raise `DomainError` for broken rules and `NotFoundError` for missing entities.
+- **`connectors`** (`patrimonio_connectors`) — implementations of `Storage`. `postgres/tables.py` holds the table definitions, whose columns match the fields of the core models. A new repository method needs both implementations and a case in `test_storage_contract.py`, which runs on both.
+- **`web-api`** — JSON over core. Routers only translate HTTP; one transaction per request, committed before the response. Errors are always `{"detail": "<message>"}` with 404 or 422. No authentication: never expose it publicly.
+- **`web-client`** — `api.py` is the only way to data; never import connectors or call services that need a `Storage` here. `forms.py` turns typed text into values, `routers/` render, `templates/` hold no Python logic (use Jinja2 filters for formatting).
+- **`cli`** — Typer commands calling core on the configured database.
 
 ## Design decisions
 
-**Money is never a float.** DB stores `INTEGER` cents. Python uses `Decimal`. The `Money` dataclass in `app/money.py` wraps this. Typed amounts become cents only through `parse_cents` (and percentages through `parse_percent`) — never `int(float(x) * 100)`, which drops cents. Format at the edge with `| eur` / `| usd` / `| pct` Jinja2 filters.
+**Money is never a float.** Storage and models hold integer cents; calculations use `Decimal`. The helpers are in `patrimonio_core/money.py`. Typed amounts become cents only through `parse_cents` (and percentages through `parse_percent`) — never `int(float(x) * 100)`, which drops cents. Format at the edge with `| eur` / `| usd` / `| pct` Jinja2 filters.
 
 **The ledger is the source of truth — except for accounts with recorded valuations.**
 ```
 balance(account) = opening_cents + Σ inflows − Σ outflows
 ```
-Balances, tier totals, and grand total are always computed — never stored (except the optional `networth_snapshot` cache). **Exception:** if an account has any `AccountValuation` row (a manually recorded monthly mark-to-market balance — for wrappers like assurance-vie whose value moves with the market, not with ledger flows), `balance()` returns the latest one instead. `app/services/valuations.py` also derives, per account: `net_contributed_cents` (the ledger-only formula above, i.e. cost basis) and `unrealized_gain_cents` (latest valuation − cost basis), plus a per-period `valuation_history` that nets out that period's ledger contributions from the raw balance delta to isolate market-driven gain/loss.
+Balances, tier totals, and grand total are always computed — never stored (except the `networth_snapshot` cache of past months). **Exception:** if an account has any `AccountValuation` row (a manually recorded monthly mark-to-market balance — for wrappers like assurance-vie whose value moves with the market, not with ledger flows), `balance()` returns the latest one instead. `patrimonio_core/services/valuations.py` also derives, per account: `net_contributed_cents` (the ledger-only formula above, i.e. cost basis) and `unrealized_gain_cents` (latest valuation − cost basis), plus a per-period `valuation_history` that nets out that period's ledger contributions from the raw balance delta to isolate market-driven gain/loss.
 
 **Recurring rules:**
-- `edit_rule` changes the amount for *future* posts only — already-posted events are immutable.
+- `update_rule` affects *future* posts only — already-posted events are immutable.
 - `skip_rule` affects one month only and does not carry forward.
 - Installment rules auto-stop when `posted_count == installments`.
 
@@ -50,16 +59,18 @@ Balances, tier totals, and grand total are always computed — never stored (exc
 
 **USD equity events** (vesting/sale): `withholding = gross − net`; `euro_net = net_usd × fx`. FX rate stored per event.
 
-**Couple split:** `Person` tracks `gross_cents` (informational), `net_before_taxes_cents` (actual monthly take-home before PAS is withheld) and `net_taxable_cents` (*net imposable* on the payslip — after social contributions, before income tax). The `prélèvement à la source` (PAS) withholding applies to `net_taxable_cents`, not gross or take-home: `withheld = net_taxable_cents × withholding_rate`. Net income = `net_before_taxes_cents − withheld`. Each person's proportion = `net_income_i / Σ net_income`. Each person contributes the same percentage of their net income toward this period's fixed costs; what's left over is their inferred personal spending money (`app/services/division.py`). "Fixed costs" = this period's posted `Txn` rows carrying the fixed-expense tag configured on the Settings page (a `Setting` row, key `fixed_expense_tag`, picked from tags in use on recurring rules — `post_rule` copies a rule's `tags` onto the `Txn` it posts). If no tag is configured, fixed costs are 0. The period is the globally selected one (sidebar switch: current or next month, stored in the `period` cookie; `app/period.py`), which also drives the Recurring page's pending list, so next month can be prepared and its split checked early.
+**Couple split:** `Person` tracks `gross_cents` (informational), `net_before_taxes_cents` (actual monthly take-home before PAS is withheld) and `net_taxable_cents` (*net imposable* on the payslip — after social contributions, before income tax). The `prélèvement à la source` (PAS) withholding applies to `net_taxable_cents`, not gross or take-home: `withheld = net_taxable_cents × withholding_rate`. Net income = `net_before_taxes_cents − withheld`. Each person's proportion = `net_income_i / Σ net_income`. Each person contributes the same percentage of their net income toward this period's fixed costs; what's left over is their inferred personal spending money (`patrimonio_core/services/division.py`). "Fixed costs" = the period's posted `Txn` rows carrying the fixed-expense tag configured on the Settings page (a `Setting` row, key `fixed_expense_tag`, picked from tags in use on recurring rules — `post_rule` copies a rule's `tags` onto the `Txn` it posts). If no tag is configured, fixed costs are 0. The period is a date range chosen on the page, the current month by default.
 
-**Annual income tax estimate** (`app/services/income_tax.py`): `annual_gross = gross_cents × 12`. Taxable income is estimated as `net_taxable_avg_cents × 12` (the person's 12-month average net taxable income, a separate manually maintained field from the current-month `net_taxable_cents` used for the PAS split above). `deduction = annual_gross − taxable` is a derived display figure only (an estimate of professional expenses already netted out on the payslip), not an input to the bracket calc. `compute_tax_for_income` (the standalone marginal-bracket calculator, used independently of `Person`) still applies the flat 10 % professional deduction to whatever gross figure it's given.
+**Annual income tax estimate** (`patrimonio_core/services/income_tax.py`): `annual_gross = gross_cents × 12`. Taxable income is estimated as `net_taxable_avg_cents × 12` (the person's 12-month average net taxable income, a separate manually maintained field from the current-month `net_taxable_cents` used for the PAS split above). `deduction = annual_gross − taxable` is a derived display figure only (an estimate of professional expenses already netted out on the payslip), not an input to the bracket calc. `compute_tax_for_income` (the standalone marginal-bracket calculator, used independently of `Person`) still applies the flat 10 % professional deduction to whatever gross figure it's given.
 
 ## Testing
 
-Two layers separated by pytest markers:
+Tests live in `packages/<name>/tests/`, with two pytest markers:
 
-- `@pytest.mark.unit` — pure service tests, no DB fixture (uses in-memory SQLite). One module per service under `tests/unit/`.
-- `@pytest.mark.integration` — routers + DB via FastAPI `TestClient`. Under `tests/integration/`.
+- `@pytest.mark.unit` — pure domain tests on `InMemoryStorage`. One module per service in `packages/core/tests/`.
+- `@pytest.mark.integration` — HTTP, the terminal, or a real database. The web client's tests run against the real API, over an in-memory storage.
+
+The connector tests need `TEST_DATABASE_URL` (a Postgres server they may create temporary schemas on) and are skipped without it — set it whenever `core/storage.py` or `connectors` change.
 
 Coverage floor is 85%. Services should approach 100%; routers are lighter.
 
@@ -67,7 +78,8 @@ Coverage floor is 85%. Services should approach 100%; routers are lighter.
 
 Project docs live in `docs/`. Current guides:
 
-- [`docs/alembic.md`](docs/alembic.md) — Alembic workflows (initialization, migrations, rollback)
+- [`docs/alembic.md`](docs/alembic.md) — changing the database schema
+- [`docs/deploy.md`](docs/deploy.md) — Docker deployment, and importing the data of the old SQLite version
 
 When working on a feature, if a workflow, tool, or non-obvious process seems worth documenting, ask the user whether to add a guide before writing it.
 
@@ -76,7 +88,7 @@ Note: the one-off spreadsheet-migration pipeline (`scripts/` — CSV readers and
 ## Conventions
 
 - **Language:** everything in the repo is English — file names, routes, identifiers, DB tables/columns, stored values, translation keys, comments, test fixtures, commit messages. Portuguese exists only as text in the locale file. Names of French tax schemes (PFU, PAS) are kept as proper nouns.
-- **Localization:** UI supports Brazilian Portuguese (`pt-BR`, default) and English via a cookie-based switch in the sidebar. Every user-facing string is a dotted key resolved through the `t()` Jinja global (`app/templates_env.py`), backed by one `app/i18n/<locale>.json` per language — templates and JS never contain literal text. Locales are discovered from the files, so adding a language needs no code change.
+- **Localization:** UI supports Brazilian Portuguese (`pt-BR`, default) and English via a cookie-based switch in the sidebar. Every user-facing string is a dotted key resolved through the `t()` Jinja global (`templates_env.py` in the web client), backed by one `i18n/<locale>.json` per language — templates and JS never contain literal text. Locales are discovered from the files, so adding a language needs no code change.
 - **Tier values:** exactly `"immediate"`, `"deferred"`, `"allocated"` — no aliases. Display labels come from the `tier.*` translation keys.
 - **Period format:** `"YYYY-MM"` (e.g. `"2024-01"`). `day_of_month` capped at 28.
 - **Currency:** `"EUR"` (default) or `"USD"`. No cross-currency arithmetic without explicit FX.

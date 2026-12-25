@@ -1,0 +1,191 @@
+"""A storage that keeps everything in memory: for tests, scripts and library use."""
+
+from collections import Counter
+from collections.abc import Callable, Generator, Iterable
+from contextlib import contextmanager
+
+from pydantic import BaseModel
+
+from patrimonio_core.models import (
+    Account,
+    AccountValuation,
+    ExpectedYield,
+    Instrument,
+    NetworthSnapshot,
+    Person,
+    Price,
+    RecurringEvent,
+    RecurringRule,
+    Setting,
+    TaxBracket,
+    Trade,
+    Txn,
+    TxnNote,
+    UsdEvent,
+)
+
+
+class MemoryRepository[T: BaseModel, K]:
+    def __init__(self, key: Callable[[T], K]) -> None:
+        self._key = key
+        self._last_id = 0
+        self._rows: dict[K, T] = {}
+
+    def get(self, key: K, /) -> T | None:
+        row = self._rows.get(key)
+        return row.model_copy() if row is not None else None
+
+    def all(self) -> list[T]:
+        return [row.model_copy() for row in self._rows.values()]
+
+    def save(self, entity: T, /) -> T:
+        row = entity.model_copy()
+        row_id = getattr(row, "id", None)
+        if row_id is not None:
+            if row_id == 0:
+                row = row.model_copy(update={"id": self._last_id + 1})
+            self._last_id = max(self._last_id, getattr(row, "id"))  # noqa: B009
+        self._rows[self._key(row)] = row
+        return row.model_copy()
+
+    def delete(self, key: K, /) -> None:
+        self._rows.pop(key, None)
+
+    def snapshot(self) -> tuple[int, dict[K, T]]:
+        return self._last_id, dict(self._rows)
+
+    def restore(self, snapshot: tuple[int, dict[K, T]]) -> None:
+        self._last_id, self._rows = snapshot
+
+
+def _oldest_first(txns: Iterable[Txn]) -> list[Txn]:
+    return sorted(txns, key=lambda t: (t.date, t.id))
+
+
+def _newest_first(txns: Iterable[Txn]) -> list[Txn]:
+    return sorted(txns, key=lambda t: (t.date, t.id), reverse=True)
+
+
+def _within(txn: Txn, start: str | None, end: str | None) -> bool:
+    return (start is None or txn.date >= start) and (end is None or txn.date <= end)
+
+
+def _is_pending(txn: Txn) -> bool:
+    return txn.needs_resolution and txn.resolved_txn_id is None and not txn.resolution_note
+
+
+class MemoryTxnRepository(MemoryRepository[Txn, int]):
+    def for_account(self, account_id: int) -> list[Txn]:
+        return _oldest_first(t for t in self.all() if account_id in (t.from_account, t.to_account))
+
+    def for_rule(self, rule_id: int) -> list[Txn]:
+        return [t for t in self.all() if t.recurring_id == rule_id]
+
+    def resolved_by(self, txn_id: int) -> list[Txn]:
+        return [t for t in self.all() if t.resolved_txn_id == txn_id]
+
+    def between(self, start: str, end: str) -> list[Txn]:
+        return [t for t in self.all() if _within(t, start, end)]
+
+    def net_flow(self, account_id: int, start: str | None = None, end: str | None = None) -> int:
+        txns = [t for t in self.all() if _within(t, start, end)]
+        inflow = sum(t.amount_cents for t in txns if t.to_account == account_id)
+        return inflow - sum(t.amount_cents for t in txns if t.from_account == account_id)
+
+    def first_date(self) -> str | None:
+        return min((t.date for t in self.all()), default=None)
+
+    def recent(self, limit: int) -> list[Txn]:
+        return _newest_first(self.all())[:limit]
+
+    def search(self, query: str, exclude_id: int, limit: int) -> list[Txn]:
+        needle = query.lower()
+        found = (
+            t
+            for t in self.all()
+            if t.id != exclude_id
+            and any(needle in (text or "").lower() for text in (t.comment, t.category, t.date))
+        )
+        return _newest_first(found)[:limit]
+
+    def pending(self) -> list[Txn]:
+        return _newest_first(t for t in self.all() if _is_pending(t))
+
+    def _not_pending(self, start: str | None, end: str | None) -> list[Txn]:
+        return [t for t in self.all() if not _is_pending(t) and _within(t, start, end)]
+
+    def not_pending(self, start: str | None, end: str | None, offset: int, limit: int) -> list[Txn]:
+        return _newest_first(self._not_pending(start, end))[offset : offset + limit]
+
+    def count_not_pending(self, start: str | None, end: str | None) -> int:
+        return len(self._not_pending(start, end))
+
+
+class MemoryTxnNoteRepository(MemoryRepository[TxnNote, int]):
+    def for_txn(self, txn_id: int) -> list[TxnNote]:
+        return [n for n in self.all() if n.txn_id == txn_id]
+
+    def counts(self) -> dict[int, int]:
+        return dict(Counter(n.txn_id for n in self.all()))
+
+
+class MemoryRecurringEventRepository(MemoryRepository[RecurringEvent, int]):
+    def for_rule(self, rule_id: int) -> list[RecurringEvent]:
+        return [e for e in self.all() if e.rule_id == rule_id]
+
+    def for_period(self, period: str) -> list[RecurringEvent]:
+        return [e for e in self.all() if e.period == period]
+
+    def for_txn(self, txn_id: int) -> list[RecurringEvent]:
+        return [e for e in self.all() if e.txn_id == txn_id]
+
+
+class MemoryTradeRepository(MemoryRepository[Trade, int]):
+    def for_instrument(self, instrument_id: int) -> list[Trade]:
+        trades = [t for t in self.all() if t.instrument_id == instrument_id]
+        return sorted(trades, key=lambda t: (t.date, t.id))
+
+
+class MemoryValuationRepository(MemoryRepository[AccountValuation, tuple[int, str]]):
+    def for_account(self, account_id: int) -> list[AccountValuation]:
+        rows = [v for v in self.all() if v.account_id == account_id]
+        return sorted(rows, key=lambda v: v.period)
+
+
+class MemoryPriceRepository(MemoryRepository[Price, tuple[int, str]]):
+    def latest(self, instrument_id: int) -> Price | None:
+        prices = [p for p in self.all() if p.instrument_id == instrument_id]
+        return max(prices, key=lambda p: p.as_of, default=None)
+
+
+class InMemoryStorage:
+    """Both a `Storage` and its own `Connector`."""
+
+    def __init__(self) -> None:
+        self.accounts = MemoryRepository[Account, int](lambda e: e.id)
+        self.valuations = MemoryValuationRepository(lambda e: (e.account_id, e.period))
+        self.txns = MemoryTxnRepository(lambda e: e.id)
+        self.txn_notes = MemoryTxnNoteRepository(lambda e: e.id)
+        self.recurring_rules = MemoryRepository[RecurringRule, int](lambda e: e.id)
+        self.recurring_events = MemoryRecurringEventRepository(lambda e: e.id)
+        self.instruments = MemoryRepository[Instrument, int](lambda e: e.id)
+        self.trades = MemoryTradeRepository(lambda e: e.id)
+        self.prices = MemoryPriceRepository(lambda e: (e.instrument_id, e.as_of))
+        self.usd_events = MemoryRepository[UsdEvent, int](lambda e: e.id)
+        self.people = MemoryRepository[Person, int](lambda e: e.id)
+        self.tax_brackets = MemoryRepository[TaxBracket, int](lambda e: e.id)
+        self.expected_yields = MemoryRepository[ExpectedYield, int](lambda e: e.account_id)
+        self.settings = MemoryRepository[Setting, str](lambda e: e.key)
+        self.networth_snapshots = MemoryRepository[NetworthSnapshot, tuple[str, str]](
+            lambda e: (e.period, e.tier)
+        )
+
+    @contextmanager
+    def transaction(self) -> Generator["InMemoryStorage"]:
+        before = {name: repo.snapshot() for name, repo in vars(self).items()}
+        try:
+            yield self
+        except BaseException:
+            for name, repo in vars(self).items():
+                repo.restore(before[name])
+            raise

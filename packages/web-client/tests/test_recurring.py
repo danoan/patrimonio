@@ -1,0 +1,482 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from patrimonio_core.models import Account
+from patrimonio_core.services.recurring import require_rule
+from patrimonio_core.storage import Storage
+
+
+def _seed_account(storage: Storage, code: str) -> Account:
+    a = Account(code=code, name=code, tier="immediate", opening_cents=0, opening_date="2024-01-01")
+    return storage.accounts.save(a)
+
+
+@pytest.mark.integration
+def test_get_recurring_page(client: TestClient) -> None:
+    response = client.get("/recurring")
+    assert response.status_code == 200
+    assert "Recorrentes" in response.text
+
+
+@pytest.mark.integration
+def test_create_recurring_rule(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "R1")
+    response = client.post(
+        "/recurring",
+        data={
+            "kind": "fixed",
+            "description": "Income",
+            "to_account": str(acc.id),
+            "amount_str": "800.00",
+            "day_of_month": "1",
+        },
+    )
+    assert response.status_code == 200
+    assert "Income" in response.text
+
+
+@pytest.mark.integration
+def test_post_pending_rule(client: TestClient, storage: Storage) -> None:
+    from patrimonio_core.schemas import RecurringRuleCreate
+    from patrimonio_core.services.recurring import create_rule, pending_for_period
+
+    acc = _seed_account(storage, "R2")
+    rule = create_rule(
+        RecurringRuleCreate(
+            kind="fixed",
+            description="Insurance",
+            to_account=acc.id,
+            amount_cents=5000,
+        ),
+        storage,
+    )
+
+    period = "2024-06"
+    assert any(r.id == rule.id for r in pending_for_period(period, storage))
+
+    response = client.post(
+        f"/recurring/{rule.id}/post",
+        data={"period": period},
+    )
+    assert response.status_code == 200
+    # Should no longer be pending
+    assert not any(r.id == rule.id for r in pending_for_period(period, storage))
+
+
+@pytest.mark.integration
+def test_post_all_pending_rules(client: TestClient, storage: Storage) -> None:
+    from patrimonio_core.schemas import RecurringRuleCreate
+    from patrimonio_core.services.recurring import create_rule, pending_for_period
+
+    acc = _seed_account(storage, "R3")
+    rule1 = create_rule(
+        RecurringRuleCreate(
+            kind="fixed", description="Rent", to_account=acc.id, amount_cents=50000
+        ),
+        storage,
+    )
+    rule2 = create_rule(
+        RecurringRuleCreate(
+            kind="fixed", description="Internet", to_account=acc.id, amount_cents=3000
+        ),
+        storage,
+    )
+
+    period = "2024-06"
+    response = client.post("/recurring/post-all", data={"period": period})
+    assert response.status_code == 200
+    assert "Rent" in response.text
+    assert not any(r.id in {rule1.id, rule2.id} for r in pending_for_period(period, storage))
+
+
+@pytest.mark.integration
+def test_get_recurring_preselects_account(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "R4")
+    response = client.get("/recurring", params={"to_account": acc.id})
+    assert response.status_code == 200
+    assert f'value="{acc.id}" selected' in response.text
+
+
+@pytest.mark.integration
+def test_get_recurring_preselect_opens_modal(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "R4B")
+    response = client.get("/recurring", params={"to_account": acc.id})
+    assert response.status_code == 200
+    assert '<dialog id="new-rule-modal" class="modal" open>' in response.text
+
+
+@pytest.mark.integration
+def test_get_recurring_without_preselect_modal_closed(client: TestClient) -> None:
+    response = client.get("/recurring")
+    assert response.status_code == 200
+    assert '<dialog id="new-rule-modal" class="modal" >' in response.text
+
+
+@pytest.mark.integration
+def test_recurring_page_has_new_rule_button(client: TestClient) -> None:
+    response = client.get("/recurring")
+    assert response.status_code == 200
+    assert 'data-modal-open="new-rule-modal"' in response.text
+
+
+@pytest.mark.integration
+def test_recurring_page_renders_category_chips(client: TestClient, storage: Storage) -> None:
+    from patrimonio_core.schemas import RecurringRuleCreate
+    from patrimonio_core.services.recurring import create_rule
+
+    acc = _seed_account(storage, "R9")
+    create_rule(
+        RecurringRuleCreate(
+            kind="fixed",
+            description="Rent",
+            to_account=acc.id,
+            amount_cents=1000,
+            category="Fixed expense",
+        ),
+        storage,
+    )
+    response = client.get("/recurring")
+    assert response.status_code == 200
+    assert "data-category-filter-bar" in response.text
+    assert 'data-category-chip="Fixed expense"' in response.text
+
+
+@pytest.mark.integration
+def test_recurring_page_no_chips_without_categories(client: TestClient) -> None:
+    response = client.get("/recurring")
+    assert response.status_code == 200
+    assert "data-category-filter-bar" not in response.text
+
+
+@pytest.mark.integration
+def test_recurring_rows_carry_data_category(client: TestClient, storage: Storage) -> None:
+    from patrimonio_core.schemas import RecurringRuleCreate
+    from patrimonio_core.services.recurring import create_rule
+
+    acc = _seed_account(storage, "R10")
+    create_rule(
+        RecurringRuleCreate(
+            kind="fixed",
+            description="Internet",
+            to_account=acc.id,
+            amount_cents=1000,
+            category="Fixed expense",
+        ),
+        storage,
+    )
+    response = client.get("/recurring")
+    assert response.status_code == 200
+    assert 'data-category="Fixed expense"' in response.text
+
+
+@pytest.mark.integration
+def test_create_rule_with_past_start_backfills_txns(client: TestClient, storage: Storage) -> None:
+    from datetime import date
+
+    from patrimonio_core.services.balances import balance
+
+    acc = _seed_account(storage, "R5")
+    today = date.today()
+    total = today.year * 12 + (today.month - 1) - 2
+    start_period = f"{total // 12}-{total % 12 + 1:02d}"
+
+    response = client.post(
+        "/recurring",
+        data={
+            "kind": "fixed",
+            "description": "Backdated deposit",
+            "to_account": str(acc.id),
+            "amount_str": "100,00",
+            "day_of_month": "5",
+            "start_period": start_period,
+        },
+    )
+    assert response.status_code == 200
+    # Two past months should have been auto-posted as real txns.
+    assert balance(acc.id, storage) == 20000
+
+
+@pytest.mark.integration
+def test_recurring_page_shows_active_and_finished_sections(client: TestClient) -> None:
+    response = client.get("/recurring")
+    assert response.status_code == 200
+    assert "Ativos" in response.text
+    assert "Terminados" in response.text
+
+
+@pytest.mark.integration
+def test_finished_rule_appears_under_terminados(client: TestClient, storage: Storage) -> None:
+    from patrimonio_core.periods import current_period, shift_period
+    from patrimonio_core.schemas import RecurringRuleCreate
+    from patrimonio_core.services.recurring import create_rule
+
+    acc = _seed_account(storage, "R6")
+    this_period = current_period()
+    rule = create_rule(
+        RecurringRuleCreate(
+            kind="fixed",
+            description="Finished Rule",
+            to_account=acc.id,
+            amount_cents=1000,
+            start_period=shift_period(this_period, -3),
+            end_period=shift_period(this_period, -1),
+        ),
+        storage,
+    )
+    response = client.get("/recurring")
+    assert response.status_code == 200
+    terminados_idx = response.text.index("Terminados")
+    ativos_idx = response.text.index("Ativos")
+    rule_idx = response.text.index("Finished Rule")
+    assert ativos_idx < terminados_idx < rule_idx
+    assert rule.id is not None
+
+
+@pytest.mark.integration
+def test_delete_rule_keeps_txns(client: TestClient, storage: Storage) -> None:
+    from patrimonio_core.schemas import RecurringRuleCreate
+    from patrimonio_core.services.balances import balance
+    from patrimonio_core.services.recurring import create_rule, post_rule
+
+    acc = _seed_account(storage, "R7")
+    rule = create_rule(
+        RecurringRuleCreate(
+            kind="fixed",
+            description="To remove",
+            to_account=acc.id,
+            amount_cents=2000,
+        ),
+        storage,
+    )
+    post_rule(rule.id, "2024-01", storage)
+
+    response = client.request("DELETE", f"/recurring/{rule.id}")
+    assert response.status_code == 200
+    assert "To remove" not in response.text
+    assert balance(acc.id, storage) == 2000
+
+
+@pytest.mark.integration
+def test_delete_rule_with_delete_txns_removes_txns(client: TestClient, storage: Storage) -> None:
+    from patrimonio_core.schemas import RecurringRuleCreate
+    from patrimonio_core.services.balances import balance
+    from patrimonio_core.services.recurring import create_rule, post_rule
+
+    acc = _seed_account(storage, "R8")
+    rule = create_rule(
+        RecurringRuleCreate(
+            kind="fixed",
+            description="To remove with transactions",
+            to_account=acc.id,
+            amount_cents=2000,
+        ),
+        storage,
+    )
+    post_rule(rule.id, "2024-01", storage)
+
+    response = client.request("DELETE", f"/recurring/{rule.id}", params={"delete_txns": "true"})
+    assert response.status_code == 200
+    assert balance(acc.id, storage) == 0
+
+
+@pytest.mark.integration
+def test_skip_rule(client: TestClient, storage: Storage) -> None:
+    from patrimonio_core.schemas import RecurringRuleCreate
+    from patrimonio_core.services.recurring import create_rule, pending_for_period
+
+    acc = _seed_account(storage, "R3")
+    rule = create_rule(
+        RecurringRuleCreate(
+            kind="fixed",
+            description="Gym",
+            to_account=acc.id,
+            amount_cents=3000,
+        ),
+        storage,
+    )
+
+    period = "2024-07"
+    response = client.post(
+        f"/recurring/{rule.id}/skip",
+        data={"period": period},
+    )
+    assert response.status_code == 200
+    assert not any(r.id == rule.id for r in pending_for_period(period, storage))
+    # Still pending next month
+    assert any(r.id == rule.id for r in pending_for_period("2024-08", storage))
+
+
+@pytest.mark.integration
+def test_recurring_page_has_tab_bar(client: TestClient) -> None:
+    response = client.get("/recurring")
+    assert response.status_code == 200
+    assert "data-tab-group" in response.text
+    assert 'data-tab="list"' in response.text
+    assert 'data-tab="by-account"' in response.text
+
+
+@pytest.mark.integration
+def test_recurring_page_shows_grouped_by_account(client: TestClient, storage: Storage) -> None:
+    from patrimonio_core.schemas import RecurringRuleCreate
+    from patrimonio_core.services.recurring import create_rule
+
+    acc = _seed_account(storage, "R11")
+    create_rule(
+        RecurringRuleCreate(
+            kind="fixed",
+            description="Savings",
+            to_account=acc.id,
+            amount_cents=15000,
+        ),
+        storage,
+    )
+    create_rule(
+        RecurringRuleCreate(
+            kind="fixed",
+            description="Extra savings",
+            to_account=acc.id,
+            amount_cents=5000,
+        ),
+        storage,
+    )
+
+    response = client.get("/recurring")
+    assert response.status_code == 200
+    assert 'data-panel="by-account"' in response.text
+    assert "R11" in response.text
+    assert "200,00" in response.text  # 15000 + 5000 cents summed
+    assert "2 regra(s)" in response.text
+
+
+@pytest.mark.integration
+def test_create_recurring_rule_with_notes(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "R12")
+    response = client.post(
+        "/recurring",
+        data={
+            "kind": "fixed",
+            "description": "Car insurance",
+            "to_account": str(acc.id),
+            "amount_str": "50.00",
+            "day_of_month": "1",
+            "notes": "Renew in January",
+        },
+    )
+    assert response.status_code == 200
+
+    rule = next(
+        (x for x in storage.recurring_rules.all() if x.description == "Car insurance"), None
+    )
+    assert rule is not None
+    assert rule.notes == "Renew in January"
+
+
+@pytest.mark.integration
+def test_create_recurring_rule_with_tags(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "R12B")
+    response = client.post(
+        "/recurring",
+        data={
+            "kind": "fixed",
+            "description": "Home insurance",
+            "to_account": str(acc.id),
+            "amount_str": "50.00",
+            "day_of_month": "1",
+            "tags": "home, insurance",
+        },
+    )
+    assert response.status_code == 200
+
+    rule = next(
+        (x for x in storage.recurring_rules.all() if x.description == "Home insurance"), None
+    )
+    assert rule is not None
+    assert rule.tags == "home, insurance"
+
+
+@pytest.mark.integration
+def test_config_modal_edit_and_save(client: TestClient, storage: Storage) -> None:
+    from patrimonio_core.schemas import RecurringRuleCreate
+    from patrimonio_core.services.recurring import create_rule
+
+    acc = _seed_account(storage, "R13")
+    rule = create_rule(
+        RecurringRuleCreate(
+            kind="fixed",
+            description="Internet",
+            to_account=acc.id,
+            amount_cents=3000,
+        ),
+        storage,
+    )
+
+    edit_response = client.get(f"/recurring/{rule.id}/config/edit")
+    assert edit_response.status_code == 200
+    assert 'id="config-modal"' in edit_response.text
+    assert "Internet" in edit_response.text
+
+    save_response = client.post(
+        f"/recurring/{rule.id}/config",
+        data={"notes": "500Mb plan", "tags": "home, internet"},
+    )
+    assert save_response.status_code == 200
+    assert "⚙️" in save_response.text
+
+    rule = require_rule(rule.id, storage)
+    assert rule.notes == "500Mb plan"
+    assert rule.tags == "home, internet"
+
+
+@pytest.mark.integration
+def test_config_modal_edit_missing_rule_404(client: TestClient) -> None:
+    response = client.get("/recurring/9999/config/edit")
+    assert response.status_code == 404
+
+
+@pytest.mark.integration
+def test_apply_modal_lists_three_months_and_marks_applied(
+    client: TestClient, storage: Storage
+) -> None:
+    from patrimonio_core.periods import current_period
+    from patrimonio_core.schemas import RecurringRuleCreate
+    from patrimonio_core.services.recurring import create_rule, post_all_pending
+
+    acc = _seed_account(storage, "APPLY")
+    create_rule(
+        RecurringRuleCreate(
+            kind="fixed", description="Income", to_account=acc.id, amount_cents=80000
+        ),
+        storage,
+    )
+    this_period = current_period()
+    post_all_pending(this_period, storage)
+
+    text = client.get("/recurring/apply/modal").text
+    assert text.count('name="period"') == 3
+    assert text.count("disabled") == 1  # only the already-applied current month
+    assert f'value="{this_period}"' in text
+
+
+@pytest.mark.integration
+def test_apply_next_month_posts_only_that_month(client: TestClient, storage: Storage) -> None:
+    from patrimonio_core.periods import current_period, next_period
+    from patrimonio_core.schemas import RecurringRuleCreate
+    from patrimonio_core.services.recurring import create_rule
+
+    acc = _seed_account(storage, "AHEAD")
+    rule = create_rule(
+        RecurringRuleCreate(
+            kind="fixed",
+            description="Income in advance",
+            to_account=acc.id,
+            amount_cents=80000,
+            day_of_month=5,
+        ),
+        storage,
+    )
+    upcoming = next_period(current_period())
+
+    response = client.post("/recurring/post-all", data={"period": upcoming})
+    assert response.status_code == 200
+    txn = next(x for x in storage.txns.all() if x.recurring_id == rule.id)
+    assert txn.date.startswith(upcoming)

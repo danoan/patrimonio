@@ -1,0 +1,326 @@
+from dataclasses import dataclass
+from typing import Annotated
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Depends, Form, Query, Request
+from fastapi.responses import HTMLResponse
+
+from patrimonio_core.models import Txn
+from patrimonio_core.money import cents_to_input, fmt_eur
+from patrimonio_core.schemas import TxnCreate, TxnNoteCreate, TxnResolution, TxnUpdate
+from patrimonio_web_client.api import ApiClient, ApiDep, ApiNotFoundError, ApiRefusedError
+from patrimonio_web_client.forms import (
+    DATE,
+    MONEY,
+    TEXT,
+    CellEditor,
+    InvalidInputError,
+    LocaleDep,
+    OptionalForm,
+    cents,
+    optional_int,
+    parse_change,
+)
+from patrimonio_web_client.i18n import translate
+from patrimonio_web_client.templates_env import templates
+
+router = APIRouter(prefix="/transactions")
+
+_FIELDS = {
+    "date": DATE,
+    "category": TEXT,
+    "comment": TEXT,
+    "tags": TEXT,
+    "amount_cents": MONEY,
+}
+
+
+def _read_txn_form(
+    date: Annotated[str, Form()],
+    amount_str: Annotated[str, Form()],
+    from_account: OptionalForm = None,
+    to_account: OptionalForm = None,
+    category: OptionalForm = None,
+    comment: OptionalForm = None,
+    tags: OptionalForm = None,
+    needs_resolution: Annotated[bool, Form()] = False,
+) -> TxnCreate:
+    return TxnCreate(
+        date=date,
+        from_account=optional_int(from_account),
+        to_account=optional_int(to_account),
+        amount_cents=cents(amount_str),
+        category=category,
+        comment=comment,
+        tags=tags,
+        needs_resolution=needs_resolution,
+    )
+
+
+TxnForm = Annotated[TxnCreate, Depends(_read_txn_form)]
+
+
+@dataclass(frozen=True)
+class TxnView:
+    """The table a transaction was acted on from, which is rendered again afterwards:
+    the ledger (with its page and filters) or one account's statement."""
+
+    view: str = "ledger"
+    page: Annotated[int, Query(ge=1)] = 1
+    date_from: str | None = None
+    date_to: str | None = None
+    account_id: int | None = None
+
+    @property
+    def target(self) -> str:
+        return "#ledger" if self.view == "ledger" else "#account-statement"
+
+    @property
+    def query_string(self) -> str:
+        params: dict[str, object] = {"view": self.view}
+        if self.view == "statement":
+            params["account_id"] = self.account_id
+        else:
+            params |= {"page": self.page, "date_from": self.date_from, "date_to": self.date_to}
+        return "?" + urlencode({k: v for k, v in params.items() if v not in (None, "")})
+
+    def render(self, request: Request, api: ApiClient) -> HTMLResponse:
+        if self.view != "statement":
+            context = _ledger_context(api, self.date_from, self.date_to, self.page)
+            return templates.TemplateResponse(request, "partials/_ledger.html", context)
+        if self.account_id is None:
+            return HTMLResponse("account_id required", status_code=400)
+        return render_statement(request, api, self.account_id)
+
+
+ViewDep = Annotated[TxnView, Depends()]
+
+
+def render_statement(request: Request, api: ApiClient, account_id: int) -> HTMLResponse:
+    statement = api.statement(account_id)
+    return templates.TemplateResponse(
+        request,
+        "partials/_account_statement.html",
+        {
+            "account_id": account_id,
+            "statement": statement.rows,
+            "current_balance": statement.balance_cents,
+            "oob_balance": True,
+            "note_counts": api.note_counts(),
+        },
+    )
+
+
+def _ledger_context(
+    api: ApiClient, date_from: str | None, date_to: str | None, page: int
+) -> dict[str, object]:
+    return {
+        "txn_page": api.transactions(date_from, date_to, page),
+        "pending_txns": api.pending_transactions(),
+        "date_from": date_from,
+        "date_to": date_to,
+        "account_names": {a.id: a.name for a in api.accounts(active_only=False)},
+        "note_counts": api.note_counts(),
+    }
+
+
+@router.get("", response_class=HTMLResponse)
+def list_transactions(request: Request, view: ViewDep, api: ApiDep) -> HTMLResponse:
+    context = _ledger_context(api, view.date_from, view.date_to, view.page)
+    if request.headers.get("HX-Request") == "true":
+        return templates.TemplateResponse(request, "partials/_ledger.html", context)
+    context["account_list"] = api.accounts()
+    return templates.TemplateResponse(request, "pages/transactions.html", context)
+
+
+@router.post("", response_class=HTMLResponse)
+def create_transaction(request: Request, form: TxnForm, api: ApiDep) -> HTMLResponse:
+    api.create_transaction(form)
+    return TxnView().render(request, api)
+
+
+@router.delete("/{txn_id}", response_class=HTMLResponse)
+def delete_transaction(txn_id: int, request: Request, view: ViewDep, api: ApiDep) -> HTMLResponse:
+    api.delete_transaction(txn_id)
+    return view.render(request, api)
+
+
+# --- In-place edit ---
+
+
+def _editor(txn: Txn, field: str, view: TxnView) -> CellEditor:
+    if field == "amount_cents":
+        value, original = cents_to_input(txn.amount_cents), fmt_eur(txn.amount_cents)
+    else:
+        value = getattr(txn, field) or ""
+        original = value or "—"
+    return CellEditor(
+        kind=_FIELDS[field].kind,
+        value=value,
+        original=original,
+        patch_url=f"/transactions/{txn.id}/field/{field}{view.query_string}",
+        target=view.target,
+    )
+
+
+@router.get("/{txn_id}/field/{field}/edit", response_class=HTMLResponse)
+def edit_transaction_field(
+    txn_id: int, field: str, request: Request, view: ViewDep, api: ApiDep
+) -> HTMLResponse:
+    if field not in _FIELDS:
+        return HTMLResponse("Not found", status_code=404)
+    return _editor(api.transaction(txn_id), field, view).render(request)
+
+
+@router.patch("/{txn_id}/field/{field}", response_class=HTMLResponse)
+def patch_transaction_field(
+    txn_id: int,
+    field: str,
+    request: Request,
+    view: ViewDep,
+    api: ApiDep,
+    locale: LocaleDep,
+    value: Annotated[str, Form()] = "",
+) -> HTMLResponse:
+    if field not in _FIELDS:
+        return HTMLResponse("Not found", status_code=404)
+    try:
+        changes = TxnUpdate.model_validate(parse_change(_FIELDS, field, value))
+        api.update_transaction(txn_id, changes)
+    except (ValueError, ApiRefusedError):
+        editor = _editor(api.transaction(txn_id), field, view)
+        return editor.render_rejected(request, value, locale)
+    return view.render(request, api)
+
+
+# --- Resolution ---
+
+
+@router.patch("/{txn_id}/needs-resolution", response_class=HTMLResponse)
+def patch_needs_resolution(
+    txn_id: int, request: Request, view: ViewDep, api: ApiDep, needs_resolution: bool = False
+) -> HTMLResponse:
+    api.update_transaction(txn_id, TxnUpdate(needs_resolution=needs_resolution))
+    return view.render(request, api)
+
+
+def _pair_label(txn_id: int, api: ApiClient) -> str | None:
+    try:
+        txn = api.transaction(txn_id)
+    except ApiNotFoundError:
+        return None
+    return f"{txn.date} — {txn.comment or txn.category or '—'} — {fmt_eur(txn.amount_cents)}"
+
+
+def _render_resolve_modal(
+    request: Request,
+    api: ApiClient,
+    view: TxnView,
+    txn: Txn,
+    pair_id: int | None,
+    error: str | None = None,
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request,
+        "partials/_resolve_modal.html",
+        {
+            "txn": txn,
+            "current_pair_label": _pair_label(pair_id, api) if pair_id else None,
+            "resolve_url": f"/transactions/{txn.id}/resolve{view.query_string}",
+            "target": view.target,
+            "error": error,
+        },
+    )
+
+
+@router.get("/{txn_id}/resolve/edit", response_class=HTMLResponse)
+def edit_resolution(txn_id: int, request: Request, view: ViewDep, api: ApiDep) -> HTMLResponse:
+    txn = api.transaction(txn_id)
+    return _render_resolve_modal(request, api, view, txn, txn.resolved_txn_id)
+
+
+@router.get("/{txn_id}/resolve/candidates", response_class=HTMLResponse)
+def list_resolution_candidates(
+    txn_id: int, request: Request, api: ApiDep, q: str = ""
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request,
+        "partials/_pair_candidates.html",
+        {"candidates": api.search_transactions(q, exclude_id=txn_id)},
+    )
+
+
+@router.post("/{txn_id}/resolve", response_class=HTMLResponse)
+def resolve_transaction(
+    txn_id: int,
+    request: Request,
+    view: ViewDep,
+    api: ApiDep,
+    locale: LocaleDep,
+    resolved_txn_id: OptionalForm = None,
+    resolution_note: OptionalForm = None,
+) -> HTMLResponse:
+    txn = api.transaction(txn_id)
+    pair_id: int | None = None
+    try:
+        pair_id = optional_int(resolved_txn_id)
+        api.resolve_transaction(
+            txn_id, TxnResolution(resolved_txn_id=pair_id, resolution_note=resolution_note)
+        )
+    except (InvalidInputError, ApiRefusedError):
+        error = translate(locale, "resolution.error_required")
+        response = _render_resolve_modal(request, api, view, txn, pair_id, error)
+        response.headers["HX-Retarget"] = "#resolve-modal-container"
+        response.headers["HX-Reswap"] = "innerHTML"
+        return response
+    return view.render(request, api)
+
+
+@router.delete("/{txn_id}/resolve", response_class=HTMLResponse)
+def unresolve_transaction(
+    txn_id: int, request: Request, view: ViewDep, api: ApiDep
+) -> HTMLResponse:
+    api.unresolve_transaction(txn_id)
+    return view.render(request, api)
+
+
+# --- Notes ---
+
+
+def _render_notes(
+    request: Request, api: ApiClient, view: TxnView, txn_id: int, error: str | None = None
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request,
+        "partials/_notes_modal.html",
+        {"txn_id": txn_id, "notes": api.notes(txn_id), "qs": view.query_string, "error": error},
+    )
+
+
+@router.get("/{txn_id}/notes", response_class=HTMLResponse)
+def list_notes(txn_id: int, request: Request, view: ViewDep, api: ApiDep) -> HTMLResponse:
+    return _render_notes(request, api, view, txn_id)
+
+
+@router.post("/{txn_id}/notes", response_class=HTMLResponse)
+def add_note(
+    txn_id: int,
+    request: Request,
+    view: ViewDep,
+    api: ApiDep,
+    locale: LocaleDep,
+    text: Annotated[str, Form()] = "",
+) -> HTMLResponse:
+    if not text.strip():
+        error = translate(locale, "common.invalid_value")
+        return _render_notes(request, api, view, txn_id, error)
+    api.add_note(txn_id, TxnNoteCreate(text=text))
+    return _render_notes(request, api, view, txn_id)
+
+
+@router.delete("/{txn_id}/notes/{note_id}", response_class=HTMLResponse)
+def delete_note(
+    txn_id: int, note_id: int, request: Request, view: ViewDep, api: ApiDep
+) -> HTMLResponse:
+    api.delete_note(note_id)
+    return _render_notes(request, api, view, txn_id)

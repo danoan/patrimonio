@@ -1,0 +1,335 @@
+"""Entities (what a storage persists) and the results computed from them.
+
+An entity with an `id` of 0 has not been stored yet; `Storage` assigns the real one.
+Dates are ISO strings ('YYYY-MM-DD') and periods are 'YYYY-MM'. Money is integer cents.
+"""
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
+
+from pydantic import BaseModel, Field
+
+TIERS = ("immediate", "deferred", "allocated")
+ACCOUNT_TYPES = ("checking", "savings", "variable")
+CURRENCIES = ("EUR", "USD")
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+# --- Entities ---------------------------------------------------------------
+
+
+class Account(BaseModel):
+    id: int = 0
+    code: str  # unique
+    name: str
+    tier: str  # one of TIERS
+    account_type: str = "checking"  # one of ACCOUNT_TYPES
+    currency: str = "EUR"
+    opening_cents: int = 0
+    opening_date: str
+    active: bool = True
+    sort_order: int = 0
+
+
+class AccountValuation(BaseModel):
+    """Manually recorded mark-to-market balance, for accounts whose value moves
+    independently of ledger flows (e.g. assurance-vie wrappers)."""
+
+    account_id: int
+    period: str
+    balance_cents: int
+    created_at: str = Field(default_factory=_now)
+
+
+class Txn(BaseModel):
+    id: int = 0
+    date: str
+    from_account: int | None = None
+    to_account: int | None = None
+    amount_cents: int = Field(gt=0)
+    category: str | None = None
+    comment: str | None = None
+    tags: str | None = None  # comma-separated, free text
+    recurring_id: int | None = None
+    trade_id: int | None = None
+    source_year: int | None = None
+    needs_resolution: bool = False
+    resolved_txn_id: int | None = None
+    resolution_note: str | None = None
+    created_at: str = Field(default_factory=_now)
+
+
+class TxnNote(BaseModel):
+    id: int = 0
+    txn_id: int
+    text: str
+    created_at: str = Field(default_factory=_now)
+
+
+class RecurringRule(BaseModel):
+    id: int = 0
+    kind: str  # 'fixed' | 'installment'
+    description: str
+    from_account: int | None = None
+    to_account: int | None = None
+    amount_cents: int
+    category: str | None = None
+    day_of_month: int = 1
+    start_period: str | None = None
+    end_period: str | None = None  # inclusive; None = open-ended
+    installments: int | None = None
+    active: bool = True
+    notes: str | None = None
+    tags: str | None = None  # comma-separated, free text
+    created_at: str = Field(default_factory=_now)
+
+
+class RecurringEvent(BaseModel):
+    id: int = 0
+    rule_id: int
+    period: str
+    status: str  # 'posted' | 'skipped'
+    amount_cents: int | None = None
+    txn_id: int | None = None  # None when skipped, or once the transaction is deleted
+    created_at: str = Field(default_factory=_now)
+
+
+class Instrument(BaseModel):
+    id: int = 0
+    ticker: str  # unique
+    name: str | None = None
+    currency: str = "EUR"
+
+
+class Trade(BaseModel):
+    id: int = 0
+    instrument_id: int
+    kind: str  # 'buy' | 'sell'
+    date: str
+    qty: int
+    price_cents: int
+    order_cost_cents: int = 0
+    realized_cents: int | None = None
+    tax_reserved_cents: int | None = None
+    is_opening: bool = False
+    source_year: int | None = None
+    created_at: str = Field(default_factory=_now)
+
+
+class Price(BaseModel):
+    instrument_id: int
+    as_of: str
+    price_cents: int
+
+
+class UsdEvent(BaseModel):
+    id: int = 0
+    instrument_id: int | None = None
+    date: str
+    kind: str  # 'vesting' | 'sale'
+    gross_usd_cents: int
+    net_usd_cents: int
+    fx_eur_per_usd: float
+    landed_txn_id: int | None = None
+    created_at: str = Field(default_factory=_now)
+
+
+class Person(BaseModel):
+    id: int = 0
+    name: str
+    gross_cents: int
+    net_before_taxes_cents: int  # actual monthly take-home pay before PAS is withheld
+    net_taxable_cents: int  # net taxable income — base for the withholding tax (PAS)
+    net_taxable_avg_cents: int  # 12-month average — base for the income tax estimate
+    withholding_rate: float  # withholding tax rate (PAS), e.g. 0.224 for 22.4%
+
+
+class TaxBracket(BaseModel):
+    id: int = 0
+    lower_cents: int
+    upper_cents: int
+    rate: float
+
+
+class ExpectedYield(BaseModel):
+    account_id: int
+    annual_rate: float
+
+
+class Setting(BaseModel):
+    key: str
+    value: str
+
+
+class NetworthSnapshot(BaseModel):
+    period: str
+    tier: str
+    total_cents: int
+
+
+# --- Computed results -------------------------------------------------------
+
+
+class StatementRow(BaseModel):
+    txn: Txn
+    running_balance: int
+    direction: str  # 'in' | 'out'
+
+
+class AccountBalance(BaseModel):
+    account_id: int
+    balance_cents: int
+
+
+class AccountStatement(AccountBalance):
+    rows: list[StatementRow]
+
+
+class TxnPage(BaseModel):
+    txns: list[Txn]
+    page: int
+    page_size: int
+    total: int
+    total_pages: int
+
+
+class AccountPerformance(BaseModel):
+    market_value_cents: int
+    net_contributed_cents: int
+    unrealized_gain_cents: int
+    unrealized_gain_pct: float | None  # None if nothing has been contributed yet
+
+
+class ValuationPoint(BaseModel):
+    period: str
+    balance_cents: int
+    contributions_cents: int  # net ledger flow during this period
+    gain_cents: int  # (balance − prev_balance) − contributions: market-driven change
+    gain_pct: float | None  # gain / prev_balance
+
+
+class ValuationReport(BaseModel):
+    history: list[ValuationPoint]
+    performance: AccountPerformance | None  # None if nothing has been recorded yet
+
+
+class Networth(BaseModel):
+    tier_totals: dict[str, int]
+    grand_total: int
+
+
+class MonthlyNetworth(Networth):
+    period: str
+
+
+class MonthProjection(Networth):
+    period: str
+    balances: dict[int, int]  # account_id → cents
+
+
+class ApplyOption(BaseModel):
+    period: str
+    pending_count: int
+
+    @property
+    def applied(self) -> bool:
+        return self.pending_count == 0
+
+
+class AccountRuleFlow(BaseModel):
+    rule: RecurringRule
+    direction: str  # 'in' | 'out', relative to the enclosing AccountNetGroup
+
+
+class AccountNetGroup(BaseModel):
+    account: int | None
+    total_cents: int  # net: sum(to_account == account) - sum(from_account == account)
+    flows: list[AccountRuleFlow]
+
+
+class RecurringOverview(BaseModel):
+    """Everything needed to display the rules as of one period."""
+
+    period: str
+    active_rules: list[RecurringRule]
+    finished_rules: list[RecurringRule]
+    pending_ids: list[int]  # rules with no event yet for `period`
+    progress: dict[int, tuple[int, int]]  # rule_id → (posted, total installments)
+    account_groups: list[AccountNetGroup]
+
+
+class Position(BaseModel):
+    instrument: Instrument
+    qty: int
+    avg_cost_cents: int
+    current_price_cents: int
+    unrealized_cents: int
+
+
+class InstrumentPrice(BaseModel):
+    instrument_id: int
+    price_cents: int  # 0 if no price was ever recorded
+
+
+class InstrumentDetail(BaseModel):
+    instrument: Instrument
+    position: Position | None
+    trades: list[Trade]
+
+
+class UsdTotals(BaseModel):
+    total_gross_usd_cents: int
+    total_net_usd_cents: int
+    total_withholding_usd_cents: int
+    total_euro_net_cents: int
+
+
+class UsdReport(BaseModel):
+    events: list[UsdEvent]
+    totals: UsdTotals
+
+
+class PersonNetIncome(BaseModel):
+    person: Person
+    withholding_cents: int
+    net_income_cents: int
+
+
+class PersonSplit(PersonNetIncome):
+    proportion: Decimal
+    contribution_cents: int
+    personal_cents: int
+
+
+class Split(BaseModel):
+    people: list[PersonSplit]
+    total_net_income_cents: int
+    total_fixed_cents: int
+    contribution_rate: Decimal
+    start_date: date
+    end_date: date
+
+
+class IncomeTaxResult(BaseModel):
+    person_name: str
+    gross_annual_cents: int
+    deduction_cents: int
+    taxable_cents: int
+    annual_tax_cents: int
+    monthly_tax_cents: int
+    effective_rate: float
+    delta_cents: int  # monthly_tax_cents − declared PAS: bracket calc vs. declared rate
+
+
+class IncomeTaxReport(BaseModel):
+    results: list[IncomeTaxResult]
+    brackets: list[TaxBracket]
+
+
+class HouseholdSettings(BaseModel):
+    pfu: str  # flat tax rate on capital gains, as a decimal string
+    fixed_expense_tag: str | None
+    available_tags: list[str]

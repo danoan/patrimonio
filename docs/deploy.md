@@ -1,35 +1,36 @@
 # Deploy — Docker + existing Traefik
 
-Runs the app as a single container that joins your existing Traefik network. Traefik
-terminates TLS (Let's Encrypt, via the certresolver you already use for other services) and
-enforces HTTP Basic Auth in front of the app — the app itself has no auth of its own.
+`docker/docker-compose.yml` runs three containers from one image (plus Postgres):
+
+| service | what it is                          | networks            |
+|---------|-------------------------------------|---------------------|
+| `db`    | Postgres                            | internal            |
+| `api`   | the web API; applies migrations on start | internal       |
+| `web`   | the web client                      | internal, Traefik's |
+
+Traefik terminates TLS (Let's Encrypt) and enforces HTTP Basic Auth in front of `web`.
+**Neither the API nor the web client has authentication of its own**, so do not publish the
+API's port or attach it to the proxy network.
 
 ## One-time setup
 
-1. **Copy the env file and fill it in:**
+1. **Copy the env file next to the compose file and fill it in:**
 
    ```bash
-   cp .env.example .env
+   cp .env.example docker/.env && cd docker
    ```
 
-2. **Find your existing Traefik network name and certresolver name.**
+2. **Set `PROXY_NETWORK`** to the network your Traefik container is on (`docker network ls`).
+   The labels use a certresolver named `letsencrypt` and an entrypoint named `websecure`;
+   change them in the compose file if your Traefik names them differently.
 
-   ```bash
-   docker network ls                       # look for the network your Traefik container joins
-   ```
+3. **Set `DOMAIN`.** The site is served at `patrimonio.<DOMAIN>`, which needs a DNS record
+   pointing to this server.
 
-   The certresolver name comes from Traefik's own static configuration (its `--certificatesresolvers.<name>.acme...`
-   flags, or the `certResolver` value other services' labels already use). Set both in `.env`:
+4. **Set `POSTGRES_PASSWORD`** to something generated, letters and digits only:
+   `openssl rand -hex 24`. Postgres reads it only when it first creates its data folder.
 
-   ```
-   TRAEFIK_NETWORK=<your network name>
-   TRAEFIK_CERT_RESOLVER=<your resolver name>
-   ```
-
-3. **Point `DOMAIN` at this server's DNS record** you've already created, e.g.
-   `DOMAIN=patrimonio.example.com`.
-
-4. **Generate the Basic Auth credential** and put it in `BASIC_AUTH_USERS`:
+5. **Generate the Basic Auth credential** and put it in `BASIC_AUTH_USERS`:
 
    ```bash
    htpasswd -nB admin
@@ -52,39 +53,70 @@ enforces HTTP Basic Auth in front of the app — the app itself has no auth of i
    Multiple users can be comma-separated (`user1:hash1,user2:hash2`), each with its `$`
    doubled the same way.
 
-5. **Pick where the SQLite file lives on the host** via `DATA_DIR` (default `./data`, relative
-   to wherever you run `docker compose` from). The container always sees it as `/data`.
+6. **Set `HOST_DATA_FOLDER`**, the host directory where the data lives. Postgres uses its
+   `postgres` subfolder.
 
 ## Bring it up
 
 ```bash
-docker compose config     # sanity-check labels/env substitution before touching anything
+docker compose config        # sanity-check labels/env substitution before touching anything
 docker compose up -d --build
-docker compose logs -f app   # confirm "alembic upgrade head" ran, then uvicorn started
+docker compose logs -f api   # "The database schema is up to date.", then uvicorn starts
 ```
+
+## Moving from the SQLite version
+
+The data has to be copied into Postgres once. The old file is only read, never changed, and
+nothing is written unless every row can be.
+
+```bash
+# 1. Stop the old container and keep a copy of its file.
+docker stop patrimonio
+sqlite3 "$HOST_DATA_FOLDER/patrimonio.db" ".backup 'patrimonio-before-postgres.db'"
+
+# 2. Start only the database and the API, still empty.
+docker compose up -d --build api
+
+# 3. Copy the data. It lists the rows copied per table, and warns about each reference to
+#    something that had been deleted.
+docker compose cp patrimonio-before-postgres.db api:/tmp/old.db
+docker compose exec api patrimonio db import-sqlite /tmp/old.db
+
+# 4. Compare a few balances with what you had, then start the site.
+docker compose exec api patrimonio accounts list
+docker compose up -d
+```
+
+The import refuses a database that already has data. To start over, stop everything and empty
+`$HOST_DATA_FOLDER/postgres`.
 
 ## Verify
 
 ```bash
-curl -I https://$DOMAIN                       # no credentials -> 401, WWW-Authenticate: Basic
-curl -I -u admin:yourpassword https://$DOMAIN  # -> 200, valid TLS cert
+curl -I https://patrimonio.$DOMAIN                       # -> 401, WWW-Authenticate: Basic
+curl -I -u admin:yourpassword https://patrimonio.$DOMAIN  # -> 200, valid TLS cert
 ```
 
-If the router never shows up in Traefik: check `docker network ls` shows the app container on
-the same network as Traefik (`docker inspect patrimonio | grep -A5 Networks`), and check
-`TRAEFIK_NETWORK`/`TRAEFIK_CERT_RESOLVER` in `.env` actually match your Traefik instance.
+If the router never shows up in Traefik, check that the `patrimonio` container is on the same
+network as Traefik (`docker inspect patrimonio | grep -A5 Networks`).
+
+## Command line
+
+```bash
+docker compose exec api patrimonio --help
+```
 
 ## Updating
 
 ```bash
-git pull
-docker compose up -d --build   # rebuilds image; entrypoint runs any new Alembic migration on start
+docker compose up -d --build   # the API applies any new migration when it starts
 ```
 
 ## Backups
 
-The DB is one file at `${DATA_DIR}/patrimonio.db` on the host. A nightly cron entry is enough:
-
 ```bash
-sqlite3 ${DATA_DIR}/patrimonio.db ".backup '/path/to/backups/patrimonio-$(date +\%F).db'"
+docker exec patrimonio-db pg_dump -U patrimonio -Fc patrimonio > "patrimonio-$(date +%F).dump"
 ```
+
+To restore into an empty database: `pg_restore -U patrimonio -d patrimonio < file.dump`, run
+through `docker exec -i patrimonio-db`.

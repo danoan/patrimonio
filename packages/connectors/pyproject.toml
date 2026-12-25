@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "patrimonio-connectors"
+version = "0.1.0"
+description = "Database connectors for Patrimônio"
+requires-python = ">=3.12"
+dependencies = [
+  "patrimonio-core",
+  "alembic",
+  "psycopg[binary]>=3.2",
+  "pydantic-settings",
+  "sqlalchemy>=2",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/patrimonio_connectors"]
