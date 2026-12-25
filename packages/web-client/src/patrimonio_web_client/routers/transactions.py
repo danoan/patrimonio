@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse
 
 from patrimonio_core.models import Txn
 from patrimonio_core.money import cents_to_input, fmt_eur
+from patrimonio_core.periods import current_period, period_bounds, shift_period
 from patrimonio_core.schemas import TxnCreate, TxnNoteCreate, TxnResolution, TxnUpdate
 from patrimonio_web_client.api import ApiClient, ApiDep, ApiNotFoundError, ApiRefusedError
 from patrimonio_web_client.forms import (
@@ -113,15 +114,31 @@ def render_statement(request: Request, api: ApiClient, account_id: int) -> HTMLR
     )
 
 
+def _months() -> dict[str, tuple[str, str]]:
+    """The dates of each month that can be chosen with one click."""
+    this_month = current_period()
+    months = {"last_month": shift_period(this_month, -1), "current_month": this_month}
+    return {
+        name: (first.isoformat(), last.isoformat())
+        for name, (first, last) in ((n, period_bounds(p)) for n, p in months.items())
+    }
+
+
 def _ledger_context(
     api: ApiClient, date_from: str | None, date_to: str | None, page: int
 ) -> dict[str, object]:
     accounts = api.accounts(active_only=False)
+    months = _months()
+    custom = "custom" if date_from or date_to else None
     return {
         "txn_page": api.transactions(date_from, date_to, page),
         "pending_txns": api.pending_transactions(),
         "date_from": date_from,
         "date_to": date_to,
+        "months": months,
+        "chosen_dates": next(
+            (name for name, dates in months.items() if dates == (date_from, date_to)), custom
+        ),
         "account_list": [a for a in accounts if a.active],
         "account_names": {a.id: a.name for a in accounts},
         "note_counts": api.note_counts(),

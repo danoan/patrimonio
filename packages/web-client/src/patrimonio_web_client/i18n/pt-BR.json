@@ -114,7 +114,11 @@
     "needs_resolution_label": "Acompanhar até resolver",
     "tab_entries": "Movimentos",
     "tab_recurring": "Recorrentes",
-    "add_button": "Adicionar movimento"
+    "add_button": "Adicionar movimento",
+    "dates_last_month": "Mês passado",
+    "dates_current_month": "Mês atual",
+    "dates_custom": "Personalizado",
+    "custom_dates_title": "Escolha as datas"
   },
   "recurring": {
     "pending_banner": "⏳ {count} regra(s) pendente(s) para {period}.",
@@ -338,7 +342,8 @@
     "page_summary": "{total} lançamento(s) — página {page} de {total_pages}",
     "prev_button": "← Anterior",
     "next_button": "Próxima →",
-    "pending_hint": "Movimentos acompanhados até que algo aconteça, como um dinheiro emprestado que deve voltar. Contam nos saldos como qualquer outro."
+    "pending_hint": "Movimentos acompanhados até que algo aconteça, como um dinheiro emprestado que deve voltar. Contam nos saldos como qualquer outro.",
+    "no_entries_in_dates": "Nenhum movimento nessas datas."
   },
   "positions": {
     "col_ticker": "Ticker",

@@ -387,6 +387,7 @@ input.num-input, input.plain-number {
 
 /* ── Modal ────────────────────────────────────────── */
 .modal {
+  margin: auto; /* centered: the reset above removes the browser's own margin */
   border: none;
   border-radius: var(--radius);
   padding: 0;

@@ -1,5 +1,6 @@
 """Arithmetic on 'YYYY-MM' periods."""
 
+import calendar
 from datetime import date
 
 
@@ -16,6 +17,12 @@ def shift_period(period: str, months: int) -> str:
 
 def next_period(period: str) -> str:
     return shift_period(period, 1)
+
+
+def period_bounds(period: str) -> tuple[date, date]:
+    """First and last day of the period."""
+    year, month = (int(p) for p in period.split("-"))
+    return date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
 
 
 def periods_between(start_period: str, end_period: str) -> list[str]:

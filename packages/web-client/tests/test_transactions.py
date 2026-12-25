@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from patrimonio_core.models import Account
+from patrimonio_core.periods import current_period, shift_period
 from patrimonio_core.services.ledger import require_txn
 from patrimonio_core.storage import Storage
 
@@ -536,3 +537,40 @@ def test_an_entry_is_added_in_the_first_row(client: TestClient, storage: Storage
     assert "New entry" in regular
     assert "Too early" not in regular
     assert [t.amount_cents for t in storage.txns.all()] == [123_456, 123_456]
+
+
+@pytest.mark.integration
+def test_entries_of_last_month_this_month_or_custom_dates(
+    client: TestClient, storage: Storage
+) -> None:
+    acc = _seed_account(storage, "DATES", opening=0)
+    this_month = current_period()
+    last_month = shift_period(this_month, -1)
+    for period in (this_month, last_month, "2020-02"):
+        form = {"date": f"{period}-15", "to_account": acc.id, "amount_str": "1", "comment": period}
+        client.post("/transactions", data=form)
+
+    def shown(page: str) -> list[str]:
+        rows = page.split("<tr data-new-row hidden>")[1]
+        return [p for p in (this_month, last_month, "2020-02") if f">{p}</td>" in rows]
+
+    def chosen(page: str) -> list[str]:
+        return re.findall(r'btn--small active"[^>]*>([^<]+)<', page.split('id="ledger"')[1][:5000])
+
+    page = client.get("/transactions", headers={"HX-Request": "true"}).text
+    assert shown(page) == [this_month, last_month, "2020-02"]
+    assert chosen(page) == []
+    assert "Limpar" not in page
+    urls = re.findall(r'hx-get="(/transactions\?date_from=[^"]+)"', page)
+    for url, period, name in zip(
+        urls, (last_month, this_month), ("Mês passado", "Mês atual"), strict=True
+    ):
+        page = client.get(html.unescape(url), headers={"HX-Request": "true"}).text
+        assert (shown(page), chosen(page)) == ([period], [name])
+        assert "Limpar" in page
+
+    page = client.get("/transactions", params={"date_from": "", "date_to": "2020-12-31"}).text
+    assert shown(page) == ["2020-02"]
+    assert chosen(page) == ["Personalizado: … &rarr; 2020-12-31"]
+    page = client.get("/transactions", params={"date_to": "2019-12-31"}).text
+    assert "Nenhum movimento nessas datas." in page

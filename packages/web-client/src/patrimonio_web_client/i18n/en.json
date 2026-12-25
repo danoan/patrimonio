@@ -114,7 +114,11 @@
     "needs_resolution_label": "Track until resolved",
     "tab_entries": "Entries",
     "tab_recurring": "Recurring",
-    "add_button": "Add entry"
+    "add_button": "Add entry",
+    "dates_last_month": "Last month",
+    "dates_current_month": "Current month",
+    "dates_custom": "Custom",
+    "custom_dates_title": "Choose the dates"
   },
   "recurring": {
     "pending_banner": "⏳ {count} pending rule(s) for {period}.",
@@ -338,7 +342,8 @@
     "page_summary": "{total} entries — page {page} of {total_pages}",
     "prev_button": "← Previous",
     "next_button": "Next →",
-    "pending_hint": "Entries tracked until something else happens, such as money lent that has to come back. They count in the balances like any other."
+    "pending_hint": "Entries tracked until something else happens, such as money lent that has to come back. They count in the balances like any other.",
+    "no_entries_in_dates": "No entries in these dates."
   },
   "positions": {
     "col_ticker": "Ticker",

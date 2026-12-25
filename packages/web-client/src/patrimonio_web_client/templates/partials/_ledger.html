@@ -89,7 +89,51 @@
 
   <div class="section-header"{% if pending_txns %} style="margin-top:1.5rem"{% endif %}>
     <span class="section-title">{{ t('ledger.regular_heading') }}</span>
+    <div style="display:flex;gap:0.5rem">
+      {% if chosen_dates %}
+      <button type="button" class="btn btn--ghost btn--small" hx-get="/transactions" hx-target="#ledger" hx-swap="outerHTML" hx-push-url="true">{{ t('common.actions.clear') }}</button>
+      {% endif %}
+      {% for name, (first, last) in months.items() %}
+      <button
+        type="button"
+        class="btn btn--secondary btn--small{{ ' active' if chosen_dates == name }}"
+        hx-get="/transactions?date_from={{ first }}&date_to={{ last }}"
+        hx-target="#ledger"
+        hx-swap="outerHTML"
+        hx-push-url="true"
+      >{{ t('transactions.dates_' ~ name) }}</button>
+      {% endfor %}
+      <button type="button" class="btn btn--secondary btn--small{{ ' active' if chosen_dates == 'custom' }}" data-modal-open="custom-dates-modal">
+        {{- t('transactions.dates_custom') }}{% if chosen_dates == "custom" %}: {{ date_from or "…" }} &rarr; {{ date_to or "…" }}{% endif -%}
+      </button>
+    </div>
   </div>
+
+  {# In the ledger, so that it closes, and gets the new dates, when the ledger is loaded again. #}
+  <dialog id="custom-dates-modal" class="modal" style="width:min(420px, 92vw)">
+    <div class="modal__panel">
+      <div class="modal__header">
+        <h2 class="modal__title">{{ t('transactions.custom_dates_title') }}</h2>
+        <button type="button" class="modal__close" data-modal-close aria-label="{{ t('common.close') }}">&times;</button>
+      </div>
+      <form hx-get="/transactions" hx-target="#ledger" hx-swap="outerHTML" hx-push-url="true" class="modal__body">
+        <div class="field-grid">
+          <div class="field">
+            <label for="f-from">{{ t('common.table.from') }}</label>
+            <input id="f-from" type="date" name="date_from" value="{{ date_from or '' }}">
+          </div>
+          <div class="field">
+            <label for="f-to">{{ t('transactions.until_label') }}</label>
+            <input id="f-to" type="date" name="date_to" value="{{ date_to or '' }}">
+          </div>
+        </div>
+        <div class="modal__actions">
+          <button type="button" class="btn btn--secondary" data-modal-close>{{ t('common.actions.cancel') }}</button>
+          <button type="submit" class="btn btn--primary">{{ t('common.actions.filter') }}</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
   <table>
     {{ txn_thead() }}
     <tbody>
@@ -112,7 +156,7 @@
       {% else %}
       <tr>
         <td colspan="10" style="color:var(--ink-muted);text-align:center;padding:2rem">
-          {{ t('overview.no_txns_yet') }}
+          {{ t('ledger.no_entries_in_dates' if chosen_dates else 'overview.no_txns_yet') }}
         </td>
       </tr>
       {% endfor %}
