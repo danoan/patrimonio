@@ -44,8 +44,6 @@
     "removed": "Removed",
     "saved": "Saved",
     "invalid_value": "Invalid value",
-    "confirm_remove_rule": "Remove this recurring rule?",
-    "confirm_remove_rule_txns": "Also remove the entries already created by this rule?",
     "account_not_found": "Account not found",
     "person_not_found": "Person not found",
     "instrument_not_found": "Instrument not found",
@@ -337,7 +335,8 @@
     "pending_heading": "To resolve",
     "regular_heading": "Transactions",
     "pending_hint": "Entries tracked until something else happens, such as money lent that has to come back. They count in the balances like any other.",
-    "no_entries_in_dates": "No entries in these dates."
+    "no_entries_in_dates": "No entries in these dates.",
+    "account_required": "An entry needs at least one account. To swap them, choose the other one first."
   },
   "positions": {
     "col_ticker": "Ticker",
@@ -438,5 +437,13 @@
     "tags_hint_fixed": "Separated by commas, and copied to each entry. With “{tag}”, it counts as a fixed cost in the split.",
     "tags_tip": "The tag of the fixed costs, which the split divides between the two of you, is chosen in the settings.",
     "notes_hint": "Only for this rule: it is not copied to the entries. You find it in its settings (⚙️)."
+  },
+  "delete_rule": {
+    "title": "Remove \"{name}\"",
+    "question": "What should happen to the entries it already created?",
+    "rule_only": "Remove the rule only",
+    "with_entries": "Remove rule and entries",
+    "rule_only_hint": "Only the rule: its entries stay, and balances do not change.",
+    "with_entries_hint": "Rule and entries: they are removed from every month, and balances change. This cannot be undone."
   }
 }

@@ -44,8 +44,6 @@
     "removed": "Removido",
     "saved": "Salvo",
     "invalid_value": "Valor inválido",
-    "confirm_remove_rule": "Remover esta regra recorrente?",
-    "confirm_remove_rule_txns": "Remover também os lançamentos já criados por esta regra?",
     "account_not_found": "Conta não encontrada",
     "person_not_found": "Pessoa não encontrada",
     "instrument_not_found": "Instrumento não encontrado",
@@ -337,7 +335,8 @@
     "pending_heading": "A resolver",
     "regular_heading": "Movimentos",
     "pending_hint": "Movimentos acompanhados até que algo aconteça, como um dinheiro emprestado que deve voltar. Contam nos saldos como qualquer outro.",
-    "no_entries_in_dates": "Nenhum movimento nessas datas."
+    "no_entries_in_dates": "Nenhum movimento nessas datas.",
+    "account_required": "Um lançamento precisa de pelo menos uma conta. Para trocá-las, escolha a outra primeiro."
   },
   "positions": {
     "col_ticker": "Ticker",
@@ -438,5 +437,13 @@
     "tags_hint_fixed": "Separadas por vírgulas e copiadas para cada lançamento. Com “{tag}”, conta como despesa fixa na divisão.",
     "tags_tip": "A tag das despesas fixas, que a divisão reparte entre vocês dois, é escolhida nas configurações.",
     "notes_hint": "Só para esta regra: não é copiada para os lançamentos. Fica nas configurações dela (⚙️)."
+  },
+  "delete_rule": {
+    "title": "Remover \"{name}\"",
+    "question": "O que fazer com os lançamentos que ela já criou?",
+    "rule_only": "Remover só a regra",
+    "with_entries": "Remover regra e lançamentos",
+    "rule_only_hint": "Só a regra: os lançamentos ficam, e os saldos não mudam.",
+    "with_entries_hint": "Regra e lançamentos: eles saem de todos os meses, e os saldos mudam. Isto não pode ser desfeito."
   }
 }

@@ -164,9 +164,13 @@ class TxnCreate(_Input):
 
 
 class TxnUpdate(_Update):
-    clearable: ClassVar[frozenset[str]] = frozenset({"category", "comment", "tags"})
+    clearable: ClassVar[frozenset[str]] = frozenset(
+        {"from_account", "to_account", "category", "comment", "tags"}
+    )
 
     date: RequiredText | None = None
+    from_account: int | None = None
+    to_account: int | None = None
     amount_cents: PositiveCents | None = None
     category: OptionalText = None
     comment: OptionalText = None

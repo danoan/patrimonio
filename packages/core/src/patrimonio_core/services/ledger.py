@@ -40,7 +40,14 @@ def statement_with_balance(account_id: int, storage: Storage) -> AccountStatemen
 
 
 def update_txn(txn_id: int, changes: TxnUpdate, storage: Storage) -> Txn:
-    return storage.txns.save(apply_update(require_txn(txn_id, storage), changes))
+    txn = apply_update(require_txn(txn_id, storage), changes)
+    if changes.model_fields_set & {"from_account", "to_account"}:
+        for account_id in (changes.from_account, changes.to_account):
+            if account_id is not None:
+                require_account(account_id, storage)
+        if txn.from_account is None and txn.to_account is None:
+            raise DomainError("at least one of from_account or to_account must be set")
+    return storage.txns.save(txn)
 
 
 def delete_txn(txn_id: int, storage: Storage) -> None:

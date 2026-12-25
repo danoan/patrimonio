@@ -1,7 +1,9 @@
 import pytest
 
-from patrimonio_core.models import Account
+from patrimonio_core.errors import DomainError, NotFoundError
+from patrimonio_core.models import Account, Txn
 from patrimonio_core.schemas import TxnCreate, TxnUpdate
+from patrimonio_core.services.balances import balance
 from patrimonio_core.services.ledger import (
     account_statement,
     add_txn_note,
@@ -250,7 +252,7 @@ def test_update_txn_invalid_field_raises(storage: Storage) -> None:
     acc = _make_account(storage, "U4")
     txn = create_txn(TxnCreate(date="2024-01-01", to_account=acc.id, amount_cents=100), storage)
     with pytest.raises(ValueError, match="Extra inputs are not permitted"):
-        update_txn(txn.id, TxnUpdate.model_validate({"from_account": "1"}), storage)
+        update_txn(txn.id, TxnUpdate.model_validate({"recurring_id": "1"}), storage)
 
 
 @pytest.mark.unit
@@ -535,3 +537,39 @@ def test_txn_note_counts_skips_txns_without_notes(storage: Storage) -> None:
 
     counts = txn_note_counts(storage)
     assert counts == {a.id: 1}
+
+
+@pytest.mark.unit
+def test_update_txn_account_moves_the_amount(storage: Storage) -> None:
+    wrong, right = _make_account(storage, "W", 100_00), _make_account(storage, "R", 100_00)
+    data = TxnCreate(date="2024-06-01", from_account=wrong.id, amount_cents=50_00)
+    txn = create_txn(data, storage)
+    update_txn(txn.id, TxnUpdate(from_account=right.id), storage)
+    assert balance(wrong.id, storage) == 100_00
+    assert balance(right.id, storage) == 50_00
+
+
+@pytest.mark.unit
+def test_update_txn_can_swap_its_accounts(storage: Storage) -> None:
+    acc = _make_account(storage, "S")
+    txn = create_txn(TxnCreate(date="2024-06-01", from_account=acc.id, amount_cents=1), storage)
+    txn = update_txn(txn.id, TxnUpdate(from_account=None, to_account=acc.id), storage)
+    assert (txn.from_account, txn.to_account) == (None, acc.id)
+
+
+@pytest.mark.unit
+def test_update_txn_refuses_no_account_or_a_missing_one(storage: Storage) -> None:
+    acc = _make_account(storage, "N")
+    txn = create_txn(TxnCreate(date="2024-06-01", from_account=acc.id, amount_cents=1), storage)
+    with pytest.raises(DomainError, match="at least one"):
+        update_txn(txn.id, TxnUpdate(from_account=None), storage)
+    with pytest.raises(NotFoundError):
+        update_txn(txn.id, TxnUpdate(to_account=9999), storage)
+    assert require_txn(txn.id, storage) == txn
+
+
+@pytest.mark.unit
+def test_update_txn_without_accounts_can_change_the_rest(storage: Storage) -> None:
+    # A rule without accounts posts such entries.
+    txn = storage.txns.save(Txn(date="2024-06-01", amount_cents=1))
+    assert update_txn(txn.id, TxnUpdate(comment="X"), storage).comment == "X"

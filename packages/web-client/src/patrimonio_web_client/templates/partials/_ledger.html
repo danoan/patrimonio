@@ -13,8 +13,8 @@
   {{ editable_cell(txn_url(txn.id, "/field/comment/edit"), txn.comment or "—") }}
   {{ editable_cell(txn_url(txn.id, "/field/category/edit"), txn.category or "—") }}
   {{ editable_cell(txn_url(txn.id, "/field/tags/edit"), txn.tags or "—") }}
-  <td>{{ account_names.get(txn.from_account, "—") }}</td>
-  <td>{{ account_names.get(txn.to_account, "—") }}</td>
+  {{ editable_cell(txn_url(txn.id, "/field/from_account/edit"), account_names.get(txn.from_account, "—")) }}
+  {{ editable_cell(txn_url(txn.id, "/field/to_account/edit"), account_names.get(txn.to_account, "—")) }}
   {{ editable_cell(txn_url(txn.id, "/field/amount_cents/edit"), txn.amount_cents | eur, "num") }}
   {{ resolution_cell(txn, txn_url(txn.id, "/needs-resolution") ~ "&needs_resolution=" ~ ("false" if txn.needs_resolution else "true"), txn_url(txn.id, "/resolve/edit"), "#ledger") }}
   <td>{{ notes_badge(txn.id, note_counts.get(txn.id, 0), txn_url(txn.id, "/notes")) }}</td>

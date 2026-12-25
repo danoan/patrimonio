@@ -660,3 +660,21 @@ def test_adding_a_rule_from_the_past_loads_the_entries_again(
     assert started.headers["HX-Trigger"] == "entries-changed"
     starting = client.post("/recurring", data=rule | {"start_period": current_period()})
     assert "HX-Trigger" not in starting.headers
+
+
+@pytest.mark.integration
+def test_removing_a_rule_asks_once_with_every_choice(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "ONCE")
+    rule = {"kind": "fixed", "description": "Gym", "from_account": acc.id, "amount_str": "10"}
+    page = client.post("/recurring", data=rule).text
+    url = f"/recurring/{storage.recurring_rules.all()[0].id}"
+    assert f'hx-get="{url}/delete"' in page
+    assert "hx-delete" not in page
+
+    dialog = client.get(f"{url}/delete").text
+    assert "Gym" in dialog
+    assert re.findall(r'hx-delete="([^"]+)"', dialog) == [
+        f"{url}?delete_txns=false",
+        f"{url}?delete_txns=true",
+    ]
+    assert client.get("/recurring/9999/delete").status_code == 404

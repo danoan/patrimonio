@@ -74,6 +74,11 @@ def test_transaction_lifecycle(api: TestClient) -> None:
     assert api.delete(f"{url}/resolution").json()["resolved_txn_id"] is None
 
     note = _create(api, f"{url}/notes", {"text": "hello"})
+    account_id = pending["to_account"] or pending["from_account"]
+    swapped = {"from_account": pending["to_account"], "to_account": pending["from_account"]}
+    assert api.patch(url, json=swapped).json()["from_account"] == pending["to_account"]
+    assert api.patch(url, json={"from_account": None, "to_account": None}).status_code == 422
+    assert api.patch(url, json={"from_account": account_id + 999}).status_code == 404
     assert api.get("/transactions/note-counts").json() == {str(pending["id"]): 1}
     assert api.get(f"{url}/notes").json() == [note]
     assert api.delete(f"/transactions/notes/{note['id']}").status_code == 204

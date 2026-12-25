@@ -102,13 +102,9 @@
             style="color:var(--neg)"
             title="{{ t('common.remove_rule') }}"
             aria-label="{{ t('common.remove_rule') }}"
-            data-delete-rule
-            data-confirm-rule="{{ t('common.confirm_remove_rule') }}"
-            data-confirm-txns="{{ t('common.confirm_remove_rule_txns') }}"
-            data-delete-url="/recurring/{{ rule.id }}"
-            hx-delete="/recurring/{{ rule.id }}?delete_txns=false"
-            hx-target="#recurring-list"
-            hx-swap="outerHTML"
+            hx-get="/recurring/{{ rule.id }}/delete"
+            hx-target="#delete-rule-modal-container"
+            hx-swap="innerHTML"
           >🗑</button>
           </div>
         </td>

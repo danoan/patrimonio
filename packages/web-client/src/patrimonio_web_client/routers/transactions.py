@@ -14,8 +14,10 @@ from patrimonio_web_client.dates import date_choice
 from patrimonio_web_client.forms import (
     DATE,
     MONEY,
+    SELECT,
     TEXT,
     CellEditor,
+    EditableField,
     InvalidInputError,
     LocaleDep,
     OptionalForm,
@@ -34,12 +36,15 @@ router = APIRouter(prefix="/transactions")
 FEW_ROWS = 5
 MORE_ROWS = 20
 
+_ACCOUNT = EditableField(SELECT.kind, optional_int)
 _FIELDS = {
     "date": DATE,
     "category": TEXT,
     "comment": TEXT,
     "tags": TEXT,
     "amount_cents": MONEY,
+    "from_account": _ACCOUNT,
+    "to_account": _ACCOUNT,
 }
 
 
@@ -177,9 +182,17 @@ def delete_transaction(txn_id: int, request: Request, view: ViewDep, api: ApiDep
 # --- In-place edit ---
 
 
-def _editor(txn: Txn, field: str, view: TxnView) -> CellEditor:
+def _editor(txn: Txn, field: str, view: TxnView, api: ApiClient, locale: str) -> CellEditor:
+    options: list[tuple[str, str]] = []
     if field == "amount_cents":
         value, original = cents_to_input(txn.amount_cents), fmt_eur(txn.amount_cents)
+    elif field in ("from_account", "to_account"):
+        account_id = getattr(txn, field)
+        accounts = [a for a in api.accounts(active_only=False) if a.active or a.id == account_id]
+        value = str(account_id or "")
+        original = {a.id: a.name for a in accounts}.get(account_id, "—")
+        options = [("", translate(locale, "common.placeholder.external"))]
+        options += [(str(a.id), a.name) for a in accounts]
     else:
         value = getattr(txn, field) or ""
         original = value or "—"
@@ -189,16 +202,17 @@ def _editor(txn: Txn, field: str, view: TxnView) -> CellEditor:
         original=original,
         patch_url=f"/transactions/{txn.id}/field/{field}{view.query_string}",
         target=view.target,
+        options=options,
     )
 
 
 @router.get("/{txn_id}/field/{field}/edit", response_class=HTMLResponse)
 def edit_transaction_field(
-    txn_id: int, field: str, request: Request, view: ViewDep, api: ApiDep
+    txn_id: int, field: str, request: Request, view: ViewDep, api: ApiDep, locale: LocaleDep
 ) -> HTMLResponse:
     if field not in _FIELDS:
         return HTMLResponse("Not found", status_code=404)
-    return _editor(api.transaction(txn_id), field, view).render(request)
+    return _editor(api.transaction(txn_id), field, view, api, locale).render(request)
 
 
 @router.patch("/{txn_id}/field/{field}", response_class=HTMLResponse)
@@ -217,8 +231,9 @@ def patch_transaction_field(
         changes = TxnUpdate.model_validate(parse_change(_FIELDS, field, value))
         api.update_transaction(txn_id, changes)
     except (ValueError, ApiRefusedError):
-        editor = _editor(api.transaction(txn_id), field, view)
-        return editor.render_rejected(request, value, locale)
+        editor = _editor(api.transaction(txn_id), field, view, api, locale)
+        error = "ledger.account_required" if editor.options else "common.invalid_value"
+        return editor.render_rejected(request, value, locale, error)
     return view.render(request, api)
 
 

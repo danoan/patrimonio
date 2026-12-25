@@ -19,6 +19,31 @@ def _seed_account(storage: Storage, code: str, tier: str = "immediate") -> Accou
 
 
 @pytest.mark.integration
+def test_the_account_of_an_entry_can_be_corrected(client: TestClient, storage: Storage) -> None:
+    wrong, right, closed = (_seed_account(storage, code) for code in ("WRONG", "RIGHT", "CLOSED"))
+    storage.accounts.save(closed.model_copy(update={"active": False}))
+    data = TxnCreate(date="2024-01-01", from_account=wrong.id, amount_cents=1000)
+    txn = create_txn(data, storage)
+    url = f"/transactions/{txn.id}/field/from_account"
+
+    editor = client.get(f"{url}/edit?view=ledger&shown=20").text
+    assert f'<option value="{wrong.id}" selected>WRONG</option>' in editor
+    assert "RIGHT" in editor
+    assert "CLOSED" not in editor
+    assert "shown=20" in editor
+
+    assert "RIGHT" in client.patch(url, data={"value": str(right.id)}).text
+    saved = storage.txns.get(txn.id)
+    assert saved is not None
+    assert saved.from_account == right.id
+
+    refused = client.patch(url, data={"value": ""})
+    assert "precisa de pelo menos uma conta" in refused.text
+    assert refused.headers["HX-Retarget"] == "closest td"
+    assert storage.txns.get(txn.id) == saved
+
+
+@pytest.mark.integration
 def test_txn_field_edit_widget_get(client: TestClient, storage: Storage) -> None:
     acc = _seed_account(storage, "IE-TXN1")
     txn = create_txn(

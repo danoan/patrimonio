@@ -110,6 +110,12 @@ def post_all_rules(request: Request, period: Annotated[str, Form()], api: ApiDep
     return _render_list(request, api, entries_changed=True)
 
 
+@router.get("/{rule_id}/delete", response_class=HTMLResponse)
+def delete_rule_modal(rule_id: int, request: Request, api: ApiDep) -> HTMLResponse:
+    context = {"rule": api.recurring_rule(rule_id)}
+    return templates.TemplateResponse(request, "partials/_delete_rule_modal.html", context)
+
+
 @router.delete("/{rule_id}", response_class=HTMLResponse)
 def delete_rule(
     rule_id: int, request: Request, api: ApiDep, delete_txns: bool = False

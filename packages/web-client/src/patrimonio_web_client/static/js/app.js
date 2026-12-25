@@ -61,20 +61,6 @@ document.addEventListener("blur", (e) => {
   if (e.target.classList?.contains("num-input")) e.target.value = formatAmount(e.target.value);
 }, true);
 
-// Recurring rule delete: confirm, then ask separately whether to also
-// remove the transactions it already created. Runs in the capture phase so
-// it settles before htmx's own (bubble-phase) click handler reads hx-delete.
-document.addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-delete-rule]");
-  if (!btn) return;
-  if (!confirm(btn.dataset.confirmRule)) {
-    e.stopImmediatePropagation();
-    return;
-  }
-  const alsoTxns = confirm(btn.dataset.confirmTxns);
-  btn.setAttribute("hx-delete", `${btn.dataset.deleteUrl}?delete_txns=${alsoTxns}`);
-}, true);
-
 // Inline edit: Escape restores the cell's pre-edit text and marks the
 // input as cancelled so the queued blur[...] htmx trigger does not save it.
 function cancelEdit(input) {
@@ -249,6 +235,7 @@ const HTMX_MODAL_CONTAINERS = {
   "config-modal-container": "config-modal",
   "notes-modal-container": "notes-modal",
   "apply-modal-container": "apply-modal",
+  "delete-rule-modal-container": "delete-rule-modal",
 };
 document.body.addEventListener("htmx:afterSwap", (e) => {
   const dialogId = HTMX_MODAL_CONTAINERS[e.target.id];
