@@ -74,6 +74,14 @@ uvicorn patrimonio_web_api.main:create_app --factory --reload --port 8001
 uvicorn patrimonio_web_client.main:create_app --factory --reload --port 8000
 ```
 
+To try the application without entering anything, create a separate database with two years of an
+invented couple, and start the API on it. Your own data is not touched:
+
+```bash
+patrimonio db example      # creates example.db
+DATABASE_URL=sqlite:///example.db uvicorn patrimonio_web_api.main:create_app --factory --port 8001
+```
+
 The data is kept in a SQLite file, `patrimonio.db`. Requests take turns using it, which is fine for
 a household. To use a Postgres server instead, set `DATABASE_URL` in `.env` to
 `postgresql://user:password@host/database`.

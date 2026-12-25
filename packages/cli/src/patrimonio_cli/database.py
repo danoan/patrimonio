@@ -3,10 +3,12 @@ from typing import Annotated
 
 import typer
 
+from patrimonio_cli.example import fill_with_example
 from patrimonio_cli.support import readable_errors
-from patrimonio_connectors.config import connector_from_env
+from patrimonio_connectors.config import connect, connector_from_env
 from patrimonio_connectors.sql import schema
 from patrimonio_connectors.sqlite_import import import_sqlite
+from patrimonio_core.errors import DomainError
 
 app = typer.Typer(
     help="Maintain the database DATABASE_URL names (default: patrimonio.db, here).",
@@ -43,3 +45,27 @@ def import_from_sqlite(
     for warning in report.warnings:
         typer.echo(f"Warning: {warning}", err=True)
     typer.echo(f"Imported {sum(report.copied.values())} rows.")
+
+
+@app.command("example")
+def create_example(
+    file: Annotated[Path, typer.Argument(help="Database file to create.")] = Path("example.db"),
+) -> None:
+    """Create a separate database with two years of an invented couple, to try the application.
+
+    The database DATABASE_URL names is neither read nor changed.
+    """
+    with readable_errors():
+        if file.exists():
+            raise DomainError(f"{file} already exists: delete it first, or give another name")
+        connector = connect(f"sqlite:///{file}")
+        try:
+            schema.upgrade(connector)
+            with connector.transaction() as storage:
+                fill_with_example(storage)
+        except BaseException:
+            connector.close()
+            file.unlink(missing_ok=True)  # created above, and of no use half filled
+            raise
+        connector.close()
+    typer.echo(f"Created {file}. To use it, start the API with DATABASE_URL=sqlite:///{file}")
