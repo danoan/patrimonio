@@ -1,16 +1,27 @@
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from patrimonio_connectors.config import connect
+from patrimonio_connectors.config import connect, connector_from_env
 from patrimonio_connectors.errors import UnusableDatabaseError
 from patrimonio_connectors.postgres import PostgresConnector
+from patrimonio_connectors.sql import schema
 from patrimonio_connectors.sql.connector import SqlConnector
 from patrimonio_connectors.sqlite import SqliteConnector
 from patrimonio_core.models import Setting, Txn
 
 pytestmark = pytest.mark.integration
+
+
+def test_sqlite_is_the_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.chdir(tmp_path)  # away from any .env file
+    connector = connector_from_env()
+    schema.upgrade(connector)
+    connector.close()
+    assert (tmp_path / "patrimonio.db").is_file()
 
 
 def test_the_url_selects_the_connector() -> None:

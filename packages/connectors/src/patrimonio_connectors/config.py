@@ -16,7 +16,7 @@ _CONNECTORS: dict[str, type[PostgresConnector] | type[SqliteConnector]] = {
 class ConnectorSettings(BaseSettings):
     """Read from the environment, or from a `.env` file in the working directory."""
 
-    database_url: str
+    database_url: str = "sqlite:///patrimonio.db"  # in the working directory
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -34,4 +34,4 @@ def connect(database_url: str) -> SqlConnector:
 
 
 def connector_from_env() -> SqlConnector:
-    return connect(ConnectorSettings().database_url)  # pyright: ignore[reportCallIssue]
+    return connect(ConnectorSettings().database_url)

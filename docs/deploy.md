@@ -1,11 +1,10 @@
 # Deploy — Docker + existing Traefik
 
-`docker/docker-compose.yml` runs three containers from one image (plus Postgres):
+`docker/docker-compose.yml` runs two containers from one image:
 
 | service | what it is                          | networks            |
 |---------|-------------------------------------|---------------------|
-| `db`    | Postgres                            | internal            |
-| `api`   | the web API; applies migrations on start | internal       |
+| `api`   | the web API, with the SQLite file   | internal            |
 | `web`   | the web client                      | internal, Traefik's |
 
 Traefik terminates TLS (Let's Encrypt) and enforces HTTP Basic Auth in front of `web`.
@@ -27,10 +26,7 @@ API's port or attach it to the proxy network.
 3. **Set `DOMAIN`.** The site is served at `patrimonio.<DOMAIN>`, which needs a DNS record
    pointing to this server.
 
-4. **Set `POSTGRES_PASSWORD`** to something generated, letters and digits only:
-   `openssl rand -hex 24`. Postgres reads it only when it first creates its data folder.
-
-5. **Generate the Basic Auth credential** and put it in `BASIC_AUTH_USERS`:
+4. **Generate the Basic Auth credential** and put it in `BASIC_AUTH_USERS`:
 
    ```bash
    htpasswd -nB admin
@@ -53,8 +49,8 @@ API's port or attach it to the proxy network.
    Multiple users can be comma-separated (`user1:hash1,user2:hash2`), each with its `$`
    doubled the same way.
 
-6. **Set `HOST_DATA_FOLDER`**, the host directory where the data lives. Postgres uses its
-   `postgres` subfolder.
+5. **Set `HOST_DATA_FOLDER`**, the host directory the database file (`patrimonio.db`) is kept in.
+   Create it first, writable by user id 1000, which the containers run as.
 
 ## Bring it up
 
@@ -66,30 +62,31 @@ docker compose logs -f api   # "The database schema is up to date.", then uvicor
 
 ## Moving from the first version
 
-The first version kept its data in a SQLite file, with other tables than the current ones, so the
-data has to be copied into Postgres once. The old file is only read, never changed, and nothing is
-written unless every row can be.
+The first version also kept its data in `$HOST_DATA_FOLDER/patrimonio.db`, but with other tables
+than the current ones, so it has to be copied into a new file once. The old file is only read, and
+nothing is written unless every row can be. The API refuses to start on the old file, so it has to
+be renamed first.
 
 ```bash
-# 1. Stop the old container and keep a copy of its file.
-docker stop patrimonio
-sqlite3 "$HOST_DATA_FOLDER/patrimonio.db" ".backup 'patrimonio-before-postgres.db'"
+# 1. Remove the old container (the data is not in it) and rename its file.
+docker stop patrimonio && docker rm patrimonio
+mv "$HOST_DATA_FOLDER/patrimonio.db" "$HOST_DATA_FOLDER/patrimonio-v1.db"
+# If patrimonio.db-wal and patrimonio.db-shm are there too, rename them the same way.
 
-# 2. Start only the database and the API, still empty.
+# 2. Start only the API, on a new, empty file.
 docker compose up -d --build api
 
 # 3. Copy the data. It lists the rows copied per table, and warns about each reference to
 #    something that had been deleted.
-docker compose cp patrimonio-before-postgres.db api:/tmp/old.db
-docker compose exec api patrimonio db import-sqlite /tmp/old.db
+docker compose exec api patrimonio db import-sqlite /data/patrimonio-v1.db
 
 # 4. Compare a few balances with what you had, then start the site.
 docker compose exec api patrimonio accounts list
 docker compose up -d
 ```
 
-The import refuses a database that already has data. To start over, stop everything and empty
-`$HOST_DATA_FOLDER/postgres`.
+The import refuses a database that already has data. To start over, stop the API, delete the new
+`patrimonio.db*` files, and repeat from step 2. Keep `patrimonio-v1.db` as a backup.
 
 ## Verify
 
@@ -115,9 +112,19 @@ docker compose up -d --build   # the API applies any new migration when it start
 
 ## Backups
 
+Do not copy `patrimonio.db` while the API runs: recent changes may still be in the `-wal` file next
+to it. This writes a complete copy, and the site can stay up:
+
 ```bash
-docker exec patrimonio-db pg_dump -U patrimonio -Fc patrimonio > "patrimonio-$(date +%F).dump"
+docker compose exec api python -m sqlite3 /data/patrimonio.db \
+  "VACUUM INTO '/data/backup-$(date +%F).db'"
 ```
 
-To restore into an empty database: `pg_restore -U patrimonio -d patrimonio < file.dump`, run
-through `docker exec -i patrimonio-db`.
+To restore, stop the API, delete `patrimonio.db-wal` and `patrimonio.db-shm`, and put the backup in
+place of `patrimonio.db`.
+
+## Using Postgres instead
+
+Set the `DATABASE_URL` of the `api` service in the compose file to
+`postgresql://user:password@host/database`, a server that container can reach. Decide before
+entering data: there is no command to move data from the current SQLite tables to Postgres.

@@ -6,23 +6,6 @@ x-app: &app
   restart: unless-stopped
 
 services:
-  db:
-    image: postgres:17-alpine
-    container_name: patrimonio-db
-    restart: unless-stopped
-    environment:
-      - POSTGRES_USER=patrimonio
-      - POSTGRES_DB=patrimonio
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set it in .env}
-    volumes:
-      - ${HOST_DATA_FOLDER:?set it in .env}/postgres:/var/lib/postgresql/data
-    networks: [internal]
-    healthcheck:
-      test: ["CMD", "pg_isready", "-U", "patrimonio", "-d", "patrimonio"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-
   # No authentication of its own: it must stay on the internal network only.
   api:
     <<: *app
@@ -32,11 +15,10 @@ services:
       - -c
       - patrimonio db upgrade && exec uvicorn patrimonio_web_api.main:create_app --factory --host 0.0.0.0 --port 8001
     environment:
-      - DATABASE_URL=postgresql://patrimonio:${POSTGRES_PASSWORD}@db/patrimonio
+      - DATABASE_URL=sqlite:////data/patrimonio.db
       - TZ=Europe/Paris
-    depends_on:
-      db:
-        condition: service_healthy
+    volumes:
+      - ${HOST_DATA_FOLDER:?set it in .env}:/data
     networks: [internal]
     healthcheck:
       test: ["CMD", "curl", "-fs", "http://localhost:8001/settings"]

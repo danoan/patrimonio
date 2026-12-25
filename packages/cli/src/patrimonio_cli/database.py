@@ -8,7 +8,10 @@ from patrimonio_connectors.config import connector_from_env
 from patrimonio_connectors.sql import schema
 from patrimonio_connectors.sqlite_import import import_sqlite
 
-app = typer.Typer(help="Maintain the database named by DATABASE_URL.", no_args_is_help=True)
+app = typer.Typer(
+    help="Maintain the database DATABASE_URL names (default: patrimonio.db, here).",
+    no_args_is_help=True,
+)
 
 
 @app.command("upgrade")

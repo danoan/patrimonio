@@ -46,7 +46,7 @@ def _rejected(_: Request, exc: Exception) -> JSONResponse:
 
 
 def create_app(connector: Connector | None = None) -> FastAPI:
-    """Without a connector, connect to the database named by DATABASE_URL.
+    """Without a connector, connect to the one DATABASE_URL names (SQLite by default).
 
     Errors are always `{"detail": "<message>"}`: 404 if something does not exist, 422 if
     the input is invalid or breaks a domain rule.

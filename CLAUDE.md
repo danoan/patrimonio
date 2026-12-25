@@ -8,7 +8,7 @@ Private household wealth tracker couples. FastAPI + SQLModel + HTMX.
 # Bootstrap (first time)
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env && patrimonio db upgrade    # Postgres or SQLite, see README
+cp .env.example .env && patrimonio db upgrade    # creates patrimonio.db (SQLite)
 
 # Run (two terminals)
 uvicorn patrimonio_web_api.main:create_app --factory --reload --port 8001
@@ -27,7 +27,7 @@ Five packages under `packages/`, each installable on its own:
 
 ```
 web-client ──HTTP──► web-api ┐
-                             ├─► core ◄── connectors (Postgres, SQLite)
+                             ├─► core ◄── connectors (SQLite, Postgres)
                          cli ┘
 ```
 
@@ -35,7 +35,7 @@ web-client ──HTTP──► web-api ┐
   - `storage.py` is the persistence interface (`Storage`, with one repository per entity). Services take a `Storage` and never commit. Entities come back as detached copies: a change counts only once passed to `save`.
   - `memory.py` is an in-memory implementation, used by the tests of every package.
   - Services raise `DomainError` for broken rules and `NotFoundError` for missing entities.
-- **`connectors`** (`patrimonio_connectors`) — implementations of `Storage`. `postgres.py` and `sqlite.py` only open the database; tables, queries and migrations are shared, in `sql/`, and must work on both. `sql/tables.py` holds the table definitions, whose columns match the fields of the core models. `DATABASE_URL` selects the connector (`config.py`). A new repository method needs an implementation here and in `core/memory.py`, and a case in `test_storage_contract.py`, which runs on all three.
+- **`connectors`** (`patrimonio_connectors`) — implementations of `Storage`. `postgres.py` and `sqlite.py` only open the database; tables, queries and migrations are shared, in `sql/`, and must work on both. `sql/tables.py` holds the table definitions, whose columns match the fields of the core models. `DATABASE_URL` selects the connector (`config.py`), SQLite by default. A new repository method needs an implementation here and in `core/memory.py`, and a case in `test_storage_contract.py`, which runs on all three.
 - **`web-api`** — JSON over core. Routers only translate HTTP; one transaction per request, committed before the response. Errors are always `{"detail": "<message>"}` with 404 or 422. No authentication: never expose it publicly.
 - **`web-client`** — `api.py` is the only way to data; never import connectors or call services that need a `Storage` here. `forms.py` turns typed text into values, `routers/` render, `templates/` hold no Python logic (use Jinja2 filters for formatting).
 - **`cli`** — Typer commands calling core on the configured database.

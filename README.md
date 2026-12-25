@@ -19,7 +19,7 @@ A private household wealth tracker for two people, built to replace a shared Goo
 ```
 packages/
   core/         the library: models, schemas, logic, and the storage interface
-  connectors/   storage implementations: Postgres and SQLite
+  connectors/   storage implementations: SQLite and Postgres
   web-api/      JSON API over core
   web-client/   the web UI (server-rendered Jinja2 + HTMX), a client of web-api
   cli/          terminal interface over core
@@ -27,7 +27,7 @@ packages/
 
 ```
 browser → web-client → web-api ┐
-                               ├→ core ←─ implements storage ─ connectors → Postgres or SQLite
+                               ├→ core ←─ implements storage ─ connectors → SQLite or Postgres
                terminal → cli ┘
 ```
 
@@ -63,26 +63,20 @@ Python 3.12, FastAPI, SQLAlchemy Core, Alembic, Typer; `pyright` strict, `ruff`,
 
 ## Getting started
 
-`DATABASE_URL` in `.env` selects the database:
-
-- `sqlite:///patrimonio.db` — a file, nothing to install. Requests take turns using it, which is
-  fine for a household.
-- `postgresql://user:password@host/database` — a Postgres server, as in the Docker deployment. The
-  one `.env.example` points at can be started with the first command below; skip it for SQLite.
-
 ```bash
-docker run -d --name patrimonio-dev-db -p 127.0.0.1:5432:5432 \
-  -e POSTGRES_USER=patrimonio -e POSTGRES_PASSWORD=patrimonio postgres:17-alpine
-
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env      # and choose DATABASE_URL in it
-patrimonio db upgrade
+cp .env.example .env
+patrimonio db upgrade      # creates patrimonio.db
 
 # in two terminals
 uvicorn patrimonio_web_api.main:create_app --factory --reload --port 8001
 uvicorn patrimonio_web_client.main:create_app --factory --reload --port 8000
 ```
+
+The data is kept in a SQLite file, `patrimonio.db`. Requests take turns using it, which is fine for
+a household. To use a Postgres server instead, set `DATABASE_URL` in `.env` to
+`postgresql://user:password@host/database`.
 
 The UI is at `http://127.0.0.1:8000`, the API's interactive documentation at
 `http://127.0.0.1:8001/docs`. The UI defaults to Brazilian Portuguese, with a language switch in
@@ -118,7 +112,8 @@ connectors run on SQLite, and also on Postgres if `TEST_DATABASE_URL` names a se
 They work in temporary schemas there and leave nothing behind:
 
 ```bash
-TEST_DATABASE_URL=postgresql://patrimonio:patrimonio@127.0.0.1:5432/patrimonio pytest
+docker run -d --rm --name patrimonio-test-db -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=test postgres:17-alpine
+TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:5432/postgres pytest
 ```
 
 ## Documentation
