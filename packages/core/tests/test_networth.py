@@ -1,6 +1,9 @@
+from datetime import date, timedelta
+
 import pytest
 
 from patrimonio_core.models import Account, Txn
+from patrimonio_core.services.balances import grand_total
 from patrimonio_core.services.networth import monthly_history
 from patrimonio_core.storage import Storage
 
@@ -30,8 +33,6 @@ def test_monthly_history_empty_when_no_txns(storage: Storage) -> None:
 
 @pytest.mark.unit
 def test_monthly_history_spans_from_first_txn_to_current_month(storage: Storage) -> None:
-    from datetime import date
-
     a = _make_account(storage, "MH1", "immediate", opening=1_000)
     _txn(storage, "2024-01-15", a.id, 500)
 
@@ -70,8 +71,6 @@ def test_monthly_history_caches_closed_months(storage: Storage) -> None:
 
 @pytest.mark.unit
 def test_monthly_history_current_month_not_cached(storage: Storage) -> None:
-    from datetime import date
-
     a = _make_account(storage, "MH4", "immediate", opening=1_000)
     _txn(storage, "2024-01-10", a.id, 2_000)
 
@@ -94,3 +93,12 @@ def test_monthly_history_uses_cache_over_recompute(storage: Storage) -> None:
 
     history = {h.period: h for h in monthly_history(storage)}
     assert history["2024-01"].tier_totals["immediate"] == 999_999
+
+
+@pytest.mark.unit
+def test_monthly_history_ends_with_the_current_total(storage: Storage) -> None:
+    a = _make_account(storage, "MH6", "immediate", opening=1_000)
+    _txn(storage, date.today().isoformat(), a.id, 500)
+    _txn(storage, (date.today() + timedelta(days=1)).isoformat(), a.id, 2_000)
+
+    assert monthly_history(storage)[-1].grand_total == grand_total(storage) == 1_500

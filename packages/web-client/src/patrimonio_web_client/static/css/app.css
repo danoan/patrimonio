@@ -136,6 +136,8 @@ a:visited { color: var(--link); }
   font-weight: 500;
 }
 
+.kpi-card__note { font-size: 0.75rem; color: var(--ink-muted); margin-top: 0.25rem; }
+
 .kpi-card--immediate .kpi-card__value { color: var(--tier-immediate); }
 .kpi-card--deferred .kpi-card__value { color: var(--tier-deferred); }
 .kpi-card--allocated  .kpi-card__value { color: var(--tier-allocated); }
@@ -204,6 +206,10 @@ tbody tr:hover .row-actions .btn--ghost.btn--ghost.btn--ghost,
 tbody tr:has(:focus-visible) .row-actions .btn--ghost.btn--ghost.btn--ghost,
 [data-new-row] .row-actions .btn--ghost.btn--ghost { opacity: 1; }
 .row-actions .in-use { color: var(--tier-deferred); }
+
+/* An entry dated after today. */
+tr.later td { font-style: italic; }
+tr.later td:not(:last-child) { opacity: 0.6; }
 
 .rule-status { font-size: 0.8rem; color: var(--ink-muted); white-space: nowrap; }
 .rule-status--pending { color: var(--tier-deferred); }

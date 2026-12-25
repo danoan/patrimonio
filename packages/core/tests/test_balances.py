@@ -1,7 +1,16 @@
+from datetime import date, timedelta
+
 import pytest
 
 from patrimonio_core.models import Account, AccountValuation, Txn
-from patrimonio_core.services.balances import balance, grand_total, ledger_balance, tier_totals
+from patrimonio_core.periods import current_period, next_period
+from patrimonio_core.services.balances import (
+    balance,
+    grand_total,
+    ledger_balance,
+    tier_totals,
+    with_later_entries,
+)
 from patrimonio_core.storage import Storage
 
 
@@ -202,3 +211,53 @@ def test_checking_accounts_excluded_from_totals(storage: Storage) -> None:
     assert tier_totals(storage)["immediate"] == 1_000
     assert grand_total(storage) == 1_000
     assert balance(checking.id, storage) == 5_000
+
+
+def _spend(storage: Storage, account_id: int, day: date, amount: int) -> None:
+    storage.txns.save(Txn(date=day.isoformat(), from_account=account_id, amount_cents=amount))
+
+
+@pytest.mark.unit
+def test_an_entry_counts_from_its_date_on(storage: Storage) -> None:
+    a = _make_account(storage, "T", "immediate", opening=100_000)
+    _spend(storage, a.id, date.today(), 5_000)
+    _spend(storage, a.id, date.today() + timedelta(days=1), 80_000)
+
+    assert balance(a.id, storage) == 95_000
+    assert grand_total(storage) == 95_000
+    later = with_later_entries(a.id, storage)
+    assert (later.balance_cents, later.with_later_cents) == (95_000, 15_000)
+
+
+@pytest.mark.unit
+def test_a_single_balance_when_nothing_is_dated_later(storage: Storage) -> None:
+    a = _make_account(storage, "T", "immediate", opening=100_000)
+    _spend(storage, a.id, date.today(), 5_000)
+    assert with_later_entries(a.id, storage).with_later_cents is None
+
+
+@pytest.mark.unit
+def test_a_valuation_of_a_later_month_does_not_count_yet(storage: Storage) -> None:
+    a = _make_account(storage, "V", "deferred", opening=100_000)
+    this_month, next_month = current_period(), next_period(current_period())
+    storage.valuations.save(
+        AccountValuation(account_id=a.id, period=next_month, balance_cents=120_000)
+    )
+    assert balance(a.id, storage) == 100_000  # still from the ledger
+
+    storage.valuations.save(
+        AccountValuation(account_id=a.id, period=this_month, balance_cents=110_000)
+    )
+    _spend(storage, a.id, date.today() + timedelta(days=1), 80_000)
+    assert balance(a.id, storage) == 110_000
+    assert with_later_entries(a.id, storage).with_later_cents is None
+
+
+@pytest.mark.unit
+def test_an_account_that_opens_in_a_later_month(storage: Storage) -> None:
+    a = _make_account(storage, "N", "immediate", opening=100_000)
+    storage.accounts.save(
+        a.model_copy(update={"opening_date": f"{next_period(current_period())}-01"})
+    )
+    later = with_later_entries(a.id, storage)
+    assert (later.balance_cents, later.with_later_cents) == (0, 100_000)

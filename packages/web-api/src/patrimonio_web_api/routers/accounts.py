@@ -56,8 +56,7 @@ def list_balances(storage: StorageDep) -> dict[int, int]:
 
 @router.get("/accounts/{account_id}/balance")
 def get_balance(account_id: int, storage: StorageDep) -> AccountBalance:
-    cents = balances.balance(account_id, storage)
-    return AccountBalance(account_id=account_id, balance_cents=cents)
+    return balances.with_later_entries(account_id, storage)
 
 
 @router.get("/accounts/{account_id}/statement")

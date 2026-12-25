@@ -49,9 +49,9 @@ web-client ──HTTP──► web-api ┐      (mcp-server ──HTTP──► 
 
 **The ledger is the source of truth — except for accounts with recorded valuations.**
 ```
-balance(account) = opening_cents + Σ inflows − Σ outflows
+balance(account) = opening_cents + Σ inflows − Σ outflows     (dated up to today)
 ```
-Balances, tier totals, and grand total are always computed — never stored (except the `networth_snapshot` cache of past months). **Exception:** if an account has any `AccountValuation` row (a manually recorded monthly mark-to-market balance — for wrappers like assurance-vie whose value moves with the market, not with ledger flows), `balance()` returns the latest one instead. `patrimonio_core/services/valuations.py` also derives, per account: `net_contributed_cents` (the ledger-only formula above, i.e. cost basis) and `unrealized_gain_cents` (latest valuation − cost basis), plus a per-period `valuation_history` that nets out that period's ledger contributions from the raw balance delta to isolate market-driven gain/loss.
+Balances, tier totals, and grand total are always computed — never stored (except the `networth_snapshot` cache of past months). **Exception:** if an account has any `AccountValuation` row (a manually recorded monthly mark-to-market balance — for wrappers like assurance-vie whose value moves with the market, not with ledger flows), `balance()` returns the latest one up to the current month instead. What is dated later does not count yet; `with_later_entries()` also gives the balance with it, and the projection adds it in its own month. `patrimonio_core/services/valuations.py` also derives, per account: `net_contributed_cents` (the ledger-only formula above, i.e. cost basis) and `unrealized_gain_cents` (latest valuation − cost basis), plus a per-period `valuation_history` that nets out that period's ledger contributions from the raw balance delta to isolate market-driven gain/loss.
 
 **Recurring rules:**
 - `update_rule` affects *future* posts only — already-posted events are immutable.

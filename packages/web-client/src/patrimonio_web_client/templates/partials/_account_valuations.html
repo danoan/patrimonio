@@ -1,8 +1,4 @@
-{% if oob_balance %}
-<div id="current-balance-value" hx-swap-oob="true" class="kpi-card__value {% if current_balance >= 0 %}pos{% else %}neg{% endif %}">
-  {{ current_balance | eur }}
-</div>
-{% endif %}
+{% if oob_balance %}{% include "partials/_current_balance.html" %}{% endif %}
 <div id="account-valuations">
   {% if performance %}
   <div class="kpi-grid" style="margin-bottom:1.25rem">

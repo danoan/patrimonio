@@ -7,7 +7,7 @@ from patrimonio_core.models import (
 )
 from patrimonio_core.schemas import AccountValuationCreate
 from patrimonio_core.services.accounts import require_account
-from patrimonio_core.services.balances import ledger_balance
+from patrimonio_core.services.balances import ledger_balance, valuation_as_of
 from patrimonio_core.storage import Storage
 
 
@@ -34,19 +34,14 @@ def list_valuations(account_id: int, storage: Storage) -> list[AccountValuation]
     return storage.valuations.for_account(account_id)
 
 
-def latest_valuation(account_id: int, storage: Storage) -> AccountValuation | None:
-    rows = storage.valuations.for_account(account_id)
-    return rows[-1] if rows else None
-
-
 def net_contributed_cents(account_id: int, storage: Storage) -> int:
-    """Cost basis: opening balance + all-time net ledger flow (money actually put in/taken out)."""
+    """Cost basis: opening balance + net ledger flow up to today (money put in/taken out)."""
     return ledger_balance(account_id, storage)
 
 
 def performance(account_id: int, storage: Storage) -> AccountPerformance | None:
     """None if the account has no recorded valuation yet."""
-    latest = latest_valuation(account_id, storage)
+    latest = valuation_as_of(account_id, storage)
     if latest is None:
         return None
     contributed = net_contributed_cents(account_id, storage)

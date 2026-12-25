@@ -13,11 +13,7 @@
 {% macro notes_open_url(txn_id) -%}
 /transactions/{{ txn_id }}/notes?view=statement&account_id={{ account_id }}
 {%- endmacro %}
-{% if oob_balance %}
-<div id="current-balance-value" hx-swap-oob="true" class="kpi-card__value {% if current_balance >= 0 %}pos{% else %}neg{% endif %}">
-  {{ current_balance | eur }}
-</div>
-{% endif %}
+{% if oob_balance %}{% include "partials/_current_balance.html" %}{% endif %}
 <div id="account-statement" class="table-wrap">
   <table>
     <thead>
@@ -34,7 +30,7 @@
     </thead>
     <tbody>
       {% for row in statement %}
-      <tr>
+      <tr{% if row.txn.date > today %} class="later" title="{{ t('account_statement.later') }}"{% endif %}>
         {{ editable_cell(txn_edit_url(row.txn.id, "date"), row.txn.date, "nowrap") }}
         {{ editable_cell(txn_edit_url(row.txn.id, "comment"), row.txn.comment or "—") }}
         {{ editable_cell(txn_edit_url(row.txn.id, "category"), row.txn.category or "—") }}

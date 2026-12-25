@@ -1,7 +1,10 @@
+from datetime import date, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
 from patrimonio_core.models import Account
+from patrimonio_core.money import fmt_eur
 from patrimonio_core.schemas import AccountCreate
 from patrimonio_core.services.accounts import create_account
 from patrimonio_core.storage import Storage
@@ -53,7 +56,7 @@ def test_post_account_transaction_updates_balance_oob(client: TestClient, storag
         f"/accounts/{acc.id}/transactions",
         data={"date": "2024-06-01", "to_account": str(acc.id), "amount_str": "100,00"},
     )
-    assert 'id="current-balance-value"' in response.text
+    assert 'id="current-balance"' in response.text
     assert 'hx-swap-oob="true"' in response.text
 
 
@@ -98,3 +101,25 @@ def test_create_rule_without_statement_view_returns_recurring_list(
     )
     assert response.status_code == 200
     assert 'id="recurring-list"' in response.text
+
+
+@pytest.mark.integration
+def test_later_entries_are_apart_from_the_current_balance(
+    client: TestClient, storage: Storage
+) -> None:
+    acc = _seed_account(storage)
+
+    def post(day: date, amount: str) -> str:
+        return client.post(
+            f"/accounts/{acc.id}/transactions",
+            data={"date": day.isoformat(), "to_account": str(acc.id), "amount_str": amount},
+        ).text
+
+    text = post(date.today(), "100,00")
+    assert "movimentos futuros" not in text
+    assert 'class="later"' not in text
+
+    post(date.today() + timedelta(days=1), "50,00")
+    page = client.get("/accounts/CD-TEST").text
+    assert f"{fmt_eur(15_000)} com os movimentos futuros" in page
+    assert page.count('class="later"') == 1

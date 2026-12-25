@@ -193,7 +193,8 @@ class StatementRow(BaseModel):
 
 class AccountBalance(BaseModel):
     account_id: int
-    balance_cents: int
+    balance_cents: int  # as of today
+    with_later_cents: int | None = None  # with the entries dated after today, if they change it
 
 
 class AccountStatement(AccountBalance):

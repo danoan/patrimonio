@@ -1,4 +1,7 @@
-from patrimonio_core.models import TIERS, Account, Networth
+from datetime import date
+
+from patrimonio_core.models import TIERS, Account, AccountBalance, AccountValuation, Networth
+from patrimonio_core.periods import current_period
 from patrimonio_core.services.accounts import list_accounts, require_account
 from patrimonio_core.storage import Storage
 
@@ -6,39 +9,59 @@ from patrimonio_core.storage import Storage
 def ledger_balance(account_id: int, storage: Storage, as_of_period: str | None = None) -> int:
     """Raw ledger balance: opening + inflows − outflows, ignoring any recorded valuation.
 
-    If `as_of_period` ('YYYY-MM') is given, only counts txns posted at or
-    before the end of that month — used to reconstruct a historical balance.
+    Only counts txns dated up to today or, if `as_of_period` ('YYYY-MM') is given,
+    up to the end of that month — used to reconstruct a historical balance.
     """
     account = require_account(account_id, storage)
-    end = f"{as_of_period}-31" if as_of_period is not None else None
+    end = date.today().isoformat() if as_of_period is None else f"{as_of_period}-31"
     return account.opening_cents + storage.txns.net_flow(account_id, end=end)
+
+
+def valuation_as_of(
+    account_id: int, storage: Storage, period: str | None = None
+) -> AccountValuation | None:
+    """The latest valuation up to the period, the current month by default."""
+    period = period or current_period()
+    known = [v for v in storage.valuations.for_account(account_id) if v.period <= period]
+    return known[-1] if known else None
 
 
 def balance(account_id: int, storage: Storage, as_of_period: str | None = None) -> int:
     """
-    Return balance in cents.
+    Return balance in cents, as of today.
 
     Accounts with at least one recorded valuation (see `valuations.py`) use the
     latest one as-is — e.g. market-priced wrappers whose value moves
     independently of ledger flows. Otherwise: opening + inflows − outflows.
+    What is dated later, entries or valuations, does not count yet.
 
     If `as_of_period` ('YYYY-MM') is given, returns the balance as it stood at
     the end of that month: the latest valuation at or before that period, or
     else the historical ledger balance as of that period.
     """
     account = require_account(account_id, storage)
-    if as_of_period is not None and as_of_period < account.opening_date[:7]:
+    if (as_of_period or current_period()) < account.opening_date[:7]:
         return 0  # account didn't exist yet as of this period
 
-    valuations = [
-        v
-        for v in storage.valuations.for_account(account_id)
-        if as_of_period is None or v.period <= as_of_period
-    ]
-    if valuations:
-        return valuations[-1].balance_cents
+    valuation = valuation_as_of(account_id, storage, as_of_period)
+    if valuation is not None:
+        return valuation.balance_cents
 
     return ledger_balance(account_id, storage, as_of_period=as_of_period)
+
+
+def with_later_entries(account_id: int, storage: Storage) -> AccountBalance:
+    """The balance, and what it becomes with the entries dated after today if they change it."""
+    current = balance(account_id, storage)
+    later = None
+    if valuation_as_of(account_id, storage) is None:
+        account = require_account(account_id, storage)
+        later = account.opening_cents + storage.txns.net_flow(account_id)
+    return AccountBalance(
+        account_id=account_id,
+        balance_cents=current,
+        with_later_cents=None if later == current else later,
+    )
 
 
 def all_balances(storage: Storage) -> dict[int, int]:

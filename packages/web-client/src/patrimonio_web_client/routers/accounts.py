@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Form, Request
@@ -133,7 +134,8 @@ def account_detail(code: str, request: Request, api: ApiDep, locale: LocaleDep) 
             "fixed_expense_tag": api.settings().fixed_expense_tag,
             "account": account,
             "statement": statement.rows,
-            "current_balance": statement.balance_cents,
+            "current": statement,
+            "today": date.today().isoformat(),
             "account_list": api.accounts(),
             "note_counts": api.note_counts(),
             **suggestions(api),
@@ -150,7 +152,7 @@ def _render_valuations(
         "partials/_account_valuations.html",
         {
             **_valuations_context(account_id, api),
-            "current_balance": api.balance(account_id),
+            "current": api.balance(account_id),
             "oob_balance": True,
             "error": error,
         },

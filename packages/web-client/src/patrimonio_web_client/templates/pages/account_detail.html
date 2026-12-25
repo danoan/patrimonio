@@ -11,9 +11,7 @@
 <div class="kpi-grid" style="margin-bottom:1.5rem">
   <div class="kpi-card">
     <div class="kpi-card__label">{{ t('account_detail.current_balance') }}</div>
-    <div id="current-balance-value" class="kpi-card__value {% if current_balance >= 0 %}pos{% else %}neg{% endif %}">
-      {{ current_balance | eur }}
-    </div>
+    {% include "partials/_current_balance.html" %}
   </div>
   <div class="kpi-card">
     <div class="kpi-card__label">{{ t('account_detail.opening_balance') }}</div>

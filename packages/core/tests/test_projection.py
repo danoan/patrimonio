@@ -1,11 +1,12 @@
 import pytest
 
-from patrimonio_core.models import Account, ExpectedYield, RecurringRule
+from patrimonio_core.models import Account, ExpectedYield, RecurringRule, Txn
+from patrimonio_core.periods import current_period, next_period
 from patrimonio_core.schemas import AccountCreate, RecurringRuleCreate
 from patrimonio_core.services.accounts import create_account
 from patrimonio_core.services.balances import balance
 from patrimonio_core.services.projection import project
-from patrimonio_core.services.recurring import create_rule, post_rule
+from patrimonio_core.services.recurring import create_rule, post_rule, skip_rule
 from patrimonio_core.storage import Storage
 
 
@@ -132,3 +133,52 @@ def test_tier_totals_in_projection(storage: Storage) -> None:
     result = project(storage, months=1)
     assert result[0].tier_totals["immediate"] == 100_000
     assert result[0].tier_totals["deferred"] == 200_000
+
+
+@pytest.mark.unit
+def test_a_rule_posted_ahead_is_not_applied_again(storage: Storage) -> None:
+    acc = _make_account(storage, "PA", opening=100_000)
+    rule = _make_rule(storage, to_id=acc.id, amount=10_000)
+    post_rule(rule.id, next_period(current_period()), storage, amount_cents=12_000)
+    # Next month has the amount that was posted, the following one that of the rule.
+    assert [p.grand_total for p in project(storage, months=2)] == [112_000, 122_000]
+
+
+@pytest.mark.unit
+def test_a_rule_skipped_ahead_is_not_applied(storage: Storage) -> None:
+    acc = _make_account(storage, "PS", opening=100_000)
+    rule = _make_rule(storage, to_id=acc.id, amount=10_000, kind="installment", installments=1)
+    skip_rule(rule.id, next_period(current_period()), storage)
+    # The installment is still to come.
+    assert [p.grand_total for p in project(storage, months=3)] == [100_000, 110_000, 110_000]
+
+
+@pytest.mark.unit
+def test_installments_posted_ahead_are_counted_once(storage: Storage) -> None:
+    acc = _make_account(storage, "PI", opening=0)
+    rule = _make_rule(storage, to_id=acc.id, amount=10_000, kind="installment", installments=2)
+    post_rule(rule.id, next_period(current_period()), storage)
+    assert [p.grand_total for p in project(storage, months=3)] == [10_000, 20_000, 20_000]
+
+
+@pytest.mark.unit
+def test_entries_of_later_months_are_added_in_their_month(storage: Storage) -> None:
+    acc = _make_account(storage, "PE", opening=100_000)
+    in_two_months = next_period(next_period(current_period()))
+    storage.txns.save(Txn(date=f"{in_two_months}-10", from_account=acc.id, amount_cents=30_000))
+    assert [p.grand_total for p in project(storage, months=3)] == [100_000, 70_000, 70_000]
+
+
+@pytest.mark.unit
+def test_an_account_that_opens_later_is_added_in_its_month(storage: Storage) -> None:
+    acc = _make_account(storage, "PO", opening=100_000)
+    in_two_months = next_period(next_period(current_period()))
+    storage.accounts.save(acc.model_copy(update={"opening_date": f"{in_two_months}-01"}))
+    assert [p.grand_total for p in project(storage, months=3)] == [0, 100_000, 100_000]
+
+
+@pytest.mark.unit
+def test_entries_of_the_rest_of_the_month_are_in_the_first_one(storage: Storage) -> None:
+    acc = _make_account(storage, "PM", opening=100_000)
+    storage.txns.save(Txn(date=f"{current_period()}-31", from_account=acc.id, amount_cents=30_000))
+    assert project(storage, months=1)[0].grand_total == 70_000

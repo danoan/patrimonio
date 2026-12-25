@@ -26,7 +26,8 @@ def monthly_history(storage: Storage) -> list[MonthlyNetworth]:
     Historical net worth by month, from the earliest account/txn to the current month.
 
     Closed (past) months are cached in `NetworthSnapshot` after first
-    computation. The current, still-open month is always recomputed live.
+    computation. The current, still-open month is always recomputed live, as of today
+    like the current totals.
     """
     dates = [a.opening_date for a in storage.accounts.all()]
     first_txn_date = storage.txns.first_date()
@@ -38,10 +39,12 @@ def monthly_history(storage: Storage) -> list[MonthlyNetworth]:
     this_period = current_period()
     result: list[MonthlyNetworth] = []
     for period in periods_between(min(dates)[:7], this_period):
-        totals = _cached_totals(period, storage) if period != this_period else None
-        if totals is None:
-            totals = balances.tier_totals(storage, as_of_period=period)
-            if period != this_period:
+        if period == this_period:
+            totals = balances.tier_totals(storage)
+        else:
+            totals = _cached_totals(period, storage)
+            if totals is None:
+                totals = balances.tier_totals(storage, as_of_period=period)
                 _store_snapshot(period, totals, storage)
         result.append(
             MonthlyNetworth(period=period, tier_totals=totals, grand_total=sum(totals.values()))

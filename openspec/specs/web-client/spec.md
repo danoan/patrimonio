@@ -692,3 +692,12 @@ The tab of agents SHALL list them with their name, client id, and when they were
 
 - WHEN the button to revoke an agent is clicked and confirmed
 - THEN it leaves the table
+
+### Requirement: Later entries in the page of an account
+
+The page of an account SHALL show its balance as of today and, only if there are entries dated later, the balance with them. In the statement, those entries SHALL look different from the others.
+
+#### Scenario: Nothing ahead
+
+- GIVEN an account whose entries are all dated up to today
+- THEN a single balance is shown

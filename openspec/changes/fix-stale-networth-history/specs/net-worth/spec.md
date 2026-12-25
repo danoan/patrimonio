@@ -4,7 +4,7 @@
 
 ### Requirement: Monthly history
 
-The system SHALL report the totals at the end of each month, from the month of the first account or transaction to the current one, always computed from the ledger and valuations as they are now.
+The system SHALL report the totals at the end of each month, from the month of the first account or transaction to the current one, which is as of today, always computed from the ledger and valuations as they are now.
 
 #### Scenario: Nothing recorded yet
 
@@ -14,7 +14,12 @@ The system SHALL report the totals at the end of each month, from the month of t
 #### Scenario: The current month
 
 - WHEN a transaction dated this month is recorded
-- THEN the current month of the history includes it
+- THEN the current month of the history includes it from its date on
+
+#### Scenario: Same as the total
+
+- GIVEN entries dated later this month
+- THEN the last month of the history is equal to the current grand total
 
 #### Scenario: A transaction added to a past month
 

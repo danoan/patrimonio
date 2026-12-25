@@ -141,9 +141,8 @@ class ApiClient:
     def balances(self) -> dict[int, int]:
         return self._call(dict[int, int], "GET", "/balances")
 
-    def balance(self, account_id: int) -> int:
-        path = f"/accounts/{account_id}/balance"
-        return self._call(AccountBalance, "GET", path).balance_cents
+    def balance(self, account_id: int) -> AccountBalance:
+        return self._call(AccountBalance, "GET", f"/accounts/{account_id}/balance")
 
     def statement(self, account_id: int) -> AccountStatement:
         return self._call(AccountStatement, "GET", f"/accounts/{account_id}/statement")

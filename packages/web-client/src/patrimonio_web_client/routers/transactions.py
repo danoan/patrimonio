@@ -155,7 +155,8 @@ def render_statement(request: Request, api: ApiClient, account_id: int) -> HTMLR
         {
             "account_id": account_id,
             "statement": statement.rows,
-            "current_balance": statement.balance_cents,
+            "current": statement,
+            "today": date.today().isoformat(),
             "oob_balance": True,
             "note_counts": api.note_counts(),
         },

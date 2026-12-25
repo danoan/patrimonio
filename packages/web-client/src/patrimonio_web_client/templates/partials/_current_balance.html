@@ -1,0 +1,7 @@
+{# `current` is an AccountBalance. #}
+<div id="current-balance"{% if oob_balance %} hx-swap-oob="true"{% endif %}>
+  <div class="kpi-card__value {% if current.balance_cents >= 0 %}pos{% else %}neg{% endif %}">{{ current.balance_cents | eur }}</div>
+  {% if current.with_later_cents is not none %}
+  <div class="kpi-card__note" title="{{ t('account_detail.with_later_help') }}">{{ t('account_detail.with_later', amount=current.with_later_cents | eur) }}</div>
+  {% endif %}
+</div>

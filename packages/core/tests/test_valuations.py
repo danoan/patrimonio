@@ -1,11 +1,12 @@
 import pytest
 
 from patrimonio_core.models import Account, Txn
+from patrimonio_core.periods import current_period, next_period
 from patrimonio_core.schemas import AccountCreate, AccountValuationCreate
 from patrimonio_core.services.accounts import create_account
+from patrimonio_core.services.balances import valuation_as_of
 from patrimonio_core.services.valuations import (
     delete_valuation,
-    latest_valuation,
     list_valuations,
     net_contributed_cents,
     performance,
@@ -101,7 +102,7 @@ def test_latest_valuation_returns_most_recent(storage: Storage) -> None:
     acc = _seed_account(storage)
     record_valuation(acc.id, AccountValuationCreate(period="2024-01", balance_cents=1_000), storage)
     record_valuation(acc.id, AccountValuationCreate(period="2024-02", balance_cents=2_000), storage)
-    latest = latest_valuation(acc.id, storage)
+    latest = valuation_as_of(acc.id, storage)
     assert latest is not None
     assert latest.period == "2024-02"
 
@@ -109,7 +110,7 @@ def test_latest_valuation_returns_most_recent(storage: Storage) -> None:
 @pytest.mark.unit
 def test_latest_valuation_none_when_empty(storage: Storage) -> None:
     acc = _seed_account(storage)
-    assert latest_valuation(acc.id, storage) is None
+    assert valuation_as_of(acc.id, storage) is None
 
 
 @pytest.mark.unit
@@ -175,3 +176,18 @@ def test_valuation_history_gain_excludes_contributions(storage: Storage) -> None
     assert feb.contributions_cents == 1_000
     assert feb.gain_cents == 500  # 11500 - 10000 - 1000
     assert feb.gain_pct == pytest.approx(500 / 10_000)
+
+
+@pytest.mark.unit
+def test_performance_leaves_out_what_is_dated_later(storage: Storage) -> None:
+    acc = _seed_account(storage, opening=10_000)
+    this_month, next_month = current_period(), next_period(current_period())
+    for period, cents in ((this_month, 11_000), (next_month, 12_000)):
+        record_valuation(
+            acc.id, AccountValuationCreate(period=period, balance_cents=cents), storage
+        )
+    _deposit(storage, acc.id, f"{next_month}-05", 500)
+
+    perf = performance(acc.id, storage)
+    assert perf is not None
+    assert (perf.market_value_cents, perf.net_contributed_cents) == (11_000, 10_000)

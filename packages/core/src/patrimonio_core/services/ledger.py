@@ -2,7 +2,7 @@ from patrimonio_core.errors import DomainError, NotFoundError
 from patrimonio_core.models import AccountStatement, StatementRow, Txn, TxnFilter, TxnNote, TxnPage
 from patrimonio_core.schemas import TxnCreate, TxnUpdate, apply_update
 from patrimonio_core.services.accounts import require_account
-from patrimonio_core.services.balances import balance
+from patrimonio_core.services.balances import with_later_entries
 from patrimonio_core.storage import Storage
 
 
@@ -33,8 +33,7 @@ def account_statement(account_id: int, storage: Storage) -> list[StatementRow]:
 
 def statement_with_balance(account_id: int, storage: Storage) -> AccountStatement:
     return AccountStatement(
-        account_id=account_id,
-        balance_cents=balance(account_id, storage),
+        **with_later_entries(account_id, storage).model_dump(),
         rows=account_statement(account_id, storage),
     )
 
