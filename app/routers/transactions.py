@@ -7,7 +7,7 @@ from sqlmodel import Session
 from app.db import get_session
 from app.i18n import resolve_locale, translate
 from app.models.tables import Txn
-from app.money import fmt_eur
+from app.money import cents_to_input, fmt_eur, parse_cents
 from app.schemas.forms import TxnCreate
 from app.services import accounts, balances, ledger
 from app.templates_env import templates
@@ -40,7 +40,7 @@ def _txn_edit_value(txn: Txn, field: str, override: str | None = None) -> str:
     if override is not None:
         return override
     if field == "amount_cents":
-        return f"{txn.amount_cents / 100:.2f}".replace(".", ",")
+        return cents_to_input(txn.amount_cents)
     if field == "category":
         return txn.category or ""
     if field == "comment":
@@ -190,7 +190,7 @@ def post_movimento(
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
     # Convert amount from decimal string to cents
-    amount_cents = int(float(amount_str.replace(",", ".")) * 100)
+    amount_cents = parse_cents(amount_str)
 
     data = TxnCreate(
         date=date,

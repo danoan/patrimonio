@@ -7,7 +7,7 @@ from sqlmodel import Session
 from app.db import get_session
 from app.i18n import resolve_locale, translate
 from app.models.tables import RecurringRule
-from app.money import fmt_eur
+from app.money import cents_to_input, fmt_eur, parse_cents
 from app.schemas.forms import RecurringRuleCreate
 from app.services import accounts, balances, division, ledger, recurring
 from app.templates_env import templates
@@ -44,7 +44,7 @@ def _rule_edit_value(rule: RecurringRule, field: str, override: str | None = Non
     if override is not None:
         return override
     if field == "amount_cents":
-        return f"{rule.amount_cents / 100:.2f}".replace(".", ",")
+        return cents_to_input(rule.amount_cents)
     if field == "category":
         return rule.category or ""
     if field == "day_of_month":
@@ -133,7 +133,7 @@ def create_recorrente(
     account_id: Annotated[int | None, Query()] = None,
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
-    amount_cents = int(float(amount_str.replace(",", ".")) * 100)
+    amount_cents = parse_cents(amount_str)
     data = RecurringRuleCreate(
         kind=kind,
         description=description,

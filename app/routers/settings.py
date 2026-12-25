@@ -8,7 +8,7 @@ from sqlmodel import Session
 from app.db import get_session
 from app.i18n import resolve_locale, translate
 from app.models.tables import Person, Setting
-from app.money import fmt_eur, fmt_pct
+from app.money import cents_to_input, fmt_eur, fmt_pct, parse_cents, parse_percent
 from app.services import division, people
 from app.templates_env import templates
 
@@ -47,13 +47,13 @@ def _person_edit_value(person: Person, field: str, override: str | None = None) 
     if override is not None:
         return override
     if field == "gross_cents":
-        return f"{person.gross_cents / 100:.2f}".replace(".", ",")
+        return cents_to_input(person.gross_cents)
     if field == "net_before_taxes_cents":
-        return f"{person.net_before_taxes_cents / 100:.2f}".replace(".", ",")
+        return cents_to_input(person.net_before_taxes_cents)
     if field == "net_taxable_cents":
-        return f"{person.net_taxable_cents / 100:.2f}".replace(".", ",")
+        return cents_to_input(person.net_taxable_cents)
     if field == "net_taxable_avg_cents":
-        return f"{person.net_taxable_avg_cents / 100:.2f}".replace(".", ",")
+        return cents_to_input(person.net_taxable_avg_cents)
     if field == "withholding_rate":
         return f"{person.withholding_rate * 100:.2f}".replace(".", ",")
     return person.name
@@ -125,11 +125,11 @@ def update_person(
     if person is None:
         locale = resolve_locale(request.cookies.get("locale"))
         return HTMLResponse(translate(locale, "common.person_not_found"), status_code=404)
-    person.gross_cents = int(float(gross_str.replace(",", ".")) * 100)
-    person.net_before_taxes_cents = int(float(net_before_taxes_str.replace(",", ".")) * 100)
-    person.net_taxable_cents = int(float(net_taxable_str.replace(",", ".")) * 100)
-    person.net_taxable_avg_cents = int(float(net_taxable_avg_str.replace(",", ".")) * 100)
-    person.withholding_rate = float(withholding_str.replace(",", ".")) / 100
+    person.gross_cents = parse_cents(gross_str)
+    person.net_before_taxes_cents = parse_cents(net_before_taxes_str)
+    person.net_taxable_cents = parse_cents(net_taxable_str)
+    person.net_taxable_avg_cents = parse_cents(net_taxable_avg_str)
+    person.withholding_rate = parse_percent(withholding_str)
     session.add(person)
     session.commit()
     people = division.person_net_incomes(session)
@@ -153,11 +153,11 @@ def create_person(
 ) -> HTMLResponse:
     person = Person(
         name=name,
-        gross_cents=int(float(gross_str.replace(",", ".")) * 100),
-        net_before_taxes_cents=int(float(net_before_taxes_str.replace(",", ".")) * 100),
-        net_taxable_cents=int(float(net_taxable_str.replace(",", ".")) * 100),
-        net_taxable_avg_cents=int(float(net_taxable_avg_str.replace(",", ".")) * 100),
-        withholding_rate=float(withholding_str.replace(",", ".")) / 100,
+        gross_cents=parse_cents(gross_str),
+        net_before_taxes_cents=parse_cents(net_before_taxes_str),
+        net_taxable_cents=parse_cents(net_taxable_str),
+        net_taxable_avg_cents=parse_cents(net_taxable_avg_str),
+        withholding_rate=parse_percent(withholding_str),
     )
     session.add(person)
     session.commit()

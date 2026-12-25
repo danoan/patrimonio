@@ -1,6 +1,7 @@
 from sqlmodel import Session, select
 
 from app.models.tables import Account
+from app.money import parse_cents
 from app.schemas.forms import AccountCreate
 
 
@@ -101,7 +102,7 @@ def update_field(account_id: int, field: str, raw_value: str, session: Session) 
         account.currency = raw_value
     elif field == "opening_cents":
         try:
-            account.opening_cents = int(float(raw_value.replace(",", ".")) * 100)
+            account.opening_cents = parse_cents(raw_value)
         except ValueError as exc:
             raise ValueError("invalid amount") from exc
     elif field == "opening_date":

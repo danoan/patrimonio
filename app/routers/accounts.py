@@ -7,7 +7,7 @@ from sqlmodel import Session
 from app.db import get_session
 from app.i18n import resolve_locale, translate
 from app.models.tables import Account
-from app.money import fmt_eur
+from app.money import cents_to_input, fmt_eur, parse_cents
 from app.schemas.forms import AccountCreate, AccountValuationCreate, TxnCreate
 from app.services import accounts, balances, ledger, valuations
 from app.services.recurring import current_period
@@ -52,7 +52,7 @@ def _account_edit_value(account: Account, field: str, override: str | None = Non
     if override is not None:
         return override
     if field == "opening_cents":
-        return f"{account.opening_cents / 100:.2f}".replace(".", ",")
+        return cents_to_input(account.opening_cents)
     if field == "name":
         return account.name
     if field == "tier":
@@ -135,7 +135,7 @@ def record_account_valuation(
     locale = resolve_locale(request.cookies.get("locale"))
     error: str | None = None
     try:
-        balance_cents = int(float(balance_str.replace(",", ".")) * 100)
+        balance_cents = parse_cents(balance_str)
         data = AccountValuationCreate(period=period, balance_cents=balance_cents)
         valuations.record_valuation(account_id, data, session)
     except ValueError:
@@ -176,7 +176,7 @@ def post_account_transaction(
     needs_resolution: Annotated[bool, Form()] = False,
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
-    amount_cents = int(float(amount_str.replace(",", ".")) * 100)
+    amount_cents = parse_cents(amount_str)
     data = TxnCreate(
         date=date,
         from_account=int(from_account) if from_account else None,
@@ -239,7 +239,7 @@ def create_account(
     opening_str: Annotated[str, Form()] = "0",
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
-    opening_cents = int(float(opening_str.replace(",", ".")) * 100)
+    opening_cents = parse_cents(opening_str)
     data = AccountCreate(
         code=code,
         name=name,

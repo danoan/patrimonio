@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 
 @dataclass(frozen=True)
@@ -29,6 +29,33 @@ class Money:
 
     def __neg__(self) -> "Money":
         return Money(-self.amount, self.currency)
+
+
+def _parse_decimal(raw: str) -> Decimal:
+    """Parse user input exactly; both '12,34' and '12.34' are accepted."""
+    try:
+        value = Decimal(raw.replace(",", "."))
+    except InvalidOperation as exc:
+        raise ValueError(f"invalid number: {raw!r}") from exc
+    if not value.is_finite():
+        raise ValueError(f"invalid number: {raw!r}")
+    return value
+
+
+def parse_cents(raw: str) -> int:
+    """'19,99' → 1999. The only way typed amounts should become cents: going
+    through float loses a cent on ~7% of amounts (int(19.99 * 100) == 1998)."""
+    return Money(_parse_decimal(raw)).to_cents()
+
+
+def parse_percent(raw: str) -> float:
+    """'12,4' → 0.124, as the float closest to the exact decimal rate."""
+    return float(_parse_decimal(raw) / 100)
+
+
+def cents_to_input(cents: int) -> str:
+    """1999 → '19,99': the text for an edit field, the inverse of `parse_cents`."""
+    return f"{Decimal(cents) / 100:.2f}".replace(".", ",")
 
 
 def fmt_eur(cents: int) -> str:

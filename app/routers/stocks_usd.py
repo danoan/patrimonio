@@ -7,7 +7,7 @@ from sqlmodel import Session, select
 from app.db import get_session
 from app.i18n import resolve_locale, translate
 from app.models.tables import Instrument, UsdEvent
-from app.money import fmt_usd
+from app.money import cents_to_input, fmt_usd, parse_cents
 from app.schemas.forms import UsdEventCreate
 from app.services import usd
 from app.templates_env import templates
@@ -39,9 +39,9 @@ def _event_edit_value(event: UsdEvent, field: str, override: str | None = None) 
     if override is not None:
         return override
     if field == "gross_usd_cents":
-        return f"{event.gross_usd_cents / 100:.2f}".replace(".", ",")
+        return cents_to_input(event.gross_usd_cents)
     if field == "net_usd_cents":
-        return f"{event.net_usd_cents / 100:.2f}".replace(".", ",")
+        return cents_to_input(event.net_usd_cents)
     if field == "kind":
         return event.kind
     if field == "fx_eur_per_usd":
@@ -81,8 +81,8 @@ def record_event(
     instrument_id: Annotated[str | None, Form()] = None,
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
-    gross_cents = int(float(gross_str.replace(",", ".")) * 100)
-    net_cents = int(float(net_str.replace(",", ".")) * 100)
+    gross_cents = parse_cents(gross_str)
+    net_cents = parse_cents(net_str)
     fx = float(fx_str.replace(",", "."))
     data = UsdEventCreate(
         instrument_id=int(instrument_id) if instrument_id else None,

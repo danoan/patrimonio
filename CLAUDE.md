@@ -33,7 +33,7 @@ templates/  (no logic)        ↑
 
 ## Design decisions
 
-**Money is never a float.** DB stores `INTEGER` cents. Python uses `Decimal`. The `Money` dataclass in `app/money.py` wraps this. Format at the edge with `| eur` / `| usd` / `| pct` Jinja2 filters.
+**Money is never a float.** DB stores `INTEGER` cents. Python uses `Decimal`. The `Money` dataclass in `app/money.py` wraps this. Typed amounts become cents only through `parse_cents` (and percentages through `parse_percent`) — never `int(float(x) * 100)`, which drops cents. Format at the edge with `| eur` / `| usd` / `| pct` Jinja2 filters.
 
 **The ledger is the source of truth — except for accounts with recorded valuations.**
 ```

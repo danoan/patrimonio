@@ -5,6 +5,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from sqlmodel import Session, col, func, select
 
 from app.models.tables import Account, Txn, TxnNote
+from app.money import parse_cents
 from app.schemas.forms import TxnCreate
 
 
@@ -85,7 +86,7 @@ def update_txn_field(txn_id: int, field: str, raw_value: str, session: Session) 
         txn.tags = raw_value or None
     elif field == "amount_cents":
         try:
-            amount_cents = int(float(raw_value.replace(",", ".")) * 100)
+            amount_cents = parse_cents(raw_value)
         except ValueError as exc:
             raise ValueError("invalid amount") from exc
         if amount_cents <= 0:

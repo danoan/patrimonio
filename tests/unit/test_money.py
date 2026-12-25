@@ -1,5 +1,7 @@
+from decimal import Decimal
+
 import pytest
-from app.money import fmt_eur, fmt_pct, fmt_usd
+from app.money import cents_to_input, fmt_eur, fmt_pct, fmt_usd, parse_cents, parse_percent
 
 NBSP = "\xa0"  # non-breaking space (before € and %)
 NNBSP = " "  # narrow no-break space (thousands separator)
@@ -66,3 +68,45 @@ def test_fmt_pct_zero() -> None:
 def test_fmt_pct_one() -> None:
     result = fmt_pct(1.0)
     assert f"100,0{NBSP}%" == result
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("raw", "cents"),
+    [
+        ("19,99", 1999),
+        ("19.99", 1999),
+        ("0,29", 29),
+        ("-19,99", -1999),
+        ("1234567,89", 123_456_789),
+        ("100", 10_000),
+        (" 5,5 ", 550),
+        ("1,005", 101),  # sub-cent input rounds half up
+    ],
+)
+def test_parse_cents(raw: str, cents: int) -> None:
+    assert parse_cents(raw) == cents
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("raw", ["", "abc", "1,2,3", "nan", "inf"])
+def test_parse_rejects_invalid_numbers(raw: str) -> None:
+    with pytest.raises(ValueError):
+        parse_cents(raw)
+    with pytest.raises(ValueError):
+        parse_percent(raw)
+
+
+@pytest.mark.unit
+def test_every_amount_survives_an_edit_round_trip() -> None:
+    assert [c for c in range(-100, 100_001) if parse_cents(cents_to_input(c)) != c] == []
+
+
+@pytest.mark.unit
+def test_every_two_decimal_percentage_is_stored_exactly() -> None:
+    wrong = [
+        p
+        for p in range(10_001)
+        if Decimal(str(parse_percent(cents_to_input(p)))) != Decimal(p) / 10_000
+    ]
+    assert wrong == []

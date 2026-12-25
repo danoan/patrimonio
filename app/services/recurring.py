@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime
 from sqlmodel import Session, col, select
 
 from app.models.tables import Account, RecurringEvent, RecurringRule, Txn
+from app.money import parse_cents
 from app.schemas.forms import RecurringRuleCreate
 
 
@@ -285,7 +286,7 @@ def update_field(rule_id: int, field: str, raw_value: str, session: Session) -> 
         raise ValueError(f"field '{field}' is not editable")
     if field == "amount_cents":
         try:
-            amount_cents = int(float(raw_value.replace(",", ".")) * 100)
+            amount_cents = parse_cents(raw_value)
         except ValueError as exc:
             raise ValueError("invalid amount") from exc
         return edit_rule(rule_id, amount_cents, session)

@@ -7,7 +7,7 @@ from sqlmodel import Session, select
 from app.db import get_session
 from app.i18n import resolve_locale, translate
 from app.models.tables import Instrument
-from app.money import fmt_eur
+from app.money import cents_to_input, fmt_eur, parse_cents
 from app.schemas.forms import TradeCreate
 from app.services import stocks
 from app.templates_env import templates
@@ -37,8 +37,8 @@ def record_trade(
     order_cost_str: Annotated[str, Form()] = "0",
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
-    price_cents = int(float(price_str.replace(",", ".")) * 100)
-    order_cost_cents = int(float(order_cost_str.replace(",", ".")) * 100)
+    price_cents = parse_cents(price_str)
+    order_cost_cents = parse_cents(order_cost_str)
     data = TradeCreate(
         instrument_id=instrument_id,
         kind=kind,
@@ -70,7 +70,7 @@ def edit_instrument_price(
     options: list[tuple[str, str]] = []
     context = {
         "kind": "money",
-        "value": f"{price_cents / 100:.2f}".replace(".", ","),
+        "value": cents_to_input(price_cents),
         "options": options,
         "patch_url": f"/stocks/instruments/{instrument_id}/price",
         "target": "#positions",
@@ -89,7 +89,7 @@ def patch_instrument_price(
 ) -> HTMLResponse:
     locale = resolve_locale(request.cookies.get("locale"))
     try:
-        price_cents = int(float(value.replace(",", ".")) * 100)
+        price_cents = parse_cents(value)
         stocks.update_price(instrument_id, price_cents, session)
     except ValueError:
         current_cents = stocks.current_price(instrument_id, session)

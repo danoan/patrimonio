@@ -1,6 +1,7 @@
 from sqlmodel import Session
 
 from app.models.tables import Person
+from app.money import parse_cents, parse_percent
 
 _EDITABLE_FIELDS = {
     "name",
@@ -25,27 +26,27 @@ def update_field(person_id: int, field: str, raw_value: str, session: Session) -
         person.name = raw_value
     elif field == "gross_cents":
         try:
-            person.gross_cents = int(float(raw_value.replace(",", ".")) * 100)
+            person.gross_cents = parse_cents(raw_value)
         except ValueError as exc:
             raise ValueError("invalid amount") from exc
     elif field == "net_before_taxes_cents":
         try:
-            person.net_before_taxes_cents = int(float(raw_value.replace(",", ".")) * 100)
+            person.net_before_taxes_cents = parse_cents(raw_value)
         except ValueError as exc:
             raise ValueError("invalid amount") from exc
     elif field == "net_taxable_cents":
         try:
-            person.net_taxable_cents = int(float(raw_value.replace(",", ".")) * 100)
+            person.net_taxable_cents = parse_cents(raw_value)
         except ValueError as exc:
             raise ValueError("invalid amount") from exc
     elif field == "net_taxable_avg_cents":
         try:
-            person.net_taxable_avg_cents = int(float(raw_value.replace(",", ".")) * 100)
+            person.net_taxable_avg_cents = parse_cents(raw_value)
         except ValueError as exc:
             raise ValueError("invalid amount") from exc
     elif field == "withholding_rate":
         try:
-            person.withholding_rate = float(raw_value.replace(",", ".")) / 100
+            person.withholding_rate = parse_percent(raw_value)
         except ValueError as exc:
             raise ValueError("invalid rate") from exc
 

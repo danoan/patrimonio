@@ -5,6 +5,7 @@ from decimal import Decimal
 from sqlmodel import Session, select
 
 from app.models.tables import UsdEvent
+from app.money import parse_cents
 from app.schemas.forms import UsdEventCreate
 
 
@@ -78,12 +79,12 @@ def update_field(event_id: int, field: str, raw_value: str, session: Session) ->
         event.kind = raw_value
     elif field == "gross_usd_cents":
         try:
-            event.gross_usd_cents = int(float(raw_value.replace(",", ".")) * 100)
+            event.gross_usd_cents = parse_cents(raw_value)
         except ValueError as exc:
             raise ValueError("invalid amount") from exc
     elif field == "net_usd_cents":
         try:
-            event.net_usd_cents = int(float(raw_value.replace(",", ".")) * 100)
+            event.net_usd_cents = parse_cents(raw_value)
         except ValueError as exc:
             raise ValueError("invalid amount") from exc
     elif field == "fx_eur_per_usd":
