@@ -3,52 +3,11 @@
 {% block content %}
 <h1 class="page-title">{{ t('accounts.heading') }}</h1>
 
-<form hx-post="/accounts" hx-target="#account-list" hx-swap="outerHTML" class="form-row" style="margin-bottom:1.5rem">
-  <div class="field">
-    <label for="a-code">{{ t('common.table.code') }}</label>
-    <input id="a-code" type="text" name="code" placeholder="{{ t('accounts.code_placeholder') }}" required>
-  </div>
-  <div class="field" style="flex:2;min-width:160px">
-    <label for="a-name">{{ t('common.table.name') }}</label>
-    <input id="a-name" type="text" name="name" required>
-  </div>
-  <div class="field">
-    <label for="a-tier">{{ t('common.table.tier') }}</label>
-    <select id="a-tier" name="tier">
-      <option value="immediate">{{ t('tier.immediate') }}</option>
-      <option value="deferred">{{ t('tier.deferred') }}</option>
-      <option value="allocated">{{ t('tier.allocated') }}</option>
-    </select>
-  </div>
-  <div class="field">
-    <label for="a-account-type">{{ t('common.table.type') }}</label>
-    <select id="a-account-type" name="account_type">
-      <option value="checking">{{ t('account_type.checking') }}</option>
-      <option value="savings">{{ t('account_type.savings') }}</option>
-      <option value="variable">{{ t('account_type.variable') }}</option>
-    </select>
-  </div>
-  <div class="field">
-    <label for="a-currency">{{ t('common.table.currency') }}</label>
-    <select id="a-currency" name="currency">
-      <option value="EUR">EUR</option>
-      <option value="USD">USD</option>
-    </select>
-  </div>
-  <div class="field">
-    <label for="a-opening">{{ t('accounts.opening_balance_label') }}</label>
-    <input id="a-opening" type="text" name="opening_str" class="num-input" value="0,00">
-  </div>
-  <div class="field">
-    <label for="a-date">{{ t('accounts.opening_date_label') }}</label>
-    <input id="a-date" type="date" name="opening_date" required>
-  </div>
-  <div class="field" style="justify-content:flex-end">
-    <button type="submit" class="btn btn--primary">{{ t('common.actions.add') }}</button>
-  </div>
-</form>
-
-<div id="account-list">
-  {% include "partials/_account_list.html" %}
+<div data-tab-group data-tab-hash class="tab-bar">
+  {% for account_type in account_types %}
+  <button type="button" class="tab-btn{{ ' active' if loop.first }}" data-tab="{{ account_type }}">{{ t('account_type.' ~ account_type) }}</button>
+  {% endfor %}
 </div>
+
+{% include "partials/_account_list.html" %}
 {% endblock %}

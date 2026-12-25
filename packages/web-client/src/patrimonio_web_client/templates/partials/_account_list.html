@@ -1,22 +1,25 @@
 {% from "partials/_editable_cell.html" import editable_cell %}
+{% from "partials/_new_row.html" import new_row_actions, open_row with context %}
 {% macro account_edit_url(account_id, field) -%}
 /accounts/{{ account_id }}/field/{{ field }}/edit
 {%- endmacro %}
 {% macro tier_badge(tier) -%}
 <span class="tier tier--{{ tier }}">{{ t('tier.' ~ tier) if tier else "" }}</span>
 {%- endmacro %}
-{% macro account_table(accounts_for_type, balances) %}
+{% macro account_table(account_type, accounts_for_type) %}
+{% set form_id = "new-account-" ~ account_type %}
 <div class="table-wrap">
   <table>
     <thead>
       <tr>
         <th>{{ t('common.table.code') }}</th>
         <th>{{ t('common.table.name') }}</th>
-        <th>{{ t('common.table.tier') }}</th>
-        <th>{{ t('common.table.type') }}</th>
+        <th title="{{ t('accounts.tier_hint') }}">{{ t('common.table.tier') }}</th>
+        <th title="{{ t('accounts.type_hint') }}">{{ t('common.table.type') }}</th>
         <th>{{ t('common.table.currency') }}</th>
-        <th class="num">{{ t('common.table.balance') }}</th>
-        <th></th>
+        <th title="{{ t('accounts.opening_date_hint') }}">{{ t('accounts.opening_date_label') }}</th>
+        <th class="num" title="{{ t('accounts.opening_balance_hint') }}">{{ t('accounts.opening_balance_label') }}</th>
+        <th class="num" title="{{ t('accounts.balance_hint') }}">{{ t('common.table.balance') }}</th>
       </tr>
     </thead>
     <tbody>
@@ -27,27 +30,51 @@
         {{ editable_cell(account_edit_url(account.id, "tier"), tier_badge(account.tier), safe=True) }}
         {{ editable_cell(account_edit_url(account.id, "account_type"), t('account_type.' ~ account.account_type)) }}
         {{ editable_cell(account_edit_url(account.id, "currency"), account.currency) }}
+        {{ editable_cell(account_edit_url(account.id, "opening_date"), account.opening_date) }}
+        {{ editable_cell(account_edit_url(account.id, "opening_cents"), account.opening_cents | eur, "num") }}
         <td class="num {% if balances[account.id] >= 0 %}pos{% else %}neg{% endif %}">
           {{ balances[account.id] | eur }}
         </td>
-        <td></td>
       </tr>
       {% else %}
       <tr>
-        <td colspan="7" style="color:var(--ink-muted);text-align:center;padding:2rem">
+        <td colspan="8" style="color:var(--ink-muted);text-align:center;padding:2rem">
           {{ t('account_list.no_accounts_registered') }}
         </td>
       </tr>
       {% endfor %}
+      {{ open_row(t('accounts.add_button'), 8) }}
+      <tr data-new-row hidden>
+        <td><input form="{{ form_id }}" type="text" name="code" class="editable-input" placeholder="{{ t('accounts.code_placeholder') }}" aria-label="{{ t('common.table.code') }}" autocomplete="off" required></td>
+        <td><input form="{{ form_id }}" type="text" name="name" class="editable-input" placeholder="{{ t('common.table.name') }}" aria-label="{{ t('common.table.name') }}" autocomplete="off" required></td>
+        <td>
+          <select form="{{ form_id }}" name="tier" class="editable-input" aria-label="{{ t('common.table.tier') }}">
+            {% for tier in tiers %}<option value="{{ tier }}">{{ t('tier.' ~ tier) }}</option>{% endfor %}
+          </select>
+        </td>
+        <td>
+          <input form="{{ form_id }}" type="hidden" name="account_type" value="{{ account_type }}">
+          {{ t('account_type.' ~ account_type) }}
+        </td>
+        <td>
+          <select form="{{ form_id }}" name="currency" class="editable-input" aria-label="{{ t('common.table.currency') }}">
+            {% for currency in currencies %}<option value="{{ currency }}">{{ currency }}</option>{% endfor %}
+          </select>
+        </td>
+        <td><input form="{{ form_id }}" type="date" name="opening_date" class="editable-input" aria-label="{{ t('accounts.opening_date_label') }}" required></td>
+        <td><input form="{{ form_id }}" type="text" name="opening_str" class="editable-input num-input" value="0,00" placeholder="0,00" aria-label="{{ t('accounts.opening_balance_label') }}" autocomplete="off" required></td>
+        <td>
+          {{ new_row_actions(form_id, "/accounts", "#account-list") }}
+        </td>
+      </tr>
     </tbody>
   </table>
 </div>
 {% endmacro %}
 <div id="account-list">
-  {% for account_type in ("checking", "savings", "variable") %}
-  <div class="section-header" style="margin-top:1.5rem">
-    <span class="section-title">{{ t('account_type.' ~ account_type) }}</span>
-  </div>
-  {{ account_table(account_list | selectattr("account_type", "equalto", account_type) | list, balances) }}
+  {% for account_type in account_types %}
+  <section data-panel="{{ account_type }}"{{ ' hidden' if not loop.first }}>
+    {{ account_table(account_type, account_list | selectattr("account_type", "equalto", account_type) | list) }}
+  </section>
   {% endfor %}
 </div>

@@ -65,7 +65,13 @@ def _editor(account: Account, field: str, locale: str) -> CellEditor:
 
 
 def _render_list(request: Request, api: ApiClient, template: str) -> HTMLResponse:
-    context = {"account_list": api.accounts(), "balances": api.balances()}
+    context = {
+        "account_list": api.accounts(),
+        "balances": api.balances(),
+        "account_types": ACCOUNT_TYPES,
+        "tiers": TIERS,
+        "currencies": CURRENCIES,
+    }
     return templates.TemplateResponse(request, template, context)
 
 

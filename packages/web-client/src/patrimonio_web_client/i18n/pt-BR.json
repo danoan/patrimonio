@@ -136,7 +136,13 @@
     "heading": "Contas",
     "code_placeholder": "ex: CC-BNP",
     "opening_balance_label": "Saldo inicial",
-    "opening_date_label": "Data inicial"
+    "opening_date_label": "Data inicial",
+    "add_button": "Adicionar conta",
+    "tier_hint": "Em quanto tempo o dinheiro pode ser usado.",
+    "type_hint": "Mudar o tipo leva a conta para outra aba. Contas correntes ficam fora do patrimônio: o dinheiro só passa por elas.",
+    "opening_date_hint": "A conta é considerada a partir deste mês.",
+    "opening_balance_hint": "O que havia na conta na data inicial, antes dos lançamentos registrados aqui.",
+    "balance_hint": "Calculado: saldo inicial + entradas − saídas, ou a última avaliação mensal, se houver."
   },
   "account_detail": {
     "page_title": "{code} — Patrimônio",

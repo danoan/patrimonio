@@ -136,7 +136,13 @@
     "heading": "Accounts",
     "code_placeholder": "e.g. CC-BNP",
     "opening_balance_label": "Opening balance",
-    "opening_date_label": "Opening date"
+    "opening_date_label": "Opening date",
+    "add_button": "Add account",
+    "tier_hint": "How soon the money can be used.",
+    "type_hint": "Changing it moves the account to another tab. Checking accounts are left out of the net worth: money only passes through them.",
+    "opening_date_hint": "The account counts from this month on.",
+    "opening_balance_hint": "What was in the account on its opening date, before any transaction recorded here.",
+    "balance_hint": "Calculated: opening balance + money in − money out, or the latest monthly valuation, if there is one."
   },
   "account_detail": {
     "page_title": "{code} — Patrimônio",

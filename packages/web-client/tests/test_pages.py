@@ -66,6 +66,51 @@ def test_accounts_page(client: TestClient, storage: Storage) -> None:
     assert "CONTAS-TEST" in response.text
 
 
+def _account_tabs(page: str) -> dict[str, str]:
+    """The content of each tab, by account type."""
+    parts = page.split('<section data-panel="')[1:]
+    return {part.split('"')[0]: part.split("</section>")[0] for part in parts}
+
+
+@pytest.mark.integration
+def test_accounts_are_in_the_tab_of_their_type(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "MOVES")
+    page = client.get("/accounts").text
+    assert page.count("data-tab=") == 3
+    tabs = _account_tabs(page)
+    assert list(tabs) == ["checking", "savings", "variable"]
+    assert [name for name, tab in tabs.items() if "MOVES" in tab] == [acc.account_type]
+
+    url = f"/accounts/{acc.id}/field/account_type"
+    tabs = _account_tabs(client.patch(url, data={"value": "variable"}).text)
+    assert [name for name, tab in tabs.items() if "MOVES" in tab] == ["variable"]
+
+
+@pytest.mark.integration
+def test_an_account_is_added_in_the_last_row_of_its_tab(
+    client: TestClient, storage: Storage
+) -> None:
+    savings = _account_tabs(client.get("/accounts").text)["savings"]
+    last_row = savings.split("<tr data-new-row hidden>")[1]
+    fields = set(re.findall(r'name="(\w+)"', last_row))
+    assert 'name="account_type" value="savings"' in last_row
+    data = {
+        "code": "LIVRET",
+        "name": "Livret A",
+        "tier": "immediate",
+        "account_type": "savings",
+        "currency": "EUR",
+        "opening_date": "2024-01-15",
+        "opening_str": "1.234,56",
+    }
+    assert fields == set(data)
+    tabs = _account_tabs(client.post("/accounts", data=data).text)
+    assert "LIVRET" in tabs["savings"]
+    assert "2024-01-15" in tabs["savings"]
+    assert "LIVRET" not in tabs["checking"] + tabs["variable"]
+    assert storage.accounts.all()[0].opening_cents == 123_456
+
+
 @pytest.mark.integration
 def test_account_detail_page(client: TestClient, storage: Storage) -> None:
     _seed_account(storage, "DETAIL-ACC")
