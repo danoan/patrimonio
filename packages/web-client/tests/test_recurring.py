@@ -396,12 +396,13 @@ def test_config_modal_edit_and_save(client: TestClient, storage: Storage) -> Non
 
     save_response = client.post(
         f"/recurring/{rule.id}/config",
-        data={"notes": "500Mb plan", "tags": "home, internet"},
+        data={"day_of_month": "12", "notes": "500Mb plan", "tags": "home, internet"},
     )
     assert save_response.status_code == 200
     assert "⚙️" in save_response.text
 
     rule = require_rule(rule.id, storage)
+    assert rule.day_of_month == 12
     assert rule.notes == "500Mb plan"
     assert rule.tags == "home, internet"
 
@@ -510,6 +511,37 @@ def test_rules_are_divided_by_status_and_kind(client: TestClient, storage: Stora
     tables = _tables(client.post("/recurring", data=rule).text)
     assert [name for name, table in tables.items() if "<table>" in table] == ["active-installment"]
     assert "Mostrar mais ({count})" in tables["active-installment"]
+
+
+@pytest.mark.integration
+def test_each_kind_has_the_columns_it_needs(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "COLS")
+    rule = {"description": "X", "from_account": acc.id, "amount_str": "10", "installments": "3"}
+    rule |= {"start_period": "2099-01"}
+    client.post("/recurring", data=rule | {"kind": "installment"})
+    fixed_rule = rule | {"kind": "fixed", "installments": "", "end_period": "2099-08"}
+    tables = _tables(client.post("/recurring", data=fixed_rule).text)
+    fixed, installment = (
+        tables[name].split("</table>")[0] for name in ("active-fixed", "active-installment")
+    )
+
+    first = ["Descrição", "Categoria", "De", "Para", "Valor"]
+    assert re.findall(r"<th(?: [^>]*)?>([^<]*)", fixed) == [*first, "Início", "Estado", ""]
+    assert re.findall(r"<th(?: [^>]*)?>([^<]*)", installment) == [
+        *first,
+        "Dia",
+        "Período",
+        "Progresso",
+        "Estado",
+        "",
+    ]
+    assert ">2099-01</td>" in fixed
+    assert 'title="2099-01 → 2099-08"' in fixed
+    for table in (fixed, installment):  # every row is as wide as the header
+        row = table.split("<tr data-category")[1].split("</tr>")[0]
+        columns = table.count("<th>") + table.count("<th ")
+        assert row.count("<td") == columns
+        assert f'colspan="{columns}"' in table
 
 
 @pytest.mark.integration

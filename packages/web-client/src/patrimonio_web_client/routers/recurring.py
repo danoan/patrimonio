@@ -205,8 +205,11 @@ def save_rule_config(
     rule_id: int,
     request: Request,
     api: ApiDep,
+    day_of_month: Annotated[int, Form()],
     notes: Annotated[str, Form()] = "",
     tags: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
-    api.update_recurring_rule(rule_id, RecurringRuleUpdate(notes=notes, tags=tags))
+    api.update_recurring_rule(
+        rule_id, RecurringRuleUpdate(day_of_month=day_of_month, notes=notes, tags=tags)
+    )
     return _render_list(request, api)

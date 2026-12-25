@@ -6,7 +6,7 @@
 {% set tags_list = (rule.tags or "").split(",") | map("trim") | list %}
 {{ rule.description }}{% if fixed_expense_tag and fixed_expense_tag in tags_list %}<span class="tag-marker" title="{{ t('recurring_list.fixed_expense_marker_tooltip') }}">●</span>{% endif %}
 {%- endmacro %}
-{% macro rules_table(rules_of_kind) %}
+{% macro rules_table(kind, rules_of_kind) %}
 <div class="table-wrap">
   <table>
     <thead>
@@ -16,9 +16,13 @@
         <th>{{ t('common.table.from') }}</th>
         <th>{{ t('common.table.to') }}</th>
         <th class="num">{{ t('common.table.amount') }}</th>
+        {% if kind == "fixed" %}
+        <th>{{ t('recurring.start_label') }}</th>
+        {% else %}
         <th>{{ t('recurring.day_label') }}</th>
         <th>{{ t('projection.col_period') }}</th>
         <th>{{ t('recurring_list.col_progress') }}</th>
+        {% endif %}
         <th>{{ t('recurring_list.col_status') }}</th>
         <th></th>
       </tr>
@@ -31,18 +35,22 @@
         {{ editable_cell(rule_edit_url(rule.id, "from_account"), account_codes.get(rule.from_account, "—")) }}
         {{ editable_cell(rule_edit_url(rule.id, "to_account"), account_codes.get(rule.to_account, "—")) }}
         {{ editable_cell(rule_edit_url(rule.id, "amount_cents"), rule.amount_cents | eur, "num") }}
+        {% if kind == "fixed" %}
+        <td style="font-size:0.8rem;color:var(--ink-muted)"{% if rule.end_period %} title="{{ rule.start_period or '—' }} → {{ rule.end_period }}"{% endif %}>{{ rule.start_period or "—" }}</td>
+        {% else %}
         {{ editable_cell(rule_edit_url(rule.id, "day_of_month"), rule.day_of_month) }}
         <td style="font-size:0.8rem;color:var(--ink-muted)">
           {{ rule.start_period or "—" }} &rarr; {{ rule.end_period or t('recurring_list.continuous') }}
         </td>
         <td>
           {% set prog = progress.get(rule.id) %}
-          {% if rule.kind == "installment" and prog and prog[1] %}
+          {% if prog and prog[1] %}
           {{ t('recurring_list.remaining', count=prog[1] - prog[0]) }}
           {% else %}
           —
           {% endif %}
         </td>
+        {% endif %}
         <td>
           {% if rule.id in pending_ids %}
           <span style="color:var(--tier-deferred);font-size:0.8rem">{{ t('recurring_list.status_pending') }}</span>
@@ -92,7 +100,7 @@
       {% endfor %}
       {# Shown by app.js when there are more rules than it shows at first. #}
       <tr data-more-row hidden>
-        <td colspan="10" class="new-row__open">
+        <td colspan="{{ 8 if kind == 'fixed' else 10 }}" class="new-row__open">
           <button type="button" class="btn btn--ghost" data-show-more data-more="{{ t('recurring_list.show_more', count='{count}') }}" data-less="{{ t('recurring_list.show_less') }}"></button>
         </td>
       </tr>
@@ -104,7 +112,7 @@
 {% for kind, rules_of_kind in rules[status].items() %}
 <div id="{{ status }}-{{ kind }}" data-panel="{{ status }}-{{ kind }}" data-rules{{ ' hidden' if not loop.first }}>
   {% if rules_of_kind %}
-  {{ rules_table(rules_of_kind) }}
+  {{ rules_table(kind, rules_of_kind) }}
   {% else %}
   <p style="color:var(--ink-muted);text-align:center;padding:2rem">{{ t('recurring_list.no_rules_of_kind') }}</p>
   {% endif %}
