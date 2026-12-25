@@ -68,7 +68,7 @@
     "immediate": "Imediato",
     "deferred": "Diferido",
     "allocated": "Alocado",
-    "immediate_hint": "Dinheiro disponível de imediato: contas correntes e poupanças de acesso livre.",
+    "immediate_hint": "Dinheiro disponível de imediato, como poupanças de acesso livre. Contas correntes ficam de fora.",
     "deferred_hint": "Investimentos de médio/longo prazo, sem acesso imediato (seguros de vida, SCPI, etc.).",
     "allocated_hint": "Dinheiro reservado para um fim específico (impostos, viagens, projetos)."
   },

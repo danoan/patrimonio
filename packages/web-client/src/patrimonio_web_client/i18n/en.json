@@ -68,7 +68,7 @@
     "immediate": "Immediate",
     "deferred": "Deferred",
     "allocated": "Allocated",
-    "immediate_hint": "Money available immediately: checking accounts and easy-access savings.",
+    "immediate_hint": "Money available immediately, such as easy-access savings. Checking accounts are left out.",
     "deferred_hint": "Medium/long-term investments without immediate access (life insurance, REITs, etc.).",
     "allocated_hint": "Money set aside for a specific purpose (taxes, travel, projects)."
   },
