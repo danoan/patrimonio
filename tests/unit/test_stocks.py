@@ -47,7 +47,7 @@ def test_weighted_average_cost_multiple_buys(session: Session) -> None:
     # Buy 10 @ €20
     record_trade(
         TradeCreate(
-            instrument_id=inst.id,
+            instrument_id=inst.id,  # type: ignore[arg-type]
             kind="buy",
             date="2024-01-10",
             qty=10,
@@ -55,11 +55,11 @@ def test_weighted_average_cost_multiple_buys(session: Session) -> None:
             order_cost_cents=0,
         ),
         session,
-    )  # type: ignore[arg-type]
+    )
     # Buy 10 @ €30
     record_trade(
         TradeCreate(
-            instrument_id=inst.id,
+            instrument_id=inst.id,  # type: ignore[arg-type]
             kind="buy",
             date="2024-01-15",
             qty=10,
@@ -67,7 +67,7 @@ def test_weighted_average_cost_multiple_buys(session: Session) -> None:
             order_cost_cents=0,
         ),
         session,
-    )  # type: ignore[arg-type]
+    )
 
     pos_list = positions(session)
     pos = next(p for p in pos_list if p.instrument.ticker == "FDJ2")
@@ -82,7 +82,7 @@ def test_realized_gain_on_sell(session: Session) -> None:
     # Buy 10 @ €20
     record_trade(
         TradeCreate(
-            instrument_id=inst.id,
+            instrument_id=inst.id,  # type: ignore[arg-type]
             kind="buy",
             date="2024-01-10",
             qty=10,
@@ -90,12 +90,12 @@ def test_realized_gain_on_sell(session: Session) -> None:
             order_cost_cents=0,
         ),
         session,
-    )  # type: ignore[arg-type]
+    )
 
     # Sell 5 @ €30 (gain per share = 30 - 20 = €10)
     trade = record_trade(
         TradeCreate(
-            instrument_id=inst.id,
+            instrument_id=inst.id,  # type: ignore[arg-type]
             kind="sell",
             date="2024-01-20",
             qty=5,
@@ -103,7 +103,7 @@ def test_realized_gain_on_sell(session: Session) -> None:
             order_cost_cents=0,
         ),
         session,
-    )  # type: ignore[arg-type]
+    )
 
     # realized = (3000 - 2000) * 5 = 5000 = €50.00
     assert trade.realized_cents == 5000
@@ -120,7 +120,7 @@ def test_pfu_reserve_on_positive_gain(session: Session) -> None:
     inst = _make_instrument(session, "FDJ4")
     record_trade(
         TradeCreate(
-            instrument_id=inst.id,
+            instrument_id=inst.id,  # type: ignore[arg-type]
             kind="buy",
             date="2024-01-10",
             qty=10,
@@ -128,12 +128,12 @@ def test_pfu_reserve_on_positive_gain(session: Session) -> None:
             order_cost_cents=0,
         ),
         session,
-    )  # type: ignore[arg-type]
+    )
 
     # Sell all 10 @ €20 — realized = (2000 - 1000) * 10 = 10000
     trade = record_trade(
         TradeCreate(
-            instrument_id=inst.id,
+            instrument_id=inst.id,  # type: ignore[arg-type]
             kind="sell",
             date="2024-01-20",
             qty=10,
@@ -141,7 +141,7 @@ def test_pfu_reserve_on_positive_gain(session: Session) -> None:
             order_cost_cents=0,
         ),
         session,
-    )  # type: ignore[arg-type]
+    )
 
     assert trade.realized_cents == 10000
     # tax = 10000 * 0.30 = 3000
@@ -158,7 +158,7 @@ def test_no_pfu_on_loss(session: Session) -> None:
     inst = _make_instrument(session, "FDJ5")
     record_trade(
         TradeCreate(
-            instrument_id=inst.id,
+            instrument_id=inst.id,  # type: ignore[arg-type]
             kind="buy",
             date="2024-01-10",
             qty=10,
@@ -166,11 +166,11 @@ def test_no_pfu_on_loss(session: Session) -> None:
             order_cost_cents=0,
         ),
         session,
-    )  # type: ignore[arg-type]
+    )
 
     trade = record_trade(
         TradeCreate(
-            instrument_id=inst.id,
+            instrument_id=inst.id,  # type: ignore[arg-type]
             kind="sell",
             date="2024-01-20",
             qty=10,
@@ -178,7 +178,7 @@ def test_no_pfu_on_loss(session: Session) -> None:
             order_cost_cents=0,
         ),
         session,
-    )  # type: ignore[arg-type]
+    )
 
     assert trade.realized_cents is not None and trade.realized_cents < 0
     assert trade.tax_reserved_cents == 0
@@ -189,7 +189,7 @@ def test_partial_sell_leaves_remaining_position(session: Session) -> None:
     inst = _make_instrument(session, "FDJ6")
     record_trade(
         TradeCreate(
-            instrument_id=inst.id,
+            instrument_id=inst.id,  # type: ignore[arg-type]
             kind="buy",
             date="2024-01-10",
             qty=20,
@@ -197,10 +197,10 @@ def test_partial_sell_leaves_remaining_position(session: Session) -> None:
             order_cost_cents=0,
         ),
         session,
-    )  # type: ignore[arg-type]
+    )
     record_trade(
         TradeCreate(
-            instrument_id=inst.id,
+            instrument_id=inst.id,  # type: ignore[arg-type]
             kind="sell",
             date="2024-01-20",
             qty=8,
@@ -208,7 +208,7 @@ def test_partial_sell_leaves_remaining_position(session: Session) -> None:
             order_cost_cents=0,
         ),
         session,
-    )  # type: ignore[arg-type]
+    )
 
     pos_list = positions(session)
     pos = next((p for p in pos_list if p.instrument.ticker == "FDJ6"), None)
@@ -252,7 +252,7 @@ def test_position_for_instrument(session: Session) -> None:
     inst = _make_instrument(session, "FDJ10")
     record_trade(
         TradeCreate(
-            instrument_id=inst.id,
+            instrument_id=inst.id,  # type: ignore[arg-type]
             kind="buy",
             date="2024-01-10",
             qty=10,
@@ -260,7 +260,7 @@ def test_position_for_instrument(session: Session) -> None:
             order_cost_cents=0,
         ),
         session,
-    )  # type: ignore[arg-type]
+    )
     pos = position_for_instrument(inst.id, session)  # type: ignore[arg-type]
     assert pos is not None
     assert pos.qty == 10
@@ -277,7 +277,7 @@ def test_delete_trade_removes_position(session: Session) -> None:
     inst = _make_instrument(session, "FDJ12")
     trade = record_trade(
         TradeCreate(
-            instrument_id=inst.id,
+            instrument_id=inst.id,  # type: ignore[arg-type]
             kind="buy",
             date="2024-01-10",
             qty=10,
@@ -285,7 +285,7 @@ def test_delete_trade_removes_position(session: Session) -> None:
             order_cost_cents=0,
         ),
         session,
-    )  # type: ignore[arg-type]
+    )
     delete_trade(trade.id, session)  # type: ignore[arg-type]
     assert position_for_instrument(inst.id, session) is None  # type: ignore[arg-type]
 

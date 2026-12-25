@@ -33,8 +33,10 @@ def _deposit(session: Session, account_id: int, date: str, amount: int) -> None:
 def test_record_valuation_creates_row(session: Session) -> None:
     acc = _seed_account(session)
     v = record_valuation(
-        acc.id, AccountValuationCreate(period="2024-01", balance_cents=10_000), session
-    )  # type: ignore[arg-type]
+        acc.id,  # type: ignore[arg-type]
+        AccountValuationCreate(period="2024-01", balance_cents=10_000),
+        session,
+    )
     assert v.account_id == acc.id
     assert v.period == "2024-01"
     assert v.balance_cents == 10_000
@@ -44,11 +46,15 @@ def test_record_valuation_creates_row(session: Session) -> None:
 def test_record_valuation_upserts_same_period(session: Session) -> None:
     acc = _seed_account(session)
     record_valuation(
-        acc.id, AccountValuationCreate(period="2024-01", balance_cents=10_000), session
-    )  # type: ignore[arg-type]
+        acc.id,  # type: ignore[arg-type]
+        AccountValuationCreate(period="2024-01", balance_cents=10_000),
+        session,
+    )
     record_valuation(
-        acc.id, AccountValuationCreate(period="2024-01", balance_cents=12_000), session
-    )  # type: ignore[arg-type]
+        acc.id,  # type: ignore[arg-type]
+        AccountValuationCreate(period="2024-01", balance_cents=12_000),
+        session,
+    )
     rows = list_valuations(acc.id, session)  # type: ignore[arg-type]
     assert len(rows) == 1
     assert rows[0].balance_cents == 12_000
@@ -66,8 +72,10 @@ def test_record_valuation_missing_account_raises(session: Session) -> None:
 def test_delete_valuation_removes_row(session: Session) -> None:
     acc = _seed_account(session)
     record_valuation(
-        acc.id, AccountValuationCreate(period="2024-01", balance_cents=10_000), session
-    )  # type: ignore[arg-type]
+        acc.id,  # type: ignore[arg-type]
+        AccountValuationCreate(period="2024-01", balance_cents=10_000),
+        session,
+    )
     delete_valuation(acc.id, "2024-01", session)  # type: ignore[arg-type]
     assert list_valuations(acc.id, session) == []  # type: ignore[arg-type]
 
@@ -122,8 +130,10 @@ def test_performance_none_without_valuation(session: Session) -> None:
 def test_performance_computes_unrealized_gain(session: Session) -> None:
     acc = _seed_account(session, opening=10_000)
     record_valuation(
-        acc.id, AccountValuationCreate(period="2024-01", balance_cents=11_000), session
-    )  # type: ignore[arg-type]
+        acc.id,  # type: ignore[arg-type]
+        AccountValuationCreate(period="2024-01", balance_cents=11_000),
+        session,
+    )
     perf = performance(acc.id, session)  # type: ignore[arg-type]
     assert perf is not None
     assert perf.market_value_cents == 11_000
@@ -136,8 +146,10 @@ def test_performance_computes_unrealized_gain(session: Session) -> None:
 def test_valuation_history_first_point_has_no_gain(session: Session) -> None:
     acc = _seed_account(session, opening=10_000)
     record_valuation(
-        acc.id, AccountValuationCreate(period="2024-01", balance_cents=10_500), session
-    )  # type: ignore[arg-type]
+        acc.id,  # type: ignore[arg-type]
+        AccountValuationCreate(period="2024-01", balance_cents=10_500),
+        session,
+    )
     history = valuation_history(acc.id, session)  # type: ignore[arg-type]
     assert len(history) == 1
     assert history[0].gain_cents == 0
@@ -149,12 +161,16 @@ def test_valuation_history_gain_excludes_contributions(session: Session) -> None
     """Deposit 1000 mid-month; the rest of the delta is market gain."""
     acc = _seed_account(session, opening=10_000)
     record_valuation(
-        acc.id, AccountValuationCreate(period="2024-01", balance_cents=10_000), session
-    )  # type: ignore[arg-type]
+        acc.id,  # type: ignore[arg-type]
+        AccountValuationCreate(period="2024-01", balance_cents=10_000),
+        session,
+    )
     _deposit(session, acc.id, "2024-02-10", 1_000)  # type: ignore[arg-type]
     record_valuation(
-        acc.id, AccountValuationCreate(period="2024-02", balance_cents=11_500), session
-    )  # type: ignore[arg-type]
+        acc.id,  # type: ignore[arg-type]
+        AccountValuationCreate(period="2024-02", balance_cents=11_500),
+        session,
+    )
     history = valuation_history(acc.id, session)  # type: ignore[arg-type]
     feb = history[1]
     assert feb.contributions_cents == 1_000

@@ -101,13 +101,13 @@ def test_installment_remaining_accounts_for_already_posted(session: Session) -> 
     acc = _make_account(session, "P6", opening=0)
     rule = _make_rule(session, to_id=acc.id, amount=10_000, kind="installment", installments=4)
     # Post 2 months already
-    post_rule(rule.id, "2024-01", session)
-    post_rule(rule.id, "2024-02", session)
+    post_rule(rule.id, "2024-01", session)  # type: ignore[arg-type]
+    post_rule(rule.id, "2024-02", session)  # type: ignore[arg-type]
     # Only 2 remaining → should apply for 2 more months
     result = project(session, months=4)
     totals = [p.grand_total for p in result]
     # Each month adds 10 000 to the actual balance; projection starts from current balance
-    base = balance(acc.id, session)  # 20 000 from already-posted txns
+    base = balance(acc.id, session)  # 20 000 from already-posted txns  # type: ignore[arg-type]
     assert totals[0] == base + 10_000
     assert totals[1] == base + 20_000
     assert totals[2] == base + 20_000  # installment exhausted
@@ -117,7 +117,7 @@ def test_installment_remaining_accounts_for_already_posted(session: Session) -> 
 @pytest.mark.unit
 def test_yield_compounds_monthly(session: Session) -> None:
     acc = _make_account(session, "P7", opening=120_000)  # 1 200 €
-    ey = ExpectedYield(account_id=acc.id, annual_rate=0.12)  # 12 % annual = 1 %/month
+    ey = ExpectedYield(account_id=acc.id, annual_rate=0.12)  # 12 % annual = 1 %/month  # type: ignore[arg-type]
     session.add(ey)
     session.commit()
     result = project(session, months=1)

@@ -17,7 +17,7 @@ def _periods_between(start_period: str, end_period: str) -> list[str]:
     """Inclusive list of 'YYYY-MM' periods from start_period to end_period."""
     start_year, start_month = (int(p) for p in start_period.split("-"))
     end_year, end_month = (int(p) for p in end_period.split("-"))
-    periods = []
+    periods: list[str] = []
     year, month = start_year, start_month
     while (year, month) <= (end_year, end_month):
         periods.append(f"{year}-{month:02d}")
@@ -28,14 +28,14 @@ def _periods_between(start_period: str, end_period: str) -> list[str]:
     return periods
 
 
-def _shift_period(period: str, months: int) -> str:
+def shift_period(period: str, months: int) -> str:
     year, month = (int(p) for p in period.split("-"))
     total = year * 12 + (month - 1) + months
     return f"{total // 12}-{total % 12 + 1:02d}"
 
 
 def next_period(period: str) -> str:
-    return _shift_period(period, 1)
+    return shift_period(period, 1)
 
 
 def create_rule(data: RecurringRuleCreate, session: Session) -> RecurringRule:
@@ -44,7 +44,7 @@ def create_rule(data: RecurringRuleCreate, session: Session) -> RecurringRule:
         # Installment rules are registered by date range like any other rule;
         # the installment count just derives that range's length. Remaining
         # installments is still tracked and surfaced separately for display.
-        end_period = _shift_period(data.start_period, data.installments - 1)
+        end_period = shift_period(data.start_period, data.installments - 1)
 
     rule = RecurringRule(
         kind=data.kind,
@@ -149,7 +149,7 @@ APPLY_AHEAD_MONTHS = 2
 def apply_options(session: Session) -> list[ApplyOption]:
     """The current month and the next two, each with how many rules are still pending."""
     this_period = current_period()
-    periods = [_shift_period(this_period, i) for i in range(APPLY_AHEAD_MONTHS + 1)]
+    periods = [shift_period(this_period, i) for i in range(APPLY_AHEAD_MONTHS + 1)]
     return [ApplyOption(p, len(pending_for_period(p, session))) for p in periods]
 
 

@@ -98,8 +98,8 @@ def test_balance_nonexistent_account_raises(session: Session) -> None:
 def test_balance_uses_latest_valuation_when_present(session: Session) -> None:
     a = _make_account(session, "V1", "deferred", opening=10_000)
     _inflow(session, a.id, 5_000)  # type: ignore[arg-type]
-    session.add(AccountValuation(account_id=a.id, period="2024-01", balance_cents=9_000))
-    session.add(AccountValuation(account_id=a.id, period="2024-02", balance_cents=12_500))
+    session.add(AccountValuation(account_id=a.id, period="2024-01", balance_cents=9_000))  # type: ignore[arg-type]
+    session.add(AccountValuation(account_id=a.id, period="2024-02", balance_cents=12_500))  # type: ignore[arg-type]
     session.commit()
     # ledger says 15_000; the latest recorded valuation wins instead
     assert balance(a.id, session) == 12_500  # type: ignore[arg-type]
@@ -108,7 +108,7 @@ def test_balance_uses_latest_valuation_when_present(session: Session) -> None:
 @pytest.mark.unit
 def test_ledger_balance_ignores_valuations(session: Session) -> None:
     a = _make_account(session, "V2", "deferred", opening=10_000)
-    session.add(AccountValuation(account_id=a.id, period="2024-01", balance_cents=1))
+    session.add(AccountValuation(account_id=a.id, period="2024-01", balance_cents=1))  # type: ignore[arg-type]
     session.commit()
     assert ledger_balance(a.id, session) == 10_000  # type: ignore[arg-type]
 
@@ -150,8 +150,8 @@ def test_ledger_balance_as_of_period_excludes_later_txns(session: Session) -> No
 @pytest.mark.unit
 def test_balance_as_of_period_ignores_future_valuations(session: Session) -> None:
     a = _make_account(session, "H2", "deferred", opening=10_000)
-    session.add(AccountValuation(account_id=a.id, period="2024-01", balance_cents=9_000))
-    session.add(AccountValuation(account_id=a.id, period="2024-03", balance_cents=12_500))
+    session.add(AccountValuation(account_id=a.id, period="2024-01", balance_cents=9_000))  # type: ignore[arg-type]
+    session.add(AccountValuation(account_id=a.id, period="2024-03", balance_cents=12_500))  # type: ignore[arg-type]
     session.commit()
 
     assert balance(a.id, session, as_of_period="2024-01") == 9_000  # type: ignore[arg-type]

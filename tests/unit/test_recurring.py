@@ -1,7 +1,7 @@
 from datetime import date
 
 import pytest
-from app.models.tables import Account
+from app.models.tables import Account, RecurringRule
 from app.schemas.forms import RecurringRuleCreate
 from app.services.ledger import account_statement
 from app.services.recurring import (
@@ -42,7 +42,7 @@ def _shift_period(period: str, months: int) -> str:
 
 def _make_rule(
     session: Session, account_id: int, amount: int = 10000, kind: str = "fixed"
-) -> object:
+) -> RecurringRule:
     data = RecurringRuleCreate(
         kind=kind,
         description="Test rule",

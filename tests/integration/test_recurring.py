@@ -208,7 +208,7 @@ def test_recurring_page_shows_active_and_finished_sections(client: TestClient) -
 @pytest.mark.integration
 def test_finished_rule_appears_under_terminados(client: TestClient, session: Session) -> None:
     from app.schemas.forms import RecurringRuleCreate
-    from app.services.recurring import _shift_period, create_rule, current_period
+    from app.services.recurring import create_rule, current_period, shift_period
 
     acc = _seed_account(session, "R6")
     this_period = current_period()
@@ -218,8 +218,8 @@ def test_finished_rule_appears_under_terminados(client: TestClient, session: Ses
             description="Finished Rule",
             to_account=acc.id,  # type: ignore[arg-type]
             amount_cents=1000,
-            start_period=_shift_period(this_period, -3),
-            end_period=_shift_period(this_period, -1),
+            start_period=shift_period(this_period, -3),
+            end_period=shift_period(this_period, -1),
         ),
         session,
     )
