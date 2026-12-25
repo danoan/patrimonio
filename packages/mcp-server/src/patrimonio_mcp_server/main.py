@@ -20,7 +20,7 @@ def create_app(http: httpx2.AsyncClient | None = None) -> ASGIApp:
     if http is None:
         http = httpx2.AsyncClient(base_url=settings.api_url, timeout=10)
 
-    server = MCPServer("patrimonio", title="Patrimônio")
+    server = MCPServer("patrimonio", title="Patrimônio", instructions=tools.INSTRUCTIONS)
     tools.register(server)
     app = server.streamable_http_app(
         stateless_http=True,  # nothing to lose if the server restarts

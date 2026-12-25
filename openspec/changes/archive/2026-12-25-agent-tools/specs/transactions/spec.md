@@ -16,7 +16,7 @@ An entry created by an agent SHALL keep the name and the client id of that agent
 
 ### Requirement: Listing transactions
 
-The system SHALL list transactions newest first, in pages, optionally limited to those between two dates (inclusive), with a text in their comment, category, tags or notes in any case, of a category, with a tag, and of an account on either side. All the limits given apply together. Pending ones are listed apart, not in the pages.
+The system SHALL list transactions newest first, in pages, optionally limited to those between two dates (inclusive), with a text in their comment, category, tags or notes in any case, of a category, with a tag, and of an account on either side. All the limits given apply together. Pending ones are listed apart, not in the pages, unless they are asked for.
 
 #### Scenario: A page past the end
 

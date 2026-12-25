@@ -53,14 +53,16 @@ def balance(account_id: int, storage: Storage, as_of_period: str | None = None) 
 def with_later_entries(account_id: int, storage: Storage) -> AccountBalance:
     """The balance, and what it becomes with the entries dated after today if they change it."""
     current = balance(account_id, storage)
+    valuation = valuation_as_of(account_id, storage)
     later = None
-    if valuation_as_of(account_id, storage) is None:
+    if valuation is None:
         account = require_account(account_id, storage)
         later = account.opening_cents + storage.txns.net_flow(account_id)
     return AccountBalance(
         account_id=account_id,
         balance_cents=current,
         with_later_cents=None if later == current else later,
+        valuation_period=valuation.period if valuation else None,
     )
 
 

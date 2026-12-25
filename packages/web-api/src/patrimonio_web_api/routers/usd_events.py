@@ -14,8 +14,11 @@ def list_events(storage: StorageDep) -> UsdReport:
 
 
 @router.post("", status_code=201)
-def record_event(data: UsdEventCreate, storage: StorageDep) -> UsdEvent:
-    return usd.record_event(data, storage)
+def record_event(
+    data: UsdEventCreate, storage: StorageDep, refuse_repeated: bool = False
+) -> UsdEvent:
+    """`refuse_repeated`: not if one has the same date, type, stock and quantity."""
+    return usd.record_event(data, storage, refuse_repeated)
 
 
 @router.get("/{event_id}")

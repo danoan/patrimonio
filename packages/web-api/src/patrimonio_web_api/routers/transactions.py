@@ -2,9 +2,17 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from patrimonio_core.models import Txn, TxnFilter, TxnNote, TxnPage
+from patrimonio_core.models import (
+    EntrySummary,
+    Maker,
+    Txn,
+    TxnFilter,
+    TxnNote,
+    TxnPage,
+    WordsInUse,
+)
 from patrimonio_core.schemas import TxnCreate, TxnNoteCreate, TxnResolution, TxnUpdate
-from patrimonio_core.services import ledger
+from patrimonio_core.services import history, ledger, summary
 from patrimonio_web_api.dependencies import StorageDep
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
@@ -19,7 +27,7 @@ def list_transactions(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Limit = 50,
 ) -> TxnPage:
-    """Newest first, without the pending ones (see `/transactions/pending`)."""
+    """Newest first, without the pending ones unless `pending` is `only` or `include`."""
     return ledger.list_txns(storage, chosen, page, page_size)
 
 
@@ -29,9 +37,32 @@ def list_categories(storage: StorageDep) -> list[str]:
     return ledger.list_categories(storage)
 
 
+@router.get("/words")
+def list_words(storage: StorageDep) -> WordsInUse:
+    """The categories and tags, with how many entries have each."""
+    return summary.words_in_use(storage)
+
+
+@router.get("/summary")
+def get_summary(
+    storage: StorageDep,
+    chosen: Annotated[TxnFilter, Depends()],
+    group_by: summary.Grouping | None = None,
+) -> EntrySummary:
+    """Totals of the entries that match, those to resolve always included."""
+    return summary.summarize(storage, chosen, group_by)
+
+
+@router.get("/agents")
+def list_agents(storage: StorageDep) -> dict[int, Maker]:
+    """Who created it by transaction id, for those created by an agent."""
+    return history.created_by_agents("txns", storage)
+
+
 @router.post("", status_code=201)
-def create_transaction(data: TxnCreate, storage: StorageDep) -> Txn:
-    return ledger.create_txn(data, storage)
+def create_transaction(data: TxnCreate, storage: StorageDep, refuse_repeated: bool = False) -> Txn:
+    """`refuse_repeated`: not if one has the same date, amount and accounts."""
+    return ledger.create_txn(data, storage, refuse_repeated)
 
 
 @router.get("/pending")

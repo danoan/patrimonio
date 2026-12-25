@@ -14,8 +14,10 @@ from patrimonio_core.services.recurring import (
     finish_rule,
     group_active_rules_by_account,
     installment_progress,
+    installments_left,
     is_rule_finished,
     list_rules,
+    overview,
     pending_for_period,
     post_all_pending,
     post_chosen,
@@ -898,3 +900,32 @@ def test_post_chosen_posts_nothing_if_one_is_not_pending(storage: Storage) -> No
     with pytest.raises(DomainError, match="not pending"):
         post_chosen(period, {pending.id: 100, posted.id: 100}, storage)
     assert len(storage.txns.all()) == 1
+
+
+@pytest.mark.unit
+def test_installments_left(storage: Storage) -> None:
+    account = _make_account(storage)
+    this = current_period()
+
+    def rule(**other: object) -> RecurringRule:
+        data = {"kind": "installment", "description": "Loan", "to_account": account.id}
+        data |= {"amount_cents": 5000}
+        return create_rule(RecurringRuleCreate.model_validate(data | other), storage)
+
+    counted = rule(installments=10)
+    for months in range(4):
+        post_rule(counted.id, _shift_period(this, -months), storage)
+    skip_rule(counted.id, _shift_period(this, 1), storage)
+    assert installments_left(counted, storage) == 6  # the skipped one is paid later
+
+    start = _shift_period(this, -2)
+    dated = rule(installments=5, start_period=start)
+    post_rule(dated.id, start, storage)
+    assert installments_left(dated, storage) == 4  # last month was forgotten
+    skip_rule(dated.id, _shift_period(this, -1), storage)
+    assert installments_left(dated, storage) == 3
+    assert installments_left(finish_rule(dated.id, storage), storage) == 0
+
+    assert installments_left(rule(), storage) is None
+    assert installments_left(rule(kind="fixed", end_period=this), storage) is None
+    assert overview(this, storage).left == {counted.id: 6, dated.id: 0}

@@ -339,12 +339,13 @@
     "pending_hint": "Entries tracked until something else happens, such as money lent that has to come back. They count in the balances like any other.",
     "no_entries_in_dates": "No entries in these dates.",
     "account_required": "An entry needs at least one account. To swap them, choose the other one first.",
-    "search_placeholder": "Search description, category or tags",
+    "search_placeholder": "Search description, category, tags or notes",
     "all_categories": "All categories",
     "all_accounts": "All accounts",
     "account": "Account",
     "no_entries_found": "No entries found. Try other dates or filters.",
-    "saved_elsewhere": "Saved, but not in the dates or filters shown"
+    "saved_elsewhere": "Saved, but not in the dates or filters shown",
+    "created_by_agent": "Created by {name}"
   },
   "positions": {
     "col_ticker": "Ticker",

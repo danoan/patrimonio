@@ -8,13 +8,14 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from patrimonio_core.models import AgentInfo
+from patrimonio_mcp_server.api import ApiClient
 
 logger = logging.getLogger(__name__)
 
 
 class AgentAuthentication:
     """ASGI middleware. The web API says who the agent is, at every request, so that a revoked
-    token stops working at once. The agent is then in `request.state.agent`.
+    token stops working at once. `request.state.api` is then the API on behalf of that agent.
     """
 
     def __init__(self, app: ASGIApp, http: httpx2.AsyncClient) -> None:
@@ -50,5 +51,5 @@ class AgentAuthentication:
             )
             await refusal(scope, receive, send)
             return
-        state = {**scope.get("state", {}), "agent": agent}
+        state = {**scope.get("state", {}), "api": ApiClient(self._http, agent)}
         await self._app({**scope, "state": state}, receive, send)

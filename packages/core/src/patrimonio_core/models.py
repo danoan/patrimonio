@@ -218,6 +218,7 @@ class AccountBalance(BaseModel):
     account_id: int
     balance_cents: int  # as of today
     with_later_cents: int | None = None  # with the entries dated after today, if they change it
+    valuation_period: str | None = None  # the month of the valuation it comes from, if any
 
 
 class AccountStatement(AccountBalance):
@@ -229,11 +230,14 @@ class TxnFilter(BaseModel):
 
     date_from: str | None = None  # both dates included
     date_to: str | None = None
-    text: str | None = None  # in the comment, category or tags, in any case
+    text: str | None = None  # in the comment, category, tags or notes, in any case
     category: str | None = None
+    tag: str | None = None
     account_id: int | None = None  # on either side
+    # Those flagged for tracking and not resolved yet.
+    pending: Literal["exclude", "only", "include"] = "exclude"
 
-    @field_validator("date_from", "date_to", "text", "category")
+    @field_validator("date_from", "date_to", "text", "category", "tag")
     @classmethod
     def _blank_is_none(cls, value: str | None) -> str | None:
         return (value or "").strip() or None
@@ -245,6 +249,41 @@ class TxnPage(BaseModel):
     page_size: int
     total: int
     total_pages: int
+
+
+class WordUse(BaseModel):
+    """A category or a tag."""
+
+    word: str
+    entries: int
+    last_date: str | None  # of the latest entry with it
+
+
+class WordsInUse(BaseModel):
+    categories: list[WordUse]
+    tags: list[WordUse]
+    expense_tag: str | None  # the one that marks expenses, chosen in the settings
+
+
+class EntryTotals(BaseModel):
+    group: str | None  # None: the entries without a category, tag...
+    currency: str
+    expenses_cents: int  # entries with the expenses tag, whatever their accounts
+    other_out_cents: int  # what went outside without the tag
+    other_in_cents: int  # what came from outside without the tag
+    entries: int
+
+
+class PendingRule(BaseModel):
+    period: str
+    rule: RecurringRule
+
+
+class EntrySummary(BaseModel):
+    expense_tag: str | None
+    totals: list[EntryTotals]  # one per currency
+    groups: list[EntryTotals]  # empty unless grouped
+    pending_rules: list[PendingRule]  # in those dates, and therefore not in the totals
 
 
 class AccountPerformance(BaseModel):
@@ -306,6 +345,7 @@ class RecurringOverview(BaseModel):
     pending_ids: list[int]  # rules with no event yet for `period`
     handled: dict[int, str]  # rule_id → "posted" or "skipped", for `period`
     progress: dict[int, tuple[int, int]]  # rule_id → (posted, total installments)
+    left: dict[int, int]  # rule_id → installments not posted nor skipped yet
     account_groups: list[AccountNetGroup]
 
 

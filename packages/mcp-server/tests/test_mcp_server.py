@@ -47,7 +47,7 @@ def test_every_agent_gets_the_same_tools(url: str, storage: InMemoryStorage) -> 
         tools, answer = asyncio.run(_use(url, new.token))
         assert answer == {"name": name, "client_id": new.agent.client_id}
         seen.append(tools)
-    assert seen[0] == seen[1] == ["check_connection"]
+    assert seen[0] == seen[1]
     assert all(agent.last_used_at for agent in list_agents(storage))
 
 

@@ -122,23 +122,39 @@ class SqlTxnRepository(SqlRepository[models.Txn, int]):
         statement = select(self._c.category).where(self._c.category != "").distinct()
         return sorted(self._connection.execute(statement).scalars())
 
-    def _not_pending(self, chosen: models.TxnFilter) -> list[ColumnElement[bool]]:
-        conditions = [~self._is_pending(), *self._within(chosen.date_from, chosen.date_to)]
+    def _has_tag(self, tag: str) -> ColumnElement[bool]:
+        """Exactly this one, among those separated by commas."""
+        tags = func.replace(self._c.tags, "  ", " ")
+        tags = "," + func.replace(func.replace(tags, ", ", ","), " ,", ",") + ","
+        # Unlike LIKE, it tells upper from lower case in every database.
+        return func.replace(tags, f",{tag},", "") != tags
+
+    def _matching(self, chosen: models.TxnFilter) -> list[ColumnElement[bool]]:
+        conditions = self._within(chosen.date_from, chosen.date_to)
+        if chosen.pending != "include":
+            is_pending = self._is_pending()
+            conditions.append(is_pending if chosen.pending == "only" else ~is_pending)
         if chosen.text is not None:
             columns = (self._c.comment, self._c.category, self._c.tags)
-            conditions.append(self._containing(chosen.text, *columns))
+            note = tables.txn_note.c
+            in_notes = select(note.txn_id).where(self._containing(chosen.text, note.text))
+            conditions.append(
+                or_(self._containing(chosen.text, *columns), self._c.id.in_(in_notes))
+            )
+        if chosen.tag is not None:
+            conditions.append(self._has_tag(chosen.tag))
         if chosen.category is not None:
             conditions.append(self._c.category == chosen.category)
         if chosen.account_id is not None:
             conditions.append(self._involves(chosen.account_id))
         return conditions
 
-    def not_pending(self, chosen: models.TxnFilter, offset: int, limit: int) -> list[models.Txn]:
-        statement = self._newest_first(*self._not_pending(chosen))
+    def matching(self, chosen: models.TxnFilter, offset: int, limit: int) -> list[models.Txn]:
+        statement = self._newest_first(*self._matching(chosen))
         return self._fetch(statement.offset(offset).limit(limit))
 
-    def count_not_pending(self, chosen: models.TxnFilter) -> int:
-        statement = select(func.count()).where(*self._not_pending(chosen))
+    def count_matching(self, chosen: models.TxnFilter) -> int:
+        statement = select(func.count()).select_from(self._table).where(*self._matching(chosen))
         return self._connection.execute(statement).scalar_one()
 
 
@@ -217,6 +233,20 @@ class SqlChangedRowRepository(SqlRepository[models.ChangedRow, int]):
     def last_for(self, entity: str, key: str) -> models.ChangedRow | None:
         found = select(self._table).where(self._c.entity == entity, self._c.key == key)
         return next(iter(self._fetch(found.order_by(self._c.id.desc()).limit(1))), None)
+
+    def created_by_agents(self, entity: str) -> dict[str, models.Maker]:
+        change = tables.change.c
+        statement = (
+            select(self._c.key, change.made_by, change.agent_name)
+            .join_from(self._table, tables.change)
+            .where(
+                self._c.entity == entity, self._c.before.is_(None), change.agent_name.is_not(None)
+            )
+        )
+        return {
+            row.key: models.Maker(made_by=row.made_by, agent_name=row.agent_name)
+            for row in self._connection.execute(statement)
+        }
 
 
 class SqlStorage:

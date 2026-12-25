@@ -98,7 +98,7 @@ A transaction SHALL be markable as needing resolution. It is pending until it is
 
 ### Requirement: Listing transactions
 
-The system SHALL list transactions newest first, in pages, optionally limited to those between two dates (inclusive), with a text in their comment, category or tags in any case, of a category, and of an account on either side. All the limits given apply together. Pending ones are listed apart, not in the pages.
+The system SHALL list transactions newest first, in pages, optionally limited to those between two dates (inclusive), with a text in their comment, category, tags or notes in any case, of a category, with a tag, and of an account on either side. All the limits given apply together. Pending ones are listed apart, not in the pages, unless they are asked for.
 
 #### Scenario: A page past the end
 
@@ -139,3 +139,13 @@ The system SHALL list the distinct categories of transactions and recurring rule
 
 - GIVEN a rule with the category "Housing", not posted yet
 - THEN "Housing" is in the list
+
+### Requirement: Who created an entry
+
+An entry created by an agent SHALL keep the name and the client id of that agent, also after it is revoked. The agent MUST NOT be able to choose them.
+
+#### Scenario: The agent was revoked
+
+- GIVEN an entry created by the agent "Claude Code"
+- WHEN that agent is revoked
+- THEN the entry still says that "Claude Code" created it

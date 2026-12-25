@@ -159,6 +159,7 @@ def render_statement(request: Request, api: ApiClient, account_id: int) -> HTMLR
             "today": date.today().isoformat(),
             "oob_balance": True,
             "note_counts": api.note_counts(),
+            "created_by_agents": api.created_by_agents(),
         },
     )
 
@@ -181,6 +182,7 @@ def _ledger_context(api: ApiClient, view: TxnView) -> dict[str, object]:
         "account_list": [a for a in accounts if a.active],
         "account_names": {a.id: a.name for a in accounts},
         "note_counts": api.note_counts(),
+        "created_by_agents": api.created_by_agents(),
     }
 
 

@@ -62,8 +62,9 @@ def list_trades(storage: StorageDep) -> list[Trade]:
 
 
 @router.post("/trades", status_code=201)
-def record_trade(data: TradeCreate, storage: StorageDep) -> Trade:
-    return stocks.record_trade(data, storage)
+def record_trade(data: TradeCreate, storage: StorageDep, refuse_repeated: bool = False) -> Trade:
+    """`refuse_repeated`: not if one has the same date, type, stock and quantity."""
+    return stocks.record_trade(data, storage, refuse_repeated)
 
 
 @router.delete("/trades/{trade_id}", status_code=204)

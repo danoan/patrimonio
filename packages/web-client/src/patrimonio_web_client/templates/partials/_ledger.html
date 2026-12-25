@@ -1,5 +1,6 @@
 {% from "partials/_editable_cell.html" import editable_cell %}
 {% from "partials/_resolution_buttons.html" import resolution_buttons with context %}
+{% from "partials/_agent_mark.html" import agent_mark with context %}
 {% from "partials/_notes_badge.html" import notes_badge with context %}
 {% from "partials/_date_buttons.html" import date_buttons with context %}
 {% from "partials/_more_row.html" import load_more_row, more_row with context %}
@@ -18,6 +19,7 @@
   {{ editable_cell(txn_url(txn.id, "/field/amount_cents/edit"), txn | signed_eur, "num nowrap " ~ {"in": "pos", "out": "neg"}.get(flow_of(txn), ""), label=t('common.table.amount')) }}
   <td>
     <div class="row-actions">
+      {{ agent_mark(created_by_agents.get(txn.id)) }}
       {{ resolution_buttons(txn, txn_url(txn.id, "/needs-resolution") ~ "&needs_resolution=" ~ ("false" if txn.needs_resolution else "true"), txn_url(txn.id, "/resolve/edit"), "#ledger") }}
       {{ notes_badge(txn.id, note_counts.get(txn.id, 0), txn_url(txn.id, "/notes")) }}
       <button

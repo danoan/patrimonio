@@ -205,6 +205,7 @@ tr:hover td { background: var(--paper); }
 tbody tr:hover .row-actions .btn--ghost.btn--ghost.btn--ghost,
 tbody tr:has(:focus-visible) .row-actions .btn--ghost.btn--ghost.btn--ghost,
 [data-new-row] .row-actions .btn--ghost.btn--ghost { opacity: 1; }
+.agent-mark { cursor: help; }
 .row-actions .in-use { color: var(--tier-deferred); }
 
 /* History of the changes. */

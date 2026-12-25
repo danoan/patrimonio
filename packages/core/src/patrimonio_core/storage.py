@@ -87,11 +87,11 @@ class TxnRepository(Repository[Txn, int], Protocol):
         """The distinct categories, in order."""
         ...
 
-    def not_pending(self, chosen: TxnFilter, offset: int, limit: int) -> list[Txn]:
-        """Those of the complement of `pending` that match; newest first."""
+    def matching(self, chosen: TxnFilter, offset: int, limit: int) -> list[Txn]:
+        """Newest first."""
         ...
 
-    def count_not_pending(self, chosen: TxnFilter) -> int: ...
+    def count_matching(self, chosen: TxnFilter) -> int: ...
 
 
 class TxnNoteRepository(Repository[TxnNote, int], Protocol):
@@ -153,6 +153,10 @@ class ChangedRowRepository(Repository[ChangedRow, int], Protocol):
 
     def last_for(self, entity: str, key: str) -> ChangedRow | None:
         """The latest change to this entity."""
+        ...
+
+    def created_by_agents(self, entity: str) -> dict[str, Maker]:
+        """key → agent, for those of this repository that an agent created."""
         ...
 
 

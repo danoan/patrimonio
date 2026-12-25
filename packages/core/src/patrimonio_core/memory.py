@@ -28,6 +28,7 @@ from patrimonio_core.models import (
     TxnNote,
     UsdEvent,
 )
+from patrimonio_core.tags import split_tags
 
 
 class MemoryRepository[T: BaseModel, K]:
@@ -79,20 +80,15 @@ def _contains(needle: str, *texts: str | None) -> bool:
     return any(needle.lower() in (text or "").lower() for text in texts)
 
 
-def _matches(txn: Txn, chosen: TxnFilter) -> bool:
-    return (
-        _within(txn, chosen.date_from, chosen.date_to)
-        and (chosen.text is None or _contains(chosen.text, txn.comment, txn.category, txn.tags))
-        and chosen.category in (None, txn.category)
-        and chosen.account_id in (None, txn.from_account, txn.to_account)
-    )
-
-
 def _is_pending(txn: Txn) -> bool:
     return txn.needs_resolution and txn.resolved_txn_id is None and not txn.resolution_note
 
 
 class MemoryTxnRepository(MemoryRepository[Txn, int]):
+    def __init__(self, key: Callable[[Txn], int], notes: MemoryRepository[TxnNote, int]) -> None:
+        super().__init__(key)
+        self._notes = notes
+
     def for_account(self, account_id: int) -> list[Txn]:
         return _oldest_first(t for t in self.all() if account_id in (t.from_account, t.to_account))
 
@@ -133,12 +129,29 @@ class MemoryTxnRepository(MemoryRepository[Txn, int]):
     def categories(self) -> list[str]:
         return sorted({t.category for t in self.all() if t.category})
 
-    def not_pending(self, chosen: TxnFilter, offset: int, limit: int) -> list[Txn]:
-        found = (t for t in self.all() if not _is_pending(t) and _matches(t, chosen))
-        return _newest_first(found)[offset : offset + limit]
+    def _matching(self, chosen: TxnFilter) -> list[Txn]:
+        texts: dict[int, list[str]] = {}
+        for note in self._notes.all():
+            texts.setdefault(note.txn_id, []).append(note.text)
 
-    def count_not_pending(self, chosen: TxnFilter) -> int:
-        return sum(not _is_pending(t) and _matches(t, chosen) for t in self.all())
+        def matches(txn: Txn) -> bool:
+            words = (txn.comment, txn.category, txn.tags, *texts.get(txn.id, []))
+            return (
+                _within(txn, chosen.date_from, chosen.date_to)
+                and (chosen.text is None or _contains(chosen.text, *words))
+                and chosen.category in (None, txn.category)
+                and (chosen.tag is None or chosen.tag in split_tags(txn.tags))
+                and chosen.account_id in (None, txn.from_account, txn.to_account)
+                and (chosen.pending == "include" or (chosen.pending == "only") == _is_pending(txn))
+            )
+
+        return _newest_first(t for t in self.all() if matches(t))
+
+    def matching(self, chosen: TxnFilter, offset: int, limit: int) -> list[Txn]:
+        return self._matching(chosen)[offset : offset + limit]
+
+    def count_matching(self, chosen: TxnFilter) -> int:
+        return len(self._matching(chosen))
 
 
 class MemoryTxnNoteRepository(MemoryRepository[TxnNote, int]):
@@ -204,12 +217,26 @@ class MemoryChangeRepository(MemoryRepository[Change, int]):
 
 
 class MemoryChangedRowRepository(MemoryRepository[ChangedRow, int]):
+    def __init__(
+        self, key: Callable[[ChangedRow], int], changes: MemoryRepository[Change, int]
+    ) -> None:
+        super().__init__(key)
+        self._changes = changes
+
     def for_change(self, change_id: int) -> list[ChangedRow]:
         return [r for r in self.all() if r.change_id == change_id]
 
     def last_for(self, entity: str, key: str) -> ChangedRow | None:
         found = (r for r in self.all() if (r.entity, r.key) == (entity, key))
         return max(found, key=lambda r: r.id, default=None)
+
+    def created_by_agents(self, entity: str) -> dict[str, Maker]:
+        agents = {c.id: c for c in self._changes.all() if c.agent_name is not None}
+        return {
+            r.key: Maker(made_by=agent.made_by, agent_name=agent.agent_name)
+            for r in self.all()
+            if r.entity == entity and r.before is None and (agent := agents.get(r.change_id))
+        }
 
 
 class InMemoryStorage:
@@ -218,8 +245,8 @@ class InMemoryStorage:
     def __init__(self) -> None:
         self.accounts = MemoryRepository[Account, int](lambda e: e.id)
         self.valuations = MemoryValuationRepository(lambda e: (e.account_id, e.period))
-        self.txns = MemoryTxnRepository(lambda e: e.id)
         self.txn_notes = MemoryTxnNoteRepository(lambda e: e.id)
+        self.txns = MemoryTxnRepository(lambda e: e.id, self.txn_notes)
         self.recurring_rules = MemoryRepository[RecurringRule, int](lambda e: e.id)
         self.recurring_events = MemoryRecurringEventRepository(lambda e: e.id)
         self.instruments = MemoryRepository[Instrument, int](lambda e: e.id)
@@ -235,7 +262,7 @@ class InMemoryStorage:
             lambda e: (e.period, e.tier)
         )
         self.changes = MemoryChangeRepository(lambda e: e.id)
-        self.changed_rows = MemoryChangedRowRepository(lambda e: e.id)
+        self.changed_rows = MemoryChangedRowRepository(lambda e: e.id, self.changes)
 
     @contextmanager
     def transaction(self) -> Generator["InMemoryStorage"]:

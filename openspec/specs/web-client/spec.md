@@ -623,7 +623,7 @@ The dialog to post recurring rules SHALL list those pending in a month, in order
 
 ### Requirement: Finding entries
 
-The entries SHALL be limited, while typing, to those with a text in their description, category or tags, and to a category and an account chosen from lists, together with the dates. These choices SHALL stay after an entry is added, changed or removed, and when other dates are chosen. Adding an entry that they leave out SHALL be notified as such.
+The entries SHALL be limited, while typing, to those with a text in their description, category, tags or notes, and to a category and an account chosen from lists, together with the dates. These choices SHALL stay after an entry is added, changed or removed, and when other dates are chosen. Adding an entry that they leave out SHALL be notified as such.
 
 #### Scenario: Spent on groceries last month
 
@@ -721,3 +721,12 @@ The tab of the history SHALL list the changes, the newest first, in pages, each 
 
 - WHEN the list is limited to "Claude Code"
 - THEN only its changes are shown
+
+### Requirement: Entries created by an agent
+
+An entry created by an agent SHALL show it, with the name of the agent, among the entries and in the statement of its accounts.
+
+#### Scenario: Recorded by Claude Code
+
+- GIVEN an entry created by the agent "Claude Code", and another one typed in the page
+- THEN only the first one has a mark, that tells "Claude Code"

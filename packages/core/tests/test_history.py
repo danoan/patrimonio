@@ -337,3 +337,24 @@ def test_names_of_what_was_deleted(home: Household) -> None:
 def test_an_unknown_change(home: Household) -> None:
     with pytest.raises(NotFoundError):
         home.undo(9)
+
+
+def test_who_created_an_entry() -> None:
+    house = Household()
+    agent = house.do(lambda s: agents.create_agent(AgentCreate(name="Claude"), s)).agent
+    claude = Maker(made_by=agent.client_id, agent_name=agent.name)
+    account = house.do(
+        lambda s: accounts.create_account(
+            AccountCreate(code="A", name="A", tier="immediate", opening_date="2024-01-01"), s
+        )
+    )
+    data = TxnCreate(date="2026-01-01", from_account=account.id, amount_cents=1)
+    house.do(lambda s: ledger.create_txn(data, s))
+    txn = house.do(lambda s: ledger.create_txn(data, s), claude)
+    house.do(lambda s: agents.revoke_agent(agent.id, s))
+    house.do(lambda s: ledger.update_txn(txn.id, TxnUpdate(amount_cents=2), s))
+    assert history.created_by_agents("txns", house.storage) == {txn.id: claude}
+
+    house.do(lambda s: ledger.delete_txn(txn.id, s))
+    house.undo(house.last())
+    assert history.created_by_agents("txns", house.storage) == {txn.id: claude}

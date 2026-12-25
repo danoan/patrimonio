@@ -176,6 +176,22 @@ def installment_progress(rule_id: int, storage: Storage) -> tuple[int, int]:
     return posted_count(rule_id, storage), total or 0
 
 
+def installments_left(rule: RecurringRule, storage: Storage) -> int | None:
+    """Those still to post, a month forgotten earlier included. None if the rule has no end."""
+    if rule.kind != "installment" or (rule.installments is None and rule.end_period is None):
+        return None
+    if is_rule_finished(rule, storage):
+        return 0
+    limits: list[int] = []
+    if rule.installments is not None:
+        limits.append(rule.installments - posted_count(rule.id, storage))
+    if rule.end_period is not None:  # a skipped month is not made up for after the last one
+        acted_on = {e.period for e in storage.recurring_events.for_rule(rule.id)}
+        months = periods_between(rule.start_period or current_period(), rule.end_period)
+        limits.append(sum(period not in acted_on for period in months))
+    return min(limits)
+
+
 def list_rules(storage: Storage, active_only: bool = True) -> list[RecurringRule]:
     """Ordered by kind, then category (rules without one first)."""
     rules = [r for r in storage.recurring_rules.all() if r.active or not active_only]
@@ -261,6 +277,11 @@ def overview(period: str, storage: Storage) -> RecurringOverview:
         pending_ids=[r.id for r in pending_for_period(period, storage)],
         handled={e.rule_id: e.status for e in storage.recurring_events.for_period(period)},
         progress={r.id: installment_progress(r.id, storage) for r in active + finished},
+        left={
+            r.id: left
+            for r in active + finished
+            if (left := installments_left(r, storage)) is not None
+        },
         account_groups=_group_by_account(active),
     )
 

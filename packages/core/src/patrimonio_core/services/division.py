@@ -4,6 +4,7 @@ from decimal import Decimal
 from patrimonio_core.models import Person, PersonNetIncome, PersonSplit, Split
 from patrimonio_core.periods import period_bounds
 from patrimonio_core.storage import Storage
+from patrimonio_core.tags import split_tags
 
 FIXED_EXPENSE_TAG_KEY = "fixed_expense_tag"
 
@@ -27,18 +28,12 @@ def person_net_incomes(storage: Storage) -> list[PersonNetIncome]:
     return result
 
 
-def _split_tags(raw: str | None) -> set[str]:
-    if not raw:
-        return set()
-    return {t.strip() for t in raw.split(",") if t.strip()}
-
-
 def list_tags(storage: Storage) -> list[str]:
     """Distinct tags of recurring rules and transactions, and the one for fixed expenses, which
     may not be in use yet."""
     lists = [rule.tags for rule in storage.recurring_rules.all()]
     lists += [*storage.txns.tags(), fixed_expense_tag(storage)]
-    return sorted({tag for tags in lists for tag in _split_tags(tags)})
+    return sorted({tag for tags in lists for tag in split_tags(tags)})
 
 
 def fixed_expense_tag(storage: Storage) -> str | None:
@@ -58,7 +53,7 @@ def _fixed_costs_cents(storage: Storage, start: date, end: date) -> int:
         return 0
 
     txns = storage.txns.between(start.isoformat(), end.isoformat())
-    return sum(txn.amount_cents for txn in txns if tag in _split_tags(txn.tags))
+    return sum(txn.amount_cents for txn in txns if tag in split_tags(txn.tags))
 
 
 def compute_split(

@@ -28,12 +28,18 @@ An agent SHALL be able to list the recurring rules by kind, and by whether they 
 
 ### Requirement: Words in use
 
-An agent SHALL be able to list the categories and the tags, each with the number of entries that use it and the date of the last one, and to know which tag marks expenses.
+An agent SHALL be able to list the categories and the tags, each with the number of entries that use it and the date of the last one, and to know which tag marks expenses. The tools take them in any case, and use the one already in use. To look for one that is not in use MUST be refused, with the list of those that are.
 
 #### Scenario: Only in a rule
 
 - GIVEN a rule with the category "Housing", never posted
 - THEN "Housing" is listed, with no entries
+
+#### Scenario: Written in another way
+
+- GIVEN entries with the category "Travel"
+- WHEN an agent asks for the totals of "travel", or records an entry with it
+- THEN "Travel" is used
 
 ### Requirement: Totals of entries
 

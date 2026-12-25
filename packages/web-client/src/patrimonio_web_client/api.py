@@ -22,6 +22,7 @@ from patrimonio_core.models import (
     Instrument,
     InstrumentDetail,
     InstrumentPrice,
+    Maker,
     MonthlyNetworth,
     MonthProjection,
     Networth,
@@ -191,6 +192,10 @@ class ApiClient:
 
     def search_transactions(self, query: str, exclude_id: int) -> list[Txn]:
         return self._call(list[Txn], "GET", "/transactions/search", q=query, exclude_id=exclude_id)
+
+    def created_by_agents(self) -> dict[int, Maker]:
+        """Who created it by transaction id, for those created by an agent."""
+        return self._call(dict[int, Maker], "GET", "/transactions/agents")
 
     def note_counts(self) -> dict[int, int]:
         """Number of notes by transaction id, for the transactions that have any."""

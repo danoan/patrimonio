@@ -1,5 +1,6 @@
 {% from "partials/_editable_cell.html" import editable_cell %}
 {% from "partials/_resolution_buttons.html" import resolution_buttons with context %}
+{% from "partials/_agent_mark.html" import agent_mark with context %}
 {% from "partials/_notes_badge.html" import notes_badge with context %}
 {% macro txn_edit_url(txn_id, field) -%}
 /transactions/{{ txn_id }}/field/{{ field }}/edit?view=statement&account_id={{ account_id }}
@@ -50,6 +51,7 @@
         </td>
         <td>
           <div class="row-actions">
+          {{ agent_mark(created_by_agents.get(row.txn.id)) }}
           {{ resolution_buttons(row.txn, toggle_url(row.txn.id, "false" if row.txn.needs_resolution else "true"), resolve_edit_url(row.txn.id), "#account-statement") }}
           {{ notes_badge(row.txn.id, note_counts.get(row.txn.id, 0), notes_open_url(row.txn.id)) }}
           <button

@@ -13,10 +13,21 @@ def require_txn(txn_id: int, storage: Storage) -> Txn:
     return txn
 
 
-def create_txn(data: TxnCreate, storage: Storage) -> Txn:
+def create_txn(data: TxnCreate, storage: Storage, refuse_repeated: bool = False) -> Txn:
+    """With `refuse_repeated`, not if there is one with the same date, amount and accounts: for
+    programs, which may try again when an answer is lost."""
     for account_id in (data.from_account, data.to_account):
         if account_id is not None:
             require_account(account_id, storage)
+    if refuse_repeated:
+        same = ("from_account", "to_account", "amount_cents")
+        for txn in storage.txns.between(data.date, data.date):
+            if all(getattr(txn, name) == getattr(data, name) for name in same):
+                called = txn.comment or txn.category or "without a description"
+                raise DomainError(
+                    f"There is already an entry with this date, amount and accounts: "
+                    f"{txn.id} ({called})"
+                )
     return storage.txns.save(Txn(**data.model_dump()))
 
 
@@ -148,14 +159,12 @@ def list_categories(storage: Storage) -> list[str]:
 def list_txns(
     storage: Storage, chosen: TxnFilter | None = None, page: int = 1, page_size: int = 50
 ) -> TxnPage:
-    """Return a page of the non-pending txns that match the filter.
-
-    Pending txns (flagged for tracking, not yet resolved) are excluded — they're
-    listed separately via `list_pending_txns` and shown in their own table.
+    """Return a page of the txns that match the filter, which leaves the pending ones out by
+    default: they are listed by `list_pending_txns` and shown in their own table.
     """
     chosen = chosen or TxnFilter()
-    total = storage.txns.count_not_pending(chosen)
+    total = storage.txns.count_matching(chosen)
     total_pages = max(1, -(-total // page_size))  # ceil division
     page = min(max(page, 1), total_pages)
-    txns = storage.txns.not_pending(chosen, offset=(page - 1) * page_size, limit=page_size)
+    txns = storage.txns.matching(chosen, offset=(page - 1) * page_size, limit=page_size)
     return TxnPage(txns=txns, page=page, page_size=page_size, total=total, total_pages=total_pages)

@@ -138,6 +138,7 @@ def account_detail(code: str, request: Request, api: ApiDep, locale: LocaleDep) 
             "today": date.today().isoformat(),
             "account_list": api.accounts(),
             "note_counts": api.note_counts(),
+            "created_by_agents": api.created_by_agents(),
             **suggestions(api),
             **_valuations_context(account.id, api),
         },

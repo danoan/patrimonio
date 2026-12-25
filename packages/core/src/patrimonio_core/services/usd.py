@@ -3,7 +3,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from patrimonio_core.errors import NotFoundError
 from patrimonio_core.models import UsdEvent, UsdReport, UsdTotals
 from patrimonio_core.schemas import UsdEventCreate, UsdEventUpdate, apply_update
-from patrimonio_core.services.stocks import require_instrument
+from patrimonio_core.services.stocks import refuse_repeated_operation, require_instrument
 from patrimonio_core.storage import Storage
 
 
@@ -14,9 +14,11 @@ def require_event(event_id: int, storage: Storage) -> UsdEvent:
     return event
 
 
-def record_event(data: UsdEventCreate, storage: Storage) -> UsdEvent:
+def record_event(data: UsdEventCreate, storage: Storage, refuse_repeated: bool = False) -> UsdEvent:
     if data.instrument_id is not None:
         require_instrument(data.instrument_id, storage)
+    if refuse_repeated:
+        refuse_repeated_operation(data, storage.usd_events.all())
     return storage.usd_events.save(UsdEvent(**data.model_dump()))
 
 

@@ -190,8 +190,8 @@ def test_txn_filters(connector: Connector) -> None:
 
         def found(**chosen: object) -> list[Txn]:
             txn_filter = TxnFilter.model_validate(chosen)
-            txns = s.txns.not_pending(txn_filter, 0, 9)
-            assert s.txns.count_not_pending(txn_filter) == len(txns)
+            txns = s.txns.matching(txn_filter, 0, 9)
+            assert s.txns.count_matching(txn_filter) == len(txns)
             return txns
 
         assert found(account_id=a.id) == [move, rent]
@@ -206,6 +206,21 @@ def test_txn_filters(connector: Connector) -> None:
         assert found(text="2024") == []
         assert found(text="o", account_id=b.id, date_to="2024-01-02") == [food]
         assert s.txns.categories() == ["Food", "Housing"]
+
+        flagged = s.txns.pending()[0]
+        assert found(pending="only") == [flagged]
+        assert found(pending="include", category="Housing") == [flagged, rent]
+
+        s.txn_notes.save(TxnNote(txn_id=rent.id, text="Ask the Plumber"))
+        s.txn_notes.save(TxnNote(txn_id=rent.id, text="The plumber came"))
+        assert found(text="PLUMBER") == [rent]
+        assert found(text="plumber", account_id=b.id) == []
+
+        assert found(tag="fixed") == found(tag="home") == [food]
+        assert found(tag="fix") == found(tag="Fixed") == found(tag="home, fixed") == []
+        odd = _txn(s, "2024-01-05", from_account=a.id, tags="100%, a_b ,big trip")
+        assert found(tag="100%") == found(tag="a_b") == found(tag="big trip") == [odd]
+        assert found(tag="axb") == found(tag="%") == []
 
 
 def test_txn_queries(connector: Connector) -> None:
@@ -229,11 +244,11 @@ def test_txn_queries(connector: Connector) -> None:
         assert s.txns.net_flow(a.id, end="2024-01-31") == -100
         assert s.txns.recent(2) == [march, paired]
         assert s.txns.pending() == [blank_note, flagged]
-        assert s.txns.count_not_pending(TxnFilter()) == 4
-        assert s.txns.not_pending(TxnFilter(), 1, 2) == [paired, noted]
+        assert s.txns.count_matching(TxnFilter()) == 4
+        assert s.txns.matching(TxnFilter(), 1, 2) == [paired, noted]
         february = TxnFilter(date_from="2024-02-01", date_to="2024-02-28")
-        assert s.txns.not_pending(february, 0, 9) == [paired, noted]
-        assert s.txns.count_not_pending(february) == 2
+        assert s.txns.matching(february, 0, 9) == [paired, noted]
+        assert s.txns.count_matching(february) == 2
         assert {t.id for t in s.txns.between("2024-01-01", "2024-02-01")} == {
             january.id,
             flagged.id,
@@ -379,6 +394,14 @@ def test_history_queries(connector: Connector) -> None:
         ]
         assert s.changed_rows.for_change(first.id) == rows[:2]
         assert s.changed_rows.last_for("txns", "1") == rows[2]
+
+        assert s.changed_rows.created_by_agents("txns") == {}  # the agent only changed one
+        s.changed_rows.save(
+            models.ChangedRow(change_id=second.id, entity="txns", key="3", before=None, after=state)
+        )
+        claude = models.Maker(made_by="claude-1", agent_name="Claude")
+        assert s.changed_rows.created_by_agents("txns") == {"3": claude}
+        assert s.changed_rows.created_by_agents("trades") == {}
         assert s.changed_rows.last_for("accounts", "1") is None
 
 

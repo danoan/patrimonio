@@ -12,7 +12,7 @@ A private household wealth tracker for two people, built to replace a shared Goo
 - **USD equity events** — vesting and sale events with withholding, FX conversion to EUR, and net proceeds tracking.
 - **Projection** — forward projection of net worth.
 - **Income tax estimate** — annual income tax estimate from gross income and marginal brackets.
-- **Agents** — Claude Code, or any program that speaks MCP, can connect with a token created in the settings.
+- **Agents** — Claude Code, or any program that speaks MCP, can connect with a token created in the settings, answer questions about the household's money, and record entries, recurring rules and stock events.
 - **Settings** — accounts, persons, PFU rate, and other configuration.
 
 ## Structure

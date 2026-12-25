@@ -1,9 +1,18 @@
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from decimal import Decimal
 
 from patrimonio_core.errors import DomainError, NotFoundError
-from patrimonio_core.models import Instrument, InstrumentDetail, Position, Price, StockTotals, Trade
-from patrimonio_core.schemas import InstrumentCreate, TradeCreate
+from patrimonio_core.models import (
+    Instrument,
+    InstrumentDetail,
+    Position,
+    Price,
+    StockTotals,
+    Trade,
+    UsdEvent,
+)
+from patrimonio_core.schemas import InstrumentCreate, TradeCreate, UsdEventCreate
 from patrimonio_core.storage import Storage
 
 PFU_KEY = "pfu"
@@ -122,8 +131,22 @@ def position_for_instrument(instrument_id: int, storage: Storage) -> Position | 
     return next((p for p in positions(storage) if p.instrument.id == instrument_id), None)
 
 
-def record_trade(data: TradeCreate, storage: Storage) -> Trade:
+def refuse_repeated_operation(
+    data: TradeCreate | UsdEventCreate, recorded: Iterable[Trade | UsdEvent]
+) -> None:
+    """For programs, which may try again when an answer is lost."""
+    same = ("instrument_id", "date", "kind", "qty")
+    for operation in recorded:
+        if all(getattr(operation, name) == getattr(data, name) for name in same):
+            raise DomainError(
+                f"There is already one with this date, type, stock and quantity: {operation.id}"
+            )
+
+
+def record_trade(data: TradeCreate, storage: Storage, refuse_repeated: bool = False) -> Trade:
     require_instrument(data.instrument_id, storage)
+    if refuse_repeated:
+        refuse_repeated_operation(data, storage.trades.for_instrument(data.instrument_id))
     trade = Trade(**data.model_dump())
 
     if data.kind == "sell":

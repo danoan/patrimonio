@@ -5,9 +5,13 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from patrimonio_core.models import Account, Txn
+from patrimonio_core.memory import InMemoryStorage
+from patrimonio_core.models import Account, Maker, Txn
 from patrimonio_core.periods import current_period, shift_period
-from patrimonio_core.services.ledger import require_txn
+from patrimonio_core.recording import recording
+from patrimonio_core.schemas import AgentCreate, TxnCreate
+from patrimonio_core.services.agents import create_agent
+from patrimonio_core.services.ledger import add_txn_note, create_txn, require_txn
 from patrimonio_core.storage import Storage
 
 # Without dates, the page shows the current month.
@@ -784,3 +788,33 @@ def test_cells_open_with_enter(client: TestClient, storage: Storage) -> None:
         assert "keyup[key=='Enter'&&target==this]" in cell
         assert 'tabindex="0"' in cell
         assert "data-label=" in cell  # its name where the header is not shown
+
+
+@pytest.mark.integration
+def test_entries_created_by_an_agent_have_a_mark(client: TestClient, storage: Storage) -> None:
+    account = _seed_account(storage, "CC")
+    agent = create_agent(AgentCreate(name="Claude <Code>"), storage).agent
+    data = TxnCreate(date="2026-01-15", from_account=account.id, amount_cents=5, comment="Theirs")
+    maker = Maker(made_by=agent.client_id, agent_name=agent.name)
+    assert isinstance(storage, InMemoryStorage)
+    with recording(storage, maker) as recorded:
+        create_txn(data, recorded)
+    create_txn(data.model_copy(update={"comment": "Mine"}), storage)
+    client.cookies.set("locale", "en")
+    for url in (ALL_ENTRIES, "/accounts/CC"):
+        rows = client.get(url).text.split("<tr")
+        marked = [row for row in rows if "agent-mark" in row]
+        assert len(marked) == 1
+        assert "Theirs" in marked[0]
+        assert "Created by Claude &lt;Code&gt;" in marked[0]
+
+
+@pytest.mark.integration
+def test_search_finds_a_word_in_a_note(client: TestClient, storage: Storage) -> None:
+    account = _seed_account(storage, "CC")
+    data = TxnCreate(date="2026-01-15", from_account=account.id, amount_cents=5, comment="Pipes")
+    add_txn_note(create_txn(data, storage).id, "Ask the plumber", storage)
+    create_txn(data.model_copy(update={"comment": "Cake"}), storage)
+    page = client.get(ALL_ENTRIES + "&q=PLUMBER").text
+    assert "Pipes" in page
+    assert "Cake" not in page

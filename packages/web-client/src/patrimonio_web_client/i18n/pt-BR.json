@@ -339,12 +339,13 @@
     "pending_hint": "Movimentos acompanhados até que algo aconteça, como um dinheiro emprestado que deve voltar. Contam nos saldos como qualquer outro.",
     "no_entries_in_dates": "Nenhum movimento nessas datas.",
     "account_required": "Um movimento precisa de pelo menos uma conta. Para trocá-las, escolha a outra primeiro.",
-    "search_placeholder": "Buscar descrição, categoria ou tags",
+    "search_placeholder": "Buscar descrição, categoria, tags ou notas",
     "all_categories": "Todas as categorias",
     "all_accounts": "Todas as contas",
     "account": "Conta",
     "no_entries_found": "Nenhum movimento encontrado. Tente outras datas ou filtros.",
-    "saved_elsewhere": "Salvo, mas fora das datas ou filtros exibidos"
+    "saved_elsewhere": "Salvo, mas fora das datas ou filtros exibidos",
+    "created_by_agent": "Criado por {name}"
   },
   "positions": {
     "col_ticker": "Ticker",

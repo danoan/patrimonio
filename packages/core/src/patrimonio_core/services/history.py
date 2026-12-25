@@ -9,6 +9,7 @@ from patrimonio_core.models import (
     ChangedRow,
     HistoryEntry,
     HistoryPage,
+    Maker,
     Trade,
     UndoBlocker,
 )
@@ -67,6 +68,13 @@ def _entry(change: Change, storage: Storage, names: dict[str, str | None]) -> Hi
         rows=rows,
         names={reference: name for reference in sorted(referred) if (name := names[reference])},
     )
+
+
+def created_by_agents(entity: str, storage: Storage) -> dict[int, Maker]:
+    """id → agent, for those of a repository that an agent created. It may be revoked since."""
+    return {
+        int(key): maker for key, maker in storage.changed_rows.created_by_agents(entity).items()
+    }
 
 
 def require_change(change_id: int, storage: Storage) -> Change:
