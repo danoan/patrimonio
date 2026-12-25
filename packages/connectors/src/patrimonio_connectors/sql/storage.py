@@ -95,6 +95,10 @@ class SqlTxnRepository(SqlRepository[models.Txn, int]):
         )
         return int(self._connection.execute(statement).scalar_one())
 
+    def tags(self) -> list[str]:
+        statement = select(self._c.tags).where(self._c.tags != "").distinct()
+        return sorted(self._connection.execute(statement).scalars())
+
     def first_date(self) -> str | None:
         return self._connection.execute(select(func.min(self._c.date))).scalar_one()
 

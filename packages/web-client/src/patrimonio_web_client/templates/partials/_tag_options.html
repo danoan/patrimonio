@@ -1,0 +1,6 @@
+{% for tag in tags %}
+<div class="pair-picker__item" data-tag-option="{{ tag }}">{{ tag }}</div>
+{% endfor %}
+{% if new_tag %}
+<div class="pair-picker__item pair-picker__item--create" data-tag-option="{{ new_tag }}">{{ t('settings.create_tag', tag=new_tag) }}</div>
+{% endif %}

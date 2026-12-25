@@ -180,6 +180,11 @@ def test_txn_queries(connector: Connector) -> None:
         assert s.txns.resolved_by(march.id) == [paired]
         assert s.txns.search("rent", 0, 9) == [march]
         assert s.txns.search("FOOD", 0, 9) == [january]
+        _txn(s, "2023-01-01", tags="home, fixed")
+        _txn(s, "2023-01-01", tags="home, fixed")
+        _txn(s, "2023-01-01", tags="")
+        assert s.txns.tags() == ["home, fixed"]
+
         accented = _txn(s, "2023-01-01", comment="Água e Pão")
         assert s.txns.search("água E PÃO", 0, 9) == [accented]
         assert s.txns.search("2024-02", flagged.id, 2) == [paired, noted]

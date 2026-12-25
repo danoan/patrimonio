@@ -39,7 +39,7 @@
       {% if error %}<div class="editable-error">{{ error }}</div>{% endif %}
       <div class="modal__actions">
         {% if is_resolved(txn) %}
-        <button type="button" class="btn btn--secondary" hx-delete="{{ resolve_url }}" hx-target="{{ target }}" hx-swap="outerHTML">
+        <button type="button" class="btn btn--secondary" data-notify="saved" hx-delete="{{ resolve_url }}" hx-target="{{ target }}" hx-swap="outerHTML">
           {{ t('resolution.unresolve_button') }}
         </button>
         {% endif %}

@@ -20,6 +20,7 @@ from patrimonio_web_client.forms import (
     cents,
     optional_int,
     parse_change,
+    rejected,
 )
 from patrimonio_web_client.i18n import translate
 from patrimonio_web_client.templates_env import templates
@@ -272,7 +273,7 @@ def resolve_transaction(
         response = _render_resolve_modal(request, api, view, txn, pair_id, error)
         response.headers["HX-Retarget"] = "#resolve-modal-container"
         response.headers["HX-Reswap"] = "innerHTML"
-        return response
+        return rejected(response)
     return view.render(request, api)
 
 
@@ -313,7 +314,7 @@ def add_note(
 ) -> HTMLResponse:
     if not text.strip():
         error = translate(locale, "common.invalid_value")
-        return _render_notes(request, api, view, txn_id, error)
+        return rejected(_render_notes(request, api, view, txn_id, error))
     api.add_note(txn_id, TxnNoteCreate(text=text))
     return _render_notes(request, api, view, txn_id)
 

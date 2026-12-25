@@ -1,10 +1,10 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
-from markupsafe import escape
+from pydantic import ValidationError
 
-from patrimonio_core.models import Person
+from patrimonio_core.models import HouseholdSettings, Person
 from patrimonio_core.money import cents_to_input, fmt_eur, fmt_pct
 from patrimonio_core.schemas import FixedExpenseTagInput, PersonCreate, PersonUpdate, PfuInput
 from patrimonio_core.services.division import withholding_cents
@@ -19,6 +19,7 @@ from patrimonio_web_client.forms import (
     parse_change,
     percent,
 )
+from patrimonio_web_client.fuzzy import search
 from patrimonio_web_client.i18n import translate
 from patrimonio_web_client.templates_env import templates
 
@@ -34,34 +35,71 @@ _FIELDS = {
 }
 
 
+def _settings_context(household: HouseholdSettings) -> dict[str, object]:
+    return {"pfu": household.pfu, "fixed_expense_tag": household.fixed_expense_tag or ""}
+
+
 @router.get("", response_class=HTMLResponse)
 def show_settings(request: Request, api: ApiDep) -> HTMLResponse:
+    context = {"people": api.people(), **_settings_context(api.settings())}
+    return templates.TemplateResponse(request, "pages/settings.html", context)
+
+
+def _same_tag(tag: str, tags: list[str]) -> str | None:
+    """The existing tag that was meant, even if typed with other upper or lower case letters."""
+    if tag in tags:
+        return tag
+    return next((t for t in tags if t.casefold() == tag.casefold()), None)
+
+
+@router.get("/fixed-expense-tag/options", response_class=HTMLResponse)
+def suggest_tags(request: Request, api: ApiDep, tag: str = "") -> HTMLResponse:
     household = api.settings()
-    return templates.TemplateResponse(
-        request,
-        "pages/settings.html",
-        {
-            "people": api.people(),
-            "pfu": household.pfu,
-            "fixed_expense_tag": household.fixed_expense_tag or "",
-            "available_tags": household.available_tags,
-        },
-    )
+    tag = tag.strip()
+    # Nothing was typed yet if the field still has the saved tag: offer all of them.
+    query = "" if tag == household.fixed_expense_tag else tag
+    is_new = tag and "," not in tag and _same_tag(tag, household.available_tags) is None
+    context = {
+        "tags": search(query, household.available_tags),
+        "new_tag": tag if is_new else None,
+    }
+    return templates.TemplateResponse(request, "partials/_tag_options.html", context)
 
 
-@router.post("/pfu", response_class=HTMLResponse)
-def update_pfu(pfu: Annotated[str, Form()], api: ApiDep) -> HTMLResponse:
-    saved = api.set_pfu(PfuInput(pfu=pfu)).pfu
-    return HTMLResponse(f'<span id="pfu-val">{escape(saved)}</span>')
+async def _get_changes(request: Request) -> dict[str, str]:
+    """The fields sent. As a form parameter, an emptied one would look like a missing one."""
+    return {name: str(value).strip() for name, value in (await request.form()).items()}
 
 
-@router.post("/fixed-expense-tag", response_class=HTMLResponse)
-def update_fixed_expense_tag(
-    api: ApiDep, locale: LocaleDep, tag: Annotated[str, Form()] = ""
+@router.post("", response_class=HTMLResponse)
+def save_settings(
+    request: Request,
+    api: ApiDep,
+    locale: LocaleDep,
+    changes: Annotated[dict[str, str], Depends(_get_changes)],
 ) -> HTMLResponse:
-    saved = api.set_fixed_expense_tag(FixedExpenseTagInput(tag=tag)).fixed_expense_tag
-    label = saved or translate(locale, "settings.no_tag_selected")
-    return HTMLResponse(f'<span id="fixed-expense-tag-val">{escape(label)}</span>')
+    """Save the settings that were sent, and leave the others as they are."""
+    household = api.settings()
+    pfu = tag = None
+    # Check everything before saving anything. The setting may be in a tab that is not shown,
+    # so the messages name it.
+    if "pfu" in changes:
+        try:
+            pfu = PfuInput(pfu=changes["pfu"])
+        except ValidationError:
+            return HTMLResponse(translate(locale, "settings.invalid_pfu"), status_code=422)
+    if "tag" in changes:
+        typed = changes["tag"]
+        try:
+            tag = FixedExpenseTagInput(tag=_same_tag(typed, household.available_tags) or typed)
+        except ValidationError:
+            return HTMLResponse(translate(locale, "settings.tag_with_comma"), status_code=422)
+    if pfu:
+        household = api.set_pfu(pfu)
+    if tag:
+        household = api.set_fixed_expense_tag(tag)
+    context = _settings_context(household)
+    return templates.TemplateResponse(request, "partials/_settings_form.html", context)
 
 
 # --- People ---

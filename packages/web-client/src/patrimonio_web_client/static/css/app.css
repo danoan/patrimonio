@@ -184,6 +184,15 @@ tr:hover td { background: var(--paper); }
 .editable-input { width: 100%; padding: 0.2rem 0.4rem; font-size: inherit; }
 .editable-error { color: var(--neg); font-size: 0.75rem; margin-top: 0.25rem; }
 
+/* ── Row to add an entry to a table ──────────────── */
+.new-row__open { padding: 0; }
+.new-row__open .btn { display: block; width: 100%; padding: 0.75rem; text-align: center; }
+[data-new-row] td { padding-inline: 0.35rem; }
+[data-new-row] .editable-input { min-width: 6rem; }
+.new-row__actions { display: flex; gap: 0.25rem; justify-content: flex-end; }
+.new-row__actions .btn { padding: 0.25rem 0.5rem; font-size: 1.1rem; line-height: 1; }
+.new-row__actions .btn--confirm { color: var(--pos); }
+
 /* ── Tier badges ─────────────────────────────────── */
 .tier {
   display: inline-block;
@@ -487,6 +496,10 @@ input.num-input {
   cursor: default;
 }
 .pair-picker__item--empty:hover { background: none; }
+.pair-picker__item.active { background: var(--paper); }
+.pair-picker__item--create { color: var(--accent); }
+.pair-picker__results:empty,
+[data-tag-picker]:not(:focus-within) .pair-picker__results { display: none; }
 
 /* ── Net-worth chart ─────────────────────────────── */
 .chart-wrap {
@@ -535,18 +548,26 @@ input.num-input {
 .htmx-indicator { opacity: 0; transition: opacity 0.2s; }
 .htmx-request .htmx-indicator { opacity: 1; }
 
-.toast {
-  position: fixed;
-  bottom: 1.5rem;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: min(32rem, calc(100vw - 2rem));
+/* ── Nothing to do yet ───────────────────────────── */
+.btn:disabled { opacity: 0.4; cursor: default; pointer-events: none; }
+
+/* ── Title with the main action of the page ──────── */
+.page-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+
+/* ── Notifications ───────────────────────────────── */
+.notification {
+  inset: auto 1.5rem 1.5rem auto;
+  margin: 0;
+  max-width: min(24rem, calc(100vw - 3rem));
   padding: 0.75rem 1rem;
   background: var(--surface);
   color: var(--ink);
-  border: 1px solid var(--neg);
-  border-left-width: 4px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--pos);
   border-radius: var(--radius);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  z-index: 1000;
+  font-size: 0.875rem;
 }
+.notification--error { border-left-color: var(--neg); }
+.notification:popover-open { animation: notification-in 0.2s ease-out; }
+@keyframes notification-in { from { opacity: 0; transform: translateY(0.5rem); } }

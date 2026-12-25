@@ -18,6 +18,7 @@ from patrimonio_web_client.forms import (
     LocaleDep,
     cents,
     parse_change,
+    rejected,
 )
 from patrimonio_web_client.i18n import translate
 from patrimonio_web_client.routers.transactions import TxnForm, render_statement
@@ -160,7 +161,7 @@ def record_account_valuation(
         api.record_valuation(account_id, data)
     except (ValueError, ApiRefusedError):
         error = translate(locale, "common.invalid_value")
-        return _render_valuations(request, api, account_id, error)
+        return rejected(_render_valuations(request, api, account_id, error))
     return _render_valuations(request, api, account_id)
 
 

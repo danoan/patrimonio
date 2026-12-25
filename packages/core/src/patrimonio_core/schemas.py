@@ -273,5 +273,12 @@ class PfuInput(_Input):
     pfu: Annotated[str, AfterValidator(_rate_string)]
 
 
+def _single_tag(value: str | None) -> str | None:
+    value = (value or "").strip()
+    if "," in value:  # what separates one tag from the next, so it would never match
+        raise ValueError("a tag cannot contain a comma")
+    return value or None
+
+
 class FixedExpenseTagInput(_Input):
-    tag: OptionalText = None
+    tag: Annotated[str | None, AfterValidator(_single_tag)] = None

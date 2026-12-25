@@ -60,6 +60,10 @@ class TxnRepository(Repository[Txn, int], Protocol):
         """Inflows − outflows in cents, over the dates within [start, end]."""
         ...
 
+    def tags(self) -> list[str]:
+        """The distinct values of `tags`, each a comma-separated list."""
+        ...
+
     def first_date(self) -> str | None: ...
 
     def recent(self, limit: int) -> list[Txn]:

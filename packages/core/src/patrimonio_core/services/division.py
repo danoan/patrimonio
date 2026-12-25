@@ -33,9 +33,12 @@ def _split_tags(raw: str | None) -> set[str]:
     return {t.strip() for t in raw.split(",") if t.strip()}
 
 
-def list_rule_tags(storage: Storage) -> list[str]:
-    """Distinct tags in use across recurring rules, for the fixed-expense-tag picker."""
-    return sorted({tag for rule in storage.recurring_rules.all() for tag in _split_tags(rule.tags)})
+def list_tags(storage: Storage) -> list[str]:
+    """Distinct tags of recurring rules and transactions, and the one for fixed expenses, which
+    may not be in use yet."""
+    lists = [rule.tags for rule in storage.recurring_rules.all()]
+    lists += [*storage.txns.tags(), fixed_expense_tag(storage)]
+    return sorted({tag for tags in lists for tag in _split_tags(tags)})
 
 
 def fixed_expense_tag(storage: Storage) -> str | None:

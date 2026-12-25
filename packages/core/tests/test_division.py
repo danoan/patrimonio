@@ -3,14 +3,15 @@ from decimal import Decimal
 
 import pytest
 
-from patrimonio_core.models import Person, RecurringRule, Setting
+from patrimonio_core.models import Person, RecurringRule, Setting, Txn
 from patrimonio_core.periods import current_period
-from patrimonio_core.schemas import AccountCreate, TxnCreate
+from patrimonio_core.schemas import AccountCreate, FixedExpenseTagInput, TxnCreate
+from patrimonio_core.services import household
 from patrimonio_core.services.accounts import create_account
 from patrimonio_core.services.division import (
     compute_split,
     fixed_expense_tag,
-    list_rule_tags,
+    list_tags,
     month_range,
 )
 from patrimonio_core.services.ledger import create_txn
@@ -143,7 +144,7 @@ def test_fixed_expense_tag_blank_setting_is_none(storage: Storage) -> None:
 
 
 @pytest.mark.unit
-def test_list_rule_tags_dedupes_and_sorts(storage: Storage) -> None:
+def test_list_tags_dedupes_and_sorts(storage: Storage) -> None:
     storage.recurring_rules.save(
         RecurringRule(kind="fixed", description="A", amount_cents=100, tags="home, fixed")
     )
@@ -156,7 +157,7 @@ def test_list_rule_tags_dedupes_and_sorts(storage: Storage) -> None:
     storage.recurring_rules.save(
         RecurringRule(kind="fixed", description="D", amount_cents=400, tags=None)
     )
-    assert list_rule_tags(storage) == ["fixed", "home", "travel"]
+    assert list_tags(storage) == ["fixed", "home", "travel"]
 
 
 @pytest.mark.unit
@@ -233,3 +234,18 @@ def test_compute_split_uses_custom_date_range(storage: Storage) -> None:
     # Reversed bounds are swapped rather than yielding an empty range.
     reversed_split = compute_split(storage, date(2024, 4, 5), date(2024, 3, 20))
     assert reversed_split.total_fixed_cents == 6_000
+
+
+@pytest.mark.unit
+def test_list_tags_includes_transactions_and_the_fixed_expense_tag(storage: Storage) -> None:
+    storage.txns.save(Txn(date="2026-01-01", to_account=1, amount_cents=1, tags="trip, food"))
+    household.set_fixed_expense_tag(FixedExpenseTagInput(tag="  new one "), storage)
+    assert list_tags(storage) == ["food", "new one", "trip"]
+    household.set_fixed_expense_tag(FixedExpenseTagInput(tag=" "), storage)
+    assert fixed_expense_tag(storage) is None
+
+
+@pytest.mark.unit
+def test_the_fixed_expense_tag_is_a_single_one() -> None:
+    with pytest.raises(ValueError, match="cannot contain a comma"):
+        FixedExpenseTagInput(tag="home, fixed")

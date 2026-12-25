@@ -4,7 +4,7 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from patrimonio_core.models import Account
+from patrimonio_core.models import Account, Txn
 from patrimonio_core.storage import Storage
 from patrimonio_web_client.i18n import translate
 from patrimonio_web_client.main import create_app
@@ -54,7 +54,7 @@ def test_a_rule_broken_in_the_api_reaches_the_user(client: TestClient, storage: 
 
 
 def test_settings_echo_is_escaped(client: TestClient) -> None:
-    response = client.post("/settings/fixed-expense-tag", data={"tag": "<b>x</b>"})
+    response = client.post("/settings", data={"tag": "<b>x</b>"})
     assert "<b>" not in response.text
     assert "&lt;b&gt;x&lt;/b&gt;" in response.text
 
@@ -77,3 +77,27 @@ def test_api_unreachable() -> None:
 
     response = _client_of(httpx2.MockTransport(refuse)).get("/")
     assert (response.status_code, response.text) == (503, _text("common.service_unavailable"))
+
+
+def test_only_a_refused_input_is_marked_as_rejected(client: TestClient, storage: Storage) -> None:
+    """These answers are a success for HTTP; without the mark, the page would say "Saved"."""
+    account = storage.accounts.save(
+        Account(code="A", name="x", tier="immediate", opening_date="2024-01-01")
+    )
+    txn = storage.txns.save(Txn(date="2024-01-01", to_account=account.id, amount_cents=1))
+    valuations = f"/accounts/{account.id}/valuations"
+    for method, url, bad, good in (
+        ("PATCH", f"/transactions/{txn.id}/field/amount_cents", {"value": "abc"}, {"value": "2"}),
+        ("POST", f"/transactions/{txn.id}/notes", {"text": " "}, {"text": "note"}),
+        ("POST", f"/transactions/{txn.id}/resolve", {}, {"resolution_note": "done"}),
+        (
+            "POST",
+            valuations,
+            {"period": "2024-01", "balance_str": "abc"},
+            {"period": "2024-01", "balance_str": "2"},
+        ),
+    ):
+        response = client.request(method, url, data=bad)
+        assert (response.status_code, response.headers.get("X-Rejected")) == (200, "true"), url
+        response = client.request(method, url, data=good)
+        assert (response.status_code, response.headers.get("X-Rejected")) == (200, None), url

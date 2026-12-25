@@ -66,3 +66,152 @@ The web client has no login of its own, so when deployed it MUST be behind a pro
 - GIVEN the application deployed with `docker/docker-compose.yml`
 - WHEN the site is opened without credentials
 - THEN Traefik answers 401
+
+### Requirement: Settings in tabs
+
+The Settings page SHALL be divided into three tabs: taxes, split and household. Each one SHALL have its own address.
+
+#### Scenario: Opening the settings
+
+- WHEN the Settings page is opened from the sidebar
+- THEN the tab of taxes is shown, and the settings of the other two are hidden
+
+#### Scenario: Reloading
+
+- GIVEN the tab of the split is open
+- WHEN the page is reloaded
+- THEN the same tab is shown
+
+#### Scenario: No people yet
+
+- GIVEN a household without people
+- WHEN the link to set them up is followed from the split page
+- THEN the Settings page opens on the tab of the household
+
+### Requirement: Settings show their saved value
+
+The field of a setting SHALL show the value that is saved, without repeating it elsewhere.
+
+#### Scenario: The rate is saved
+
+- WHEN `0.28` is saved as the PFU rate
+- THEN the field shows `0.28`
+
+### Requirement: Choosing the fixed expenses tag
+
+The fixed expenses tag SHALL be typed in a field that suggests the existing tags closest to the text, ignoring accents, missing letters and small typos. Pressing Enter saves the text typed, creating the tag if it does not exist. A suggestion can also be chosen, with the mouse or the arrow keys.
+
+#### Scenario: A few letters
+
+- GIVEN the tags `casa` and `fixo`
+- WHEN `cas` is typed
+- THEN `casa` is suggested, and `fixo` is not
+
+#### Scenario: A new tag
+
+- GIVEN no tag `viagem`
+- WHEN `viagem` is typed, followed by Enter
+- THEN `viagem` is the fixed expenses tag, and is suggested from then on
+
+#### Scenario: An existing tag in capital letters
+
+- GIVEN the tag `casa`
+- WHEN `CASA` is typed, followed by Enter
+- THEN `casa` is the fixed expenses tag, and no other tag is created
+
+#### Scenario: Nothing typed
+
+- WHEN the field is emptied, followed by Enter
+- THEN there is no fixed expenses tag
+
+#### Scenario: More than one tag
+
+- WHEN `casa, fixo` is typed, followed by Enter
+- THEN it is refused with a message in the user's language
+
+### Requirement: Adding people in the table
+
+People SHALL be added in the last row of their table, with one input under each column that can be filled in.
+
+#### Scenario: A new person
+
+- GIVEN the last row was clicked, anywhere along it, and every input was filled in
+- WHEN Enter is pressed
+- THEN the person is in the table, and the last row has the button again
+
+#### Scenario: Changing one's mind
+
+- GIVEN some inputs were filled in
+- WHEN Escape is pressed
+- THEN nobody is added, and the inputs are empty the next time
+
+#### Scenario: An amount that cannot be read
+
+- WHEN the row is saved with `abc` as an amount
+- THEN a message is shown, nobody is added, and the row keeps what was typed
+
+### Requirement: Explained columns of people
+
+Every column of the table of people, other than the name, SHALL have a tooltip that says what the amount is and what it is used for.
+
+#### Scenario: Why the net salary cannot be edited
+
+- WHEN the pointer is over the "Net Salary" column header
+- THEN a tooltip says that it is calculated, as net before PAS minus PAS
+
+### Requirement: Notifications
+
+A message that needs no answer from the user SHALL be shown in a panel at the bottom right of the page, which disappears by itself. A new message replaces the one shown.
+
+#### Scenario: Something was saved
+
+- WHEN the amount of a transaction is changed
+- THEN "Saved" appears in the panel, and disappears after a few seconds
+
+#### Scenario: Something was removed
+
+- WHEN a transaction is removed
+- THEN "Removed" appears in the panel
+
+#### Scenario: An error, then a success
+
+- GIVEN the panel shows that a value is invalid
+- WHEN the value is corrected and saved
+- THEN the panel shows "Saved" instead
+
+### Requirement: Messages that need the user
+
+A question, or an error next to an input that is still open, SHALL stay where it is until the user deals with it, and MUST NOT be shown as saved.
+
+#### Scenario: A bad amount in a cell
+
+- WHEN `abc` is saved in an amount cell
+- THEN the error stays in the cell, and "Saved" does not appear
+
+### Requirement: One button saves the settings
+
+The Settings page SHALL have a single button that saves the changes made in all its tabs, and only those. It SHALL be faded and disabled while there is nothing to save. The table of people is not included: it saves each cell when it is edited.
+
+#### Scenario: Something changes, and changes back
+
+- GIVEN a saved PFU rate of `0.30`
+- WHEN `0.31` is typed, then `0.30` again
+- THEN the button is enabled, then faded again
+
+#### Scenario: Changes in two tabs
+
+- GIVEN a new PFU rate was typed, and then a new fixed expenses tag, in another tab
+- WHEN the button is used
+- THEN both are saved, and the button is faded
+
+#### Scenario: Two people at once
+
+- GIVEN two open Settings pages, and a PFU rate saved from the first
+- WHEN only the tag is changed and saved from the second
+- THEN the PFU rate saved from the first is kept
+
+#### Scenario: One of the values is refused
+
+- GIVEN a new tag was typed, and `7` as the PFU rate
+- WHEN the button is used
+- THEN a message says what is wrong with the PFU rate, and neither is saved

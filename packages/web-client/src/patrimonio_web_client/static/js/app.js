@@ -10,15 +10,28 @@ function applyActiveTab() {
   });
 }
 
+function selectTab(group, btn) {
+  group.querySelectorAll("[data-tab]").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  applyActiveTab();
+}
+
 document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-tab]");
   if (!btn) return;
   const group = btn.closest("[data-tab-group]");
   if (!group) return;
-  group.querySelectorAll("[data-tab]").forEach((b) => b.classList.remove("active"));
-  btn.classList.add("active");
-  applyActiveTab();
+  selectTab(group, btn);
+  if ("tabHash" in group.dataset) history.replaceState(null, "", `#${btn.dataset.tab}`);
 });
+
+// With data-tab-hash, the tab is part of the address (/settings#split): it can be
+// linked to, and survives a reload.
+const hashGroup = document.querySelector("[data-tab-group][data-tab-hash]");
+const hashTab = [...(hashGroup?.querySelectorAll("[data-tab]") ?? [])].find(
+  (b) => `#${b.dataset.tab}` === location.hash,
+);
+if (hashTab) selectTab(hashGroup, hashTab);
 
 document.body.addEventListener("htmx:afterSwap", applyActiveTab);
 
@@ -55,6 +68,31 @@ document.addEventListener("keydown", (e) => {
   input.dataset.cancelled = "1";
   const cell = input.closest("td");
   if (cell) cell.textContent = input.dataset.original;
+});
+
+// New entry in a table: the button in the last row is replaced by a row of inputs, until
+// it is saved (the server sends the table again) or cancelled.
+function toggleNewRow(row, open) {
+  row.hidden = !open;
+  row.previousElementSibling.hidden = open;
+  if (open) {
+    row.querySelector("input").focus();
+  } else {
+    row.querySelector("form").reset();
+    row.previousElementSibling.querySelector("[data-new-row-open]").focus();
+  }
+}
+
+document.addEventListener("click", (e) => {
+  const open = e.target.closest("[data-new-row-open]");
+  if (open) toggleNewRow(open.closest("tr").nextElementSibling, true);
+  const cancel = e.target.closest("[data-new-row-cancel]");
+  if (cancel) toggleNewRow(cancel.closest("[data-new-row]"), false);
+});
+
+document.addEventListener("keydown", (e) => {
+  const row = e.key === "Escape" && e.target.closest("[data-new-row]");
+  if (row) toggleNewRow(row, false);
 });
 
 // Modal: open/close via data-modal-open="<dialog id>" / data-modal-close,
@@ -148,17 +186,101 @@ document.addEventListener("click", (e) => {
   }
 });
 
-// Failed htmx requests (4xx/5xx) otherwise fail silently: show a toast.
-// 422 bodies carry a human-readable validation message from the server.
-let toastTimer;
+// Form with data-changes-only: its submit button is enabled only while something differs from
+// what is saved, and only that is sent, so as not to undo what someone else saved meanwhile.
+const changedInputs = (form) =>
+  [...form.elements].filter((el) => el.name && el.value !== el.defaultValue);
+
+function updateSaveButtons() {
+  document.querySelectorAll("form[data-changes-only]").forEach((form) => {
+    const button = document.querySelector(`button[type=submit][form="${form.id}"]`);
+    button.disabled = changedInputs(form).length === 0;
+  });
+}
+
+document.addEventListener("input", updateSaveButtons);
+document.body.addEventListener("htmx:afterSwap", updateSaveButtons);
+window.addEventListener("pageshow", updateSaveButtons); // browsers can restore typed text
+
+document.body.addEventListener("htmx:configRequest", (e) => {
+  if (!e.target.matches("form[data-changes-only]")) return;
+  const changed = changedInputs(e.target).map((el) => el.name);
+  for (const name of Object.keys(e.detail.parameters)) {
+    if (!changed.includes(name)) delete e.detail.parameters[name];
+  }
+});
+
+// Tag picker: a click on a suggestion, or the arrows and Enter, put it in the field. Enter
+// also saves, either the suggestion or what was typed (which may be a new tag).
+function chooseTag(option) {
+  const picker = option.closest("[data-tag-picker]");
+  picker.querySelector("input").value = option.dataset.tagOption;
+  picker.querySelector("[data-tag-options]").innerHTML = "";
+  updateSaveButtons();
+}
+
+document.addEventListener("keydown", (e) => {
+  const picker = e.target.closest?.("[data-tag-picker]");
+  if (!picker) return;
+  const options = [...picker.querySelectorAll("[data-tag-option]")];
+  const current = options.findIndex((o) => o.classList.contains("active"));
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    options[current]?.classList.remove("active");
+    const next = e.key === "ArrowDown" ? current + 1 : Math.max(current, 0) - 1;
+    const option = options.at(next % options.length);
+    option?.classList.add("active");
+    option?.scrollIntoView({ block: "nearest" });
+  } else if (e.key === "Enter" && current >= 0) {
+    e.preventDefault();
+    const { form } = e.target;
+    chooseTag(options[current]);
+    if (changedInputs(form).length > 0) form.requestSubmit();
+  } else if (e.key === "Escape") {
+    picker.querySelector("[data-tag-options]").innerHTML = "";
+  }
+});
+
+// Keep the focus in the input: the suggestions are only shown while it has it.
+document.addEventListener("mousedown", (e) => {
+  if (e.target.closest("[data-tag-option]")) e.preventDefault();
+});
+
+document.addEventListener("click", (e) => {
+  const option = e.target.closest("[data-tag-option]");
+  if (option) chooseTag(option);
+});
+
+// Notifications: whatever the user has to know, but not to answer, is shown for a moment in
+// the corner of the page. A new one replaces the previous one.
+const notification = document.getElementById("notification");
+let notificationTimer;
+
+function notify(text, isError = false) {
+  clearTimeout(notificationTimer);
+  if (notification.matches(":popover-open")) notification.hidePopover();
+  notification.textContent = text;
+  notification.classList.toggle("notification--error", isError);
+  notification.showPopover(); // above everything, open dialogs included
+  notificationTimer = setTimeout(() => notification.hidePopover(), isError ? 6000 : 2500);
+}
+
+// Something was saved, unless the answer is the same input again, with an error next to it.
+// An element can say which message fits, if its verb does not, with data-notify.
+document.body.addEventListener("htmx:afterRequest", (e) => {
+  const { successful, requestConfig, elt, xhr } = e.detail;
+  if (!successful || requestConfig.verb === "get" || xhr.getResponseHeader("X-Rejected")) return;
+  const message = elt.dataset.notify ?? (requestConfig.verb === "delete" ? "removed" : "saved");
+  notify(notification.dataset[message]);
+});
+
+// 422 and 503 bodies carry a message for the user.
 document.body.addEventListener("htmx:responseError", (e) => {
-  const toast = document.getElementById("toast");
-  if (!toast) return;
   const { status, responseText } = e.detail.xhr;
-  toast.textContent = status === 422 && responseText ? responseText : toast.dataset.generic;
-  toast.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toast.hidden = true;
-  }, 6000);
+  const isMessage = [422, 503].includes(status) && responseText;
+  notify(isMessage ? responseText : notification.dataset.error, true);
+});
+
+document.body.addEventListener("htmx:sendError", () => {
+  notify(notification.dataset.unavailable, true);
 });

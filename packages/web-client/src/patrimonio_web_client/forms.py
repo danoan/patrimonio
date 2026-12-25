@@ -55,6 +55,12 @@ def optional_int(raw: str | None) -> int | None:
 OptionalForm = Annotated[str | None, Form()]
 
 
+def rejected(response: HTMLResponse) -> HTMLResponse:
+    """Mark a page fragment that shows an error next to the input, since nothing was saved."""
+    response.headers["X-Rejected"] = "true"
+    return response
+
+
 def _as_typed(raw: str) -> object:
     return raw
 
@@ -95,7 +101,7 @@ class CellEditor:
         response = self._render(request, typed, error)
         response.headers["HX-Retarget"] = "closest td"
         response.headers["HX-Reswap"] = "innerHTML"
-        return response
+        return rejected(response)
 
     def _render(self, request: Request, value: str, error: str | None) -> HTMLResponse:
         context = {**vars(self), "value": value, "error": error}

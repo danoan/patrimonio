@@ -92,6 +92,9 @@ class MemoryTxnRepository(MemoryRepository[Txn, int]):
         inflow = sum(t.amount_cents for t in txns if t.to_account == account_id)
         return inflow - sum(t.amount_cents for t in txns if t.from_account == account_id)
 
+    def tags(self) -> list[str]:
+        return sorted({t.tags for t in self.all() if t.tags})
+
     def first_date(self) -> str | None:
         return min((t.date for t in self.all()), default=None)
 

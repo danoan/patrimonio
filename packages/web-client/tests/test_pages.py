@@ -1,9 +1,11 @@
 """Smoke tests for pages and partials that lack coverage."""
 
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
-from patrimonio_core.models import Account, Person
+from patrimonio_core.models import Account, Person, RecurringRule
 from patrimonio_core.schemas import AccountCreate, TxnCreate
 from patrimonio_core.services.accounts import create_account
 from patrimonio_core.services.ledger import create_txn
@@ -135,6 +137,23 @@ def test_config_page(client: TestClient) -> None:
 
 
 @pytest.mark.integration
+def test_settings_are_divided_into_tabs(client: TestClient) -> None:
+    page = client.get("/settings").text
+    panels = page.split("data-panel=")[1:]
+    assert [panel.split('"')[1] for panel in panels] == ["taxes", "split", "household"]
+    for panel, content in zip(panels, ('name="pfu"', 'name="tag"', 'id="salaries"'), strict=True):
+        assert content in panel
+    for name in ("Impostos", "Divisão", "Família"):
+        assert f">{name}</button>" in page
+
+
+@pytest.mark.integration
+def test_pages_that_need_people_link_to_their_tab(client: TestClient) -> None:
+    for page in ("/division", "/income-tax"):
+        assert 'href="/settings#household"' in client.get(page).text
+
+
+@pytest.mark.integration
 def test_create_person_via_config(client: TestClient) -> None:
     response = client.post(
         "/settings/people",
@@ -149,6 +168,25 @@ def test_create_person_via_config(client: TestClient) -> None:
     )
     assert response.status_code == 200
     assert "Sofia" in response.text
+
+
+@pytest.mark.integration
+def test_people_are_added_in_the_last_row_of_the_table(client: TestClient) -> None:
+    table = client.get("/settings").text.split('id="salaries"')[-1].split("</table>")[0]
+    columns = table.split("</thead>")[0].count("<th>") + table.split("</thead>")[0].count("<th ")
+    button, new_row = table.split("<tr data-new-row hidden>")
+    assert "Adicionar pessoa</button>" in button.split("<tr>")[-1]
+    assert new_row.count("<td>") == columns
+    for icon, label in (("&check;", "Salvar"), ("&times;", "Cancelar")):
+        assert re.search(rf'aria-label="{label}"[^>]*>{icon}</button>', new_row)
+    assert re.findall(r'form="new-person" type="text" name="(\w+)"', new_row) == [
+        "name",
+        "gross_str",
+        "net_before_taxes_str",
+        "net_taxable_str",
+        "net_taxable_avg_str",
+        "withholding_str",
+    ]
 
 
 @pytest.mark.integration
@@ -178,28 +216,96 @@ def test_delete_transaction_from_statement(client: TestClient, storage: Storage)
     assert "Remove-me" not in detail.text
 
 
-@pytest.mark.integration
-def test_update_pfu(client: TestClient) -> None:
-    response = client.post("/settings/pfu", data={"pfu": "0.28"})
-    assert response.status_code == 200
-    assert "0.28" in response.text
+def _saved_tag(storage: Storage) -> str | None:
+    setting = storage.settings.get("fixed_expense_tag")
+    return setting.value if setting else None
 
 
-@pytest.mark.integration
-def test_update_fixed_expense_tag(client: TestClient) -> None:
-    response = client.post("/settings/fixed-expense-tag", data={"tag": "home"})
-    assert response.status_code == 200
-    assert "home" in response.text
-    assert 'id="fixed-expense-tag-val"' in response.text
-
-
-@pytest.mark.integration
-def test_config_page_lists_rule_tags(client: TestClient, storage: Storage) -> None:
-    from patrimonio_core.models import RecurringRule
-
+def _seed_tags(storage: Storage, tags: str) -> None:
     storage.recurring_rules.save(
-        RecurringRule(kind="fixed", description="Rent", amount_cents=1000, tags="home")
+        RecurringRule(kind="fixed", description="Rent", amount_cents=1000, tags=tags)
     )
-    response = client.get("/settings")
-    assert response.status_code == 200
-    assert "home" in response.text
+
+
+@pytest.mark.integration
+def test_one_button_saves_all_settings(client: TestClient) -> None:
+    page = client.get("/settings").text
+    assert re.findall(r'<button type="submit" form="settings-form"[^>]*disabled>', page)
+    assert 'type="submit"' not in page.split('id="settings-form"')[1].split("</form>")[0]
+
+    saved = client.post("/settings", data={"pfu": "0.28", "tag": "home"}).text
+    for text in (saved, client.get("/settings").text):
+        assert 'value="0.28"' in text
+        assert 'value="home"' in text
+
+
+@pytest.mark.integration
+def test_settings_that_are_not_sent_stay_the_same(client: TestClient, storage: Storage) -> None:
+    client.post("/settings", data={"pfu": "0.28", "tag": "home"})
+    client.post("/settings", data={"tag": "other"})
+    client.post("/settings", data={"pfu": "0.29"})
+    assert _saved_tag(storage) == "other"
+    client.post("/settings", data={"tag": ""})
+    assert _saved_tag(storage) == ""
+    assert 'value="0.29"' in client.get("/settings").text
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"pfu": "7", "tag": "home"}, "A taxa PFU deve ser um número entre 0 e 1."),
+        ({"pfu": "", "tag": "home"}, "A taxa PFU deve ser um número entre 0 e 1."),
+        ({"pfu": "0.28", "tag": "home, fixed"}, "Uma tag não pode conter vírgula."),
+    ],
+)
+def test_nothing_is_saved_if_one_setting_is_refused(
+    client: TestClient, storage: Storage, changes: dict[str, str], message: str
+) -> None:
+    response = client.post("/settings", data=changes)
+    assert (response.status_code, response.text) == (422, message)
+    assert storage.settings.all() == []
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("typed", "saved"),
+    [("new one", "new one"), (" home ", "home"), ("HOME", "home"), ("hom", "hom"), ("", "")],
+)
+def test_saving_the_fixed_expense_tag(
+    client: TestClient, storage: Storage, typed: str, saved: str
+) -> None:
+    _seed_tags(storage, "home,other")
+    client.post("/settings", data={"tag": typed})
+    assert _saved_tag(storage) == saved
+
+
+@pytest.mark.integration
+def test_tag_suggestions(client: TestClient, storage: Storage) -> None:
+    _seed_tags(storage, "casa, fixo, pão")
+
+    def suggested(typed: str) -> list[str]:
+        response = client.get("/settings/fixed-expense-tag/options", params={"tag": typed})
+        return re.findall(r'data-tag-option="(.*?)"', response.text)
+
+    assert suggested("") == ["casa", "fixo", "pão"]
+    assert suggested("cas") == ["casa", "cas"]  # the last one creates it
+    assert suggested("CASA") == ["casa"]
+    assert suggested("viagem") == ["viagem"]
+    assert suggested("casa, fixo") == []
+    client.post("/settings", data={"tag": "casa"})
+    assert suggested("casa") == ["casa", "fixo", "pão"]
+
+
+@pytest.mark.integration
+def test_the_columns_of_people_are_explained(client: TestClient) -> None:
+    client.cookies.set("locale", "en")
+    head = client.get("/settings").text.split('id="salaries"')[1].split("</thead>")[0]
+    assert re.findall(r'<th class="num" title="[^"]{20,}">([^<]+)</th>', head) == [
+        "Gross Salary",
+        "Net before PAS",
+        "Net Taxable",
+        "Net Taxable (12-Mo Avg)",
+        "PAS",
+        "Net Salary",
+    ]
