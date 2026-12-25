@@ -4,7 +4,7 @@
 
 ### Requirement: Balance from a valuation
 
-An account of type `variable` SHALL be a valued one: once it has a recorded valuation, its balance is the one of the latest month recorded, whatever the ledger says, and transactions do not change it until another valuation is recorded. Until the first one, its balance comes from the ledger.
+An account of type `variable` SHALL be a valued one: once it has a recorded valuation, its balance is the one of the latest month recorded, up to the current one, whatever the ledger says, and transactions do not change it until another valuation is recorded. Until the first one, its balance comes from the ledger.
 
 #### Scenario: An investment that gained value
 
@@ -27,6 +27,12 @@ An account of type `variable` SHALL be a valued one: once it has a recorded valu
 
 - GIVEN an account whose only valuation is deleted
 - THEN its balance comes from the ledger again
+
+#### Scenario: A valuation of a later month
+
+- GIVEN an account of type `variable` with a valuation of 1 100,00 € for this month
+- WHEN 1 200,00 € are recorded for next month
+- THEN its balance is still 1 100,00 €
 
 ### Requirement: Monthly valuations
 
