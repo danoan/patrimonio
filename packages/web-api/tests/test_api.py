@@ -121,6 +121,7 @@ def test_stocks(api: TestClient, storage: InMemoryStorage) -> None:
     assert api.get("/positions").json()[0]["unrealized_cents"] is None
     assert api.put(price, json={"price_cents": 150}).json()["price_cents"] == 150
     assert api.get("/positions").json()[0]["unrealized_cents"] == 100
+    assert api.get("/positions/totals").json()["value_cents"] == 300
     assert len(api.get("/instruments?currency=EUR").json()) == 1
     assert api.get("/instruments?currency=USD").json() == []
     assert api.get("/instruments/by-ticker/ABC").json()["trades"] == [trade]

@@ -1,0 +1,31 @@
+{% macro gain_card(label, hint, cents) %}
+<div class="kpi-card">
+  <div class="kpi-card__label" title="{{ hint }}">{{ label }}</div>
+  <div class="kpi-card__value {% if cents and cents > 0 %}pos{% elif cents %}neg{% endif %}">
+    {%- if cents is none %}—{% else %}{{ cents | eur }}{% endif -%}
+  </div>
+  {{ caller() }}
+</div>
+{% endmacro %}
+{% macro missing_prices() %}
+{% if eur_totals.tickers_without_price %}
+<div style="font-size:0.75rem;color:var(--ink-muted);margin-top:0.35rem">
+  {{ t('stocks.without_price', tickers=eur_totals.tickers_without_price | join(", ")) }}
+</div>
+{% endif %}
+{% endmacro %}
+<div class="kpi-grid" style="margin-bottom:1.5rem">
+  <div class="kpi-card">
+    <div class="kpi-card__label" title="{{ t('stocks.total_invested_hint') }}">{{ t('stocks.total_invested') }}</div>
+    <div class="kpi-card__value">{{ eur_totals.invested_cents | eur }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-card__label" title="{{ t('stocks.total_value_hint') }}">{{ t('stocks.total_value') }}</div>
+    <div class="kpi-card__value">
+      {%- if eur_totals.value_cents is none %}—{% else %}{{ eur_totals.value_cents | eur }}{% endif -%}
+    </div>
+    {{ missing_prices() }}
+  </div>
+  {% call gain_card(t('stocks.total_unrealized'), t('stocks.total_unrealized_hint'), eur_totals.unrealized_cents) %}{{ missing_prices() }}{% endcall %}
+  {% call gain_card(t('stocks.total_realized'), t('stocks.total_realized_hint'), eur_totals.realized_cents) %}{% endcall %}
+</div>

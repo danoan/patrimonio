@@ -167,7 +167,16 @@
     "positions_section": "Positions",
     "add_trade_button": "Add trade",
     "none_held": "You do not hold this stock, so it cannot be sold.",
-    "other_currency": "This ticker is in another currency. Use the other tab."
+    "other_currency": "This ticker is in another currency. Use the other tab.",
+    "total_invested": "Total invested",
+    "total_invested_hint": "Average cost of the shares you hold, including the costs of the purchases.",
+    "total_value": "Current value",
+    "total_value_hint": "Current price × quantity of the shares you hold.",
+    "total_unrealized": "Unrealized gain",
+    "total_unrealized_hint": "Current value − total invested, before taxes and the costs of selling.",
+    "total_realized": "Realized gain",
+    "total_realized_hint": "Of every sale so far, before taxes, including stocks you no longer hold.",
+    "without_price": "No price: {tickers}"
   },
   "operations": {
     "col_price": "Price",

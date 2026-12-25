@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -203,3 +205,26 @@ def test_a_position_without_a_price_shows_no_value_or_gain(
 
     priced = client.patch(f"/stocks/instruments/{inst.id}/price", data={"value": "25,00"}).text
     assert "49,00" in priced  # 10 × (25,00 − 20,10)
+
+
+@pytest.mark.integration
+def test_cards_of_the_stocks_in_euros(client: TestClient, storage: Storage) -> None:
+    def cards(page: str) -> list[str]:
+        section = page.split('id="eur-section"')[1].split('id="positions"')[0]
+        return re.findall(r'kpi-card__value ?(?:pos|neg)?">\s*([^<]*?)\s*<', _plain(section))
+
+    page = client.post("/stocks/trades", data=_trade()).text
+    assert cards(page) == ["201,00 €", "—", "—", "0,00 €"]
+    assert page.count("Sem preço: NEW") == 2
+    inst = storage.instruments.all()[0]
+    # Changing a price updates the cards too.
+    page = client.patch(f"/stocks/instruments/{inst.id}/price", data={"value": "25,00"}).text
+    assert cards(page) == ["201,00 €", "250,00 €", "49,00 €", "0,00 €"]
+    assert "Sem preço" not in page
+    sale = _trade(kind="sell", date="2024-06-01", price_str="30,00")
+    assert cards(client.post("/stocks/trades", data=sale).text) == [
+        "0,00 €",
+        "0,00 €",
+        "0,00 €",
+        "98,00 €",
+    ]

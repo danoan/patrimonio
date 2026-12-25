@@ -1,6 +1,13 @@
 from fastapi import APIRouter
 
-from patrimonio_core.models import Instrument, InstrumentDetail, InstrumentPrice, Position, Trade
+from patrimonio_core.models import (
+    Instrument,
+    InstrumentDetail,
+    InstrumentPrice,
+    Position,
+    StockTotals,
+    Trade,
+)
 from patrimonio_core.schemas import InstrumentCreate, PriceInput, TradeCreate
 from patrimonio_core.services import stocks
 from patrimonio_web_api.dependencies import StorageDep
@@ -11,6 +18,12 @@ router = APIRouter(tags=["stocks"])
 @router.get("/positions")
 def list_positions(storage: StorageDep) -> list[Position]:
     return stocks.positions(storage)
+
+
+@router.get("/positions/totals")
+def get_totals(storage: StorageDep) -> StockTotals:
+    """Of the stocks in euros."""
+    return stocks.eur_totals(storage)
 
 
 @router.get("/instruments")

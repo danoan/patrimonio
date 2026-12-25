@@ -6,6 +6,7 @@ from patrimonio_core.services.stocks import (
     create_instrument,
     current_price,
     delete_trade,
+    eur_totals,
     get_instrument_by_ticker,
     gross_cents,
     list_all_trades,
@@ -347,3 +348,35 @@ def test_a_position_without_a_price_has_no_gain(storage: Storage) -> None:
     update_price(inst.id, 0, storage)  # a stock can become worthless
     [position] = positions(storage)
     assert (position.current_price_cents, position.unrealized_cents) == (0, -20_000)
+
+
+@pytest.mark.unit
+def test_totals_of_stocks_in_euros(storage: Storage) -> None:
+    empty = eur_totals(storage)
+    assert (empty.invested_cents, empty.value_cents, empty.unrealized_cents) == (0, 0, 0)
+
+    def trade(instrument: Instrument, kind: str, qty: int, price_cents: int) -> None:
+        data = TradeCreate(
+            instrument_id=instrument.id,
+            kind=kind,
+            date="2024-01-01",
+            qty=qty,
+            price_cents=price_cents,
+        )
+        record_trade(data, storage)
+
+    held, sold = _make_instrument(storage, "HELD"), _make_instrument(storage, "SOLD")
+    dollars = _make_instrument(storage, "USA", currency="USD")
+    trade(held, "buy", 10, 2_000)
+    trade(sold, "buy", 5, 1_000)
+    trade(sold, "sell", 5, 1_300)
+    trade(dollars, "buy", 1, 9_900)
+    totals = eur_totals(storage)
+    assert (totals.invested_cents, totals.realized_cents) == (20_000, 1_500)
+    assert (totals.value_cents, totals.unrealized_cents) == (None, None)
+    assert totals.tickers_without_price == ["HELD"]
+
+    update_price(held.id, 1_800, storage)
+    totals = eur_totals(storage)
+    assert (totals.value_cents, totals.unrealized_cents) == (18_000, -2_000)
+    assert totals.tickers_without_price == []

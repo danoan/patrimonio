@@ -20,6 +20,7 @@ def _eur_context(api: ApiClient) -> dict[str, object]:
     instruments = api.instruments()
     tickers = {i.id: i.ticker for i in instruments}
     return {
+        "eur_totals": api.stock_totals(),
         "positions": api.positions(),
         "trades": [trade_row(t, tickers[t.instrument_id]) for t in api.trades()],
         "eur_tickers": [i.ticker for i in instruments if i.currency == "EUR"],
@@ -32,9 +33,8 @@ def list_stocks(request: Request, api: ApiDep) -> HTMLResponse:
     return templates.TemplateResponse(request, "pages/stocks.html", context)
 
 
-def _render_positions(request: Request, api: ApiClient) -> HTMLResponse:
-    context = {"positions": api.positions()}
-    return templates.TemplateResponse(request, "partials/_positions.html", context)
+def _render_eur_section(request: Request, api: ApiClient) -> HTMLResponse:
+    return templates.TemplateResponse(request, "partials/_eur_section.html", _eur_context(api))
 
 
 @router.post("/trades", response_class=HTMLResponse)
@@ -60,7 +60,7 @@ def record_trade(
             order_cost_cents=order_cost_cents,
         )
     )
-    return templates.TemplateResponse(request, "partials/_eur_section.html", _eur_context(api))
+    return _render_eur_section(request, api)
 
 
 def _price_editor(instrument_id: int, api: ApiClient) -> CellEditor:
@@ -70,7 +70,7 @@ def _price_editor(instrument_id: int, api: ApiClient) -> CellEditor:
         value="" if price_cents is None else cents_to_input(price_cents),
         original="—" if price_cents is None else fmt_eur(price_cents),
         patch_url=f"/stocks/instruments/{instrument_id}/price",
-        target="#positions",
+        target="#eur-section",
     )
 
 
@@ -92,7 +92,7 @@ def patch_instrument_price(
     except InvalidInputError:
         return _price_editor(instrument_id, api).render_rejected(request, value, locale)
     api.set_instrument_price(instrument_id, PriceInput(price_cents=price_cents))
-    return _render_positions(request, api)
+    return _render_eur_section(request, api)
 
 
 def _render_detail(request: Request, template: str, detail: InstrumentDetail) -> HTMLResponse:

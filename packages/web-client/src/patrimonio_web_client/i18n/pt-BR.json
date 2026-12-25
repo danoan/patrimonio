@@ -167,7 +167,16 @@
     "positions_section": "Posições",
     "add_trade_button": "Adicionar operação",
     "none_held": "Você não tem esta ação, então não é possível vendê-la.",
-    "other_currency": "Este ticker está em outra moeda. Use a outra aba."
+    "other_currency": "Este ticker está em outra moeda. Use a outra aba.",
+    "total_invested": "Total investido",
+    "total_invested_hint": "Custo médio das ações que você tem, incluindo os custos das compras.",
+    "total_value": "Valor atual",
+    "total_value_hint": "Preço atual × quantidade das ações que você tem.",
+    "total_unrealized": "Ganho não realizado",
+    "total_unrealized_hint": "Valor atual − total investido, antes de impostos e dos custos da venda.",
+    "total_realized": "Ganho realizado",
+    "total_realized_hint": "De todas as vendas até hoje, antes de impostos, incluindo ações que você não tem mais.",
+    "without_price": "Sem preço: {tickers}"
   },
   "operations": {
     "col_price": "Preço",

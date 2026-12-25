@@ -29,6 +29,7 @@ from patrimonio_core.models import (
     RecurringOverview,
     RecurringRule,
     Split,
+    StockTotals,
     Trade,
     Txn,
     TxnNote,
@@ -239,6 +240,9 @@ class ApiClient:
 
     def positions(self) -> list[Position]:
         return self._call(list[Position], "GET", "/positions")
+
+    def stock_totals(self) -> StockTotals:
+        return self._call(StockTotals, "GET", "/positions/totals")
 
     def instruments(self) -> list[Instrument]:
         return self._call(list[Instrument], "GET", "/instruments")

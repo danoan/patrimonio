@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from patrimonio_core.errors import DomainError, NotFoundError
-from patrimonio_core.models import Instrument, InstrumentDetail, Position, Price, Trade
+from patrimonio_core.models import Instrument, InstrumentDetail, Position, Price, StockTotals, Trade
 from patrimonio_core.schemas import InstrumentCreate, TradeCreate
 from patrimonio_core.storage import Storage
 
@@ -98,6 +98,24 @@ def positions(storage: Storage) -> list[Position]:
             )
         )
     return result
+
+
+def eur_totals(storage: Storage) -> StockTotals:
+    held = [p for p in positions(storage) if p.instrument.currency == "EUR"]
+    eur_ids = {i.id for i in list_instruments(storage, "EUR")}
+    invested = sum(p.avg_cost_cents * p.qty for p in held)
+    without_price = [p.instrument.ticker for p in held if p.current_price_cents is None]
+    # A total that leaves some stocks out would look like a loss.
+    value = None if without_price else sum((p.current_price_cents or 0) * p.qty for p in held)
+    return StockTotals(
+        invested_cents=invested,
+        value_cents=value,
+        unrealized_cents=None if value is None else value - invested,
+        realized_cents=sum(
+            t.realized_cents or 0 for t in storage.trades.all() if t.instrument_id in eur_ids
+        ),
+        tickers_without_price=without_price,
+    )
 
 
 def position_for_instrument(instrument_id: int, storage: Storage) -> Position | None:

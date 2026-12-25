@@ -270,6 +270,16 @@ class Position(BaseModel):
     unrealized_cents: int | None  # None without a price
 
 
+class StockTotals(BaseModel):
+    """Of the stocks in euros."""
+
+    invested_cents: int  # average cost of the shares held
+    value_cents: int | None  # None if a stock held has no price
+    unrealized_cents: int | None  # None if a stock held has no price
+    realized_cents: int  # of every sale, including stocks no longer held
+    tickers_without_price: list[str]
+
+
 class InstrumentPrice(BaseModel):
     instrument_id: int
     price_cents: int | None  # None if no price was ever recorded
