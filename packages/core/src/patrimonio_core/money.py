@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
@@ -31,10 +32,28 @@ class Money:
         return Money(-self.amount, self.currency)
 
 
+# Digits in groups of three, and maybe decimals after the other separator.
+_GROUPED = re.compile(r"-?\d{1,3}(?:(?P<sep>[\s.,])\d{3})(?:(?P=sep)\d{3})*(?P<decimals>[.,]\d*)?")
+
+
+def _without_thousands_separators(text: str) -> str:
+    """'1.234,56', '1,234.56' or '1 234,56' → '1234,56'. The web client's app.js does the same.
+
+    A single comma or dot is always the decimal separator: '1.234' is left as it is.
+    """
+    match = _GROUPED.fullmatch(text)
+    if not match:
+        return text
+    sep, decimals = match["sep"], match["decimals"]
+    if sep in ".," and text.count(sep) == 1 and not decimals:
+        return text
+    return text.replace(sep, "")
+
+
 def _parse_decimal(raw: str) -> Decimal:
     """Parse user input exactly; both '12,34' and '12.34' are accepted."""
     try:
-        value = Decimal(raw.replace(",", "."))
+        value = Decimal(_without_thousands_separators(raw.strip()).replace(",", "."))
     except InvalidOperation as exc:
         raise ValueError(f"invalid number: {raw!r}") from exc
     if not value.is_finite():

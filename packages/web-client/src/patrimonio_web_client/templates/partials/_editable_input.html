@@ -19,7 +19,7 @@
   type="{{ 'date' if kind == 'date' else 'text' }}"
   name="value"
   value="{{ value }}"
-  class="editable-input{{ ' num-input' if kind in ('money', 'percent') else '' }}"
+  class="editable-input{{ ' num-input' if kind == 'money' else ' plain-number' if kind == 'percent' else '' }}"
   data-editable-input
   data-original="{{ original }}"
   hx-patch="{{ patch_url }}"

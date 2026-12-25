@@ -35,16 +35,28 @@ if (hashTab) selectTab(hashGroup, hashTab);
 
 document.body.addEventListener("htmx:afterSwap", applyActiveTab);
 
-// Number mask: allow comma or dot as decimal separator, reformat on blur
-document.addEventListener("blur", (e) => {
-  const input = e.target;
-  // Amounts only: a quantity or an exchange rate (class plain-number) must stay as typed.
-  if (!input.classList?.contains("num-input")) return;
-  const raw = input.value.replace(",", ".");
-  const num = parseFloat(raw);
-  if (!isNaN(num)) {
-    input.value = num.toFixed(2).replace(".", ",");
+// Amounts are written as "1234,50" on leaving their field. What is typed is read as the server
+// does (patrimonio_core/money.py), half a cent rounded up, so that the field shows the amount
+// that will be saved. What is not an amount is left alone, and the server refuses it.
+function formatAmount(typed) {
+  let text = typed.trim();
+  const grouped = /^-?\d{1,3}(?:([\s.,])\d{3})(?:\1\d{3})*([.,]\d*)?$/.exec(text);
+  if (grouped) {
+    const [, sep, decimals] = grouped;
+    const isDecimal = ".,".includes(sep) && text.split(sep).length === 2 && !decimals;
+    if (!isDecimal) text = text.replaceAll(sep, "");
   }
+  const amount = /^(-?)(\d+)(?:[.,](\d*))?$/.exec(text);
+  if (!amount) return typed;
+  const [, sign, units, decimals = ""] = amount;
+  // Whole cents: floating point numbers would lose some.
+  const cents = BigInt(units + decimals.slice(0, 2).padEnd(2, "0")) + (decimals[2] >= "5" ? 1n : 0n);
+  return `${sign}${cents / 100n},${String(cents % 100n).padStart(2, "0")}`;
+}
+
+document.addEventListener("blur", (e) => {
+  // Not quantities, percentages or exchange rates (class plain-number), which stay as typed.
+  if (e.target.classList?.contains("num-input")) e.target.value = formatAmount(e.target.value);
 }, true);
 
 // Recurring rule delete: confirm, then ask separately whether to also

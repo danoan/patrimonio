@@ -87,6 +87,13 @@ def test_fmt_pct_one() -> None:
         ("0,29", 29),
         ("-19,99", -1999),
         ("1234567,89", 123_456_789),
+        ("1.234,56", 123_456),
+        ("1,234.56", 123_456),
+        ("1 234,56", 123_456),
+        ("1\u202f234\u202f567,89", 123_456_789),
+        ("-1.234.567", -123_456_700),
+        ("1 234", 123_400),
+        ("1.234", 123),
         ("100", 10_000),
         (" 5,5 ", 550),
         ("1,005", 101),  # sub-cent input rounds half up
@@ -97,7 +104,9 @@ def test_parse_cents(raw: str, cents: int) -> None:
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("raw", ["", "abc", "1,2,3", "nan", "inf"])
+@pytest.mark.parametrize(
+    "raw", ["", "abc", "1,2,3", "1.23,45", "1.234,567,8", "1 2", "1234.567,8", "nan", "inf"]
+)
 def test_parse_rejects_invalid_numbers(raw: str) -> None:
     with pytest.raises(ValueError):
         parse_cents(raw)
