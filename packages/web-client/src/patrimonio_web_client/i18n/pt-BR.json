@@ -289,6 +289,7 @@
     "tab_taxes": "Impostos",
     "tab_split": "Divisão",
     "tab_household": "Família",
+    "tab_agents": "Agentes",
     "pfu_section": "PFU (taxa de ganho de capital)",
     "pfu_label": "Taxa PFU (ex: 0.30)",
     "fixed_expense_tag_section": "Tag de despesas fixas",
@@ -463,5 +464,28 @@
     "between": "Entre contas",
     "unticked_hint": "As não marcadas continuam pendentes.",
     "in": "Entradas"
+  },
+  "agents": {
+    "description": "Agentes, como o Claude, se conectam aos dados da casa pelo MCP, cada um com o seu token. Quem tem um token válido pode usar todas as ferramentas.",
+    "col_client_id": "Client ID",
+    "col_client_id_hint": "Diferencia os agentes. Não é secreto.",
+    "col_added": "Adicionado",
+    "col_last_used": "Último uso",
+    "col_last_used_hint": "Quando o agente se conectou com o token pela última vez.",
+    "never_used": "Nunca",
+    "none": "Nenhum agente ainda.",
+    "add_button": "Adicionar agente",
+    "name_example": "Nome, como Claude Code",
+    "revoke": "Revogar",
+    "revoked": "Agente revogado",
+    "confirm_revoke": "Revogar \"{name}\"? O token para de funcionar na hora, e isto não pode ser desfeito.",
+    "new_title": "{name} foi adicionado",
+    "shown_once": "Copie o token agora: ele não será mostrado de novo.",
+    "if_lost": "Se perdê-lo, revogue este agente e adicione outro.",
+    "command_label": "Comando que conecta o Claude Code",
+    "token_label": "Token",
+    "address_label": "Endereço do servidor MCP",
+    "copy": "Copiar",
+    "copied": "Copiado"
   }
 }

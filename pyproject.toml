@@ -36,6 +36,7 @@ source_pkgs = [
   "patrimonio_connectors",
   "patrimonio_web_api",
   "patrimonio_web_client",
+  "patrimonio_mcp_server",
   "patrimonio_cli",
 ]
 disable_warnings = ["module-not-imported"]  # a single package can be tested alone

@@ -348,6 +348,7 @@ const HTMX_MODAL_CONTAINERS = {
   "notes-modal-container": "notes-modal",
   "apply-modal-container": "apply-modal",
   "delete-rule-modal-container": "delete-rule-modal",
+  "new-agent-modal-container": "new-agent-modal",
 };
 document.body.addEventListener("htmx:afterSwap", (e) => {
   const dialogId = HTMX_MODAL_CONTAINERS[e.target.id];
@@ -485,3 +486,23 @@ document.body.addEventListener("htmx:sendError", () => {
 
 // On phones the menu scrolls sideways: show where the current page is.
 document.querySelector(".sidebar__nav .active")?.scrollIntoView({ block: "nearest", inline: "center" });
+
+// Copy the value of the field that data-copy names.
+document.addEventListener("click", async (e) => {
+  const button = e.target.closest("[data-copy]");
+  if (!button) return;
+  const field = document.getElementById(button.dataset.copy);
+  field.select();
+  try {
+    await navigator.clipboard.writeText(field.value);
+  } catch {
+    if (!document.execCommand("copy")) return; // the text is selected, to copy it by hand
+  }
+  notify(notification.dataset.copied);
+});
+
+// A dialog with a secret leaves nothing in the page. In the capture phase, as "close" stays in
+// the dialog.
+document.addEventListener("close", (e) => {
+  if (e.target.matches("[data-forget-when-closed]")) e.target.remove();
+}, true);

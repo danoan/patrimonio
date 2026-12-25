@@ -12,6 +12,7 @@ A private household wealth tracker for two people, built to replace a shared Goo
 - **USD equity events** — vesting and sale events with withholding, FX conversion to EUR, and net proceeds tracking.
 - **Projection** — forward projection of net worth.
 - **Income tax estimate** — annual income tax estimate from gross income and marginal brackets.
+- **Agents** — Claude Code, or any program that speaks MCP, can connect with a token created in the settings.
 - **Settings** — accounts, persons, PFU rate, and other configuration.
 
 ## Structure
@@ -22,13 +23,15 @@ packages/
   connectors/   storage implementations: SQLite and Postgres
   web-api/      JSON API over core
   web-client/   the web UI (server-rendered Jinja2 + HTMX), a client of web-api
+  mcp-server/   what agents such as Claude connect to, a client of web-api
   cli/          terminal interface over core
 ```
 
 ```
-browser → web-client → web-api ┐
-                               ├→ core ←─ implements storage ─ connectors → SQLite or Postgres
-               terminal → cli ┘
+browser → web-client ┐
+agents → mcp-server ─┴→ web-api ┐
+                                ├→ core ←─ implements storage ─ connectors → SQLite or Postgres
+                terminal → cli ─┘
 ```
 
 - **core** depends on no database and no web framework, only on pydantic. Each operation is a
@@ -57,7 +60,7 @@ browser → web-client → web-api ┐
 
 - **web-api** and **cli** open one database transaction per request or command, committed only
   if it succeeds.
-- **web-client** never touches the database: everything goes through the API.
+- **web-client** and **mcp-server** never touch the database: everything goes through the API.
 
 Python 3.12, FastAPI, SQLAlchemy Core, Alembic, Typer; `pyright` strict, `ruff`, `pytest`.
 
@@ -69,9 +72,10 @@ pip install -r requirements-dev.txt
 cp .env.example .env
 patrimonio db upgrade      # creates patrimonio.db
 
-# in two terminals
+# in separate terminals
 uvicorn patrimonio_web_api.main:create_app --factory --reload --port 8001
 uvicorn patrimonio_web_client.main:create_app --factory --reload --port 8000
+uvicorn patrimonio_mcp_server.main:create_app --factory --reload --port 8002  # only for agents
 ```
 
 To try the application without entering anything, create a separate database with two years of an

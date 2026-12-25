@@ -2,17 +2,18 @@
 
 ## Purpose
 
-How the application is divided, and which part may depend on which. The five packages live under
+How the application is divided, and which part may depend on which. The six packages live under
 `packages/`:
 
 ```
-browser → web-client → web-api ┐
-                               ├→ core ←─ implements storage ─ connectors → SQLite or Postgres
-               terminal → cli ─┘
+browser → web-client ┐
+agents → mcp-server ─┴→ web-api ┐
+                                ├→ core ←─ implements storage ─ connectors → SQLite or Postgres
+                terminal → cli ─┘
 ```
 
 `core` holds the models, input schemas and all the logic. The others are ways to reach it
-(`web-api`, `web-client`, `cli`) or places to keep its data (`connectors`).
+(`web-api`, `web-client`, `mcp-server`, `cli`) or places to keep its data (`connectors`).
 
 ## Requirements
 
@@ -64,3 +65,13 @@ Each API request and each CLI command SHALL run in one storage transaction, open
 - GIVEN an operation that has already written something
 - WHEN a later step of it is refused
 - THEN the stored data is the same as before the operation
+
+### Requirement: The MCP server only talks to the web API
+
+The MCP server MUST obtain and change data only through the web API. It MUST NOT depend on `connectors`.
+
+#### Scenario: The MCP server has no database settings
+
+- GIVEN an MCP server configured with nothing but the address of the API
+- WHEN an agent connects with its token
+- THEN it is recognized

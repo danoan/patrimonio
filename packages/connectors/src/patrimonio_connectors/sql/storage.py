@@ -182,6 +182,15 @@ class SqlPriceRepository(SqlRepository[models.Price, tuple[int, str]]):
         return prices[-1] if prices else None
 
 
+class SqlAgentRepository(SqlRepository[models.Agent, int]):
+    def for_token_hash(self, token_hash: str) -> models.Agent | None:
+        return next(iter(self._where(self._c.token_hash == token_hash)), None)
+
+    def mark_used(self, agent_id: int, at: str) -> None:
+        statement = self._table.update().where(self._c.id == agent_id).values(last_used_at=at)
+        self._connection.execute(statement)
+
+
 class SqlStorage:
     """A `Storage` over one open connection; whoever opened it owns the transaction."""
 
@@ -209,6 +218,7 @@ class SqlStorage:
             connection, tables.usd_event, models.UsdEvent
         )
         self.people = SqlRepository[models.Person, int](connection, tables.person, models.Person)
+        self.agents = SqlAgentRepository(connection, tables.agent, models.Agent)
         self.tax_brackets = SqlRepository[models.TaxBracket, int](
             connection, tables.tax_bracket, models.TaxBracket
         )

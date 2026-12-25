@@ -233,3 +233,18 @@ def test_success_is_only_reported_once_committed(storage: InMemoryStorage) -> No
 
     api = TestClient(create_app(FailingCommit()), raise_server_exceptions=False)
     assert api.post("/accounts", json=ACCOUNT).status_code == 500
+
+
+def test_agents_are_added_recognized_and_revoked(api: TestClient) -> None:
+    new = _create(api, "/agents", {"name": "Claude Code"})
+    agent, token = new["agent"], new["token"]
+    recognize = "/agents/recognize"
+    assert api.post(recognize, json={"token": token}).json()["client_id"] == agent["client_id"]
+    listed = api.get("/agents")
+    assert [a["name"] for a in listed.json()] == ["Claude Code"]
+    assert token not in listed.text
+    assert "hash" not in listed.text
+    assert api.post("/agents", json={"name": " "}).status_code == 422
+    assert api.delete(f"/agents/{agent['id']}").status_code == 204
+    assert api.delete(f"/agents/{agent['id']}").status_code == 404
+    assert api.post(recognize, json={"token": token}).status_code == 404

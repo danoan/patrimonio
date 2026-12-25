@@ -148,6 +148,17 @@ class Person(BaseModel):
     withholding_rate: float  # withholding tax rate (PAS), e.g. 0.224 for 22.4%
 
 
+class Agent(BaseModel):
+    """A program that connects through the MCP server."""
+
+    id: int = 0
+    client_id: str
+    name: str
+    token_hash: str  # the token itself is not kept
+    created_at: str = Field(default_factory=_now)
+    last_used_at: str | None = None
+
+
 class TaxBracket(BaseModel):
     id: int = 0
     lower_cents: int
@@ -356,3 +367,18 @@ class HouseholdSettings(BaseModel):
     pfu: str  # flat tax rate on capital gains, as a decimal string
     fixed_expense_tag: str | None
     available_tags: list[str]
+
+
+class AgentInfo(BaseModel):
+    """What can be shown of an agent."""
+
+    id: int
+    client_id: str
+    name: str
+    created_at: str
+    last_used_at: str | None
+
+
+class NewAgent(BaseModel):
+    agent: AgentInfo
+    token: str  # only known now

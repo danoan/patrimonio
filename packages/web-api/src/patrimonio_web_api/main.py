@@ -10,6 +10,7 @@ from patrimonio_core.errors import DomainError, NotFoundError
 from patrimonio_core.storage import Connector
 from patrimonio_web_api.routers import (
     accounts,
+    agents,
     household,
     networth,
     recurring,
@@ -61,6 +62,15 @@ def create_app(connector: Connector | None = None) -> FastAPI:
     app.add_exception_handler(RequestValidationError, _invalid_request)
     app.add_exception_handler(NotFoundError, _not_found)
     app.add_exception_handler(DomainError, _rejected)
-    for module in (accounts, transactions, recurring, networth, stocks, usd_events, household):
+    for module in (
+        accounts,
+        transactions,
+        recurring,
+        networth,
+        stocks,
+        usd_events,
+        household,
+        agents,
+    ):
         app.include_router(module.router)
     return app

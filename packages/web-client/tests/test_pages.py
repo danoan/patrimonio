@@ -246,8 +246,14 @@ def test_config_page(client: TestClient) -> None:
 def test_settings_are_divided_into_tabs(client: TestClient) -> None:
     page = client.get("/settings").text
     panels = page.split("data-panel=")[1:]
-    assert [panel.split('"')[1] for panel in panels] == ["taxes", "split", "taxes", "household"]
-    contents = ('name="pfu"', 'name="tag"', 'id="tax-brackets"', 'id="salaries"')
+    assert [panel.split('"')[1] for panel in panels] == [
+        "taxes",
+        "split",
+        "taxes",
+        "household",
+        "agents",
+    ]
+    contents = ('name="pfu"', 'name="tag"', 'id="tax-brackets"', 'id="salaries"', 'id="agents"')
     for panel, content in zip(panels, contents, strict=True):
         assert content in panel
     for name in ("Impostos", "Divisão", "Família"):

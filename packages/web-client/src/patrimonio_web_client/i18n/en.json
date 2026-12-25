@@ -289,6 +289,7 @@
     "tab_taxes": "Taxes",
     "tab_split": "Split",
     "tab_household": "Household",
+    "tab_agents": "Agents",
     "pfu_section": "PFU (capital gains rate)",
     "pfu_label": "PFU rate (e.g. 0.30)",
     "fixed_expense_tag_section": "Fixed expenses tag",
@@ -463,5 +464,28 @@
     "between": "Between accounts",
     "unticked_hint": "Those not ticked stay pending.",
     "in": "In"
+  },
+  "agents": {
+    "description": "Agents, such as Claude, connect to the household's data through MCP, each with a token of its own. Whoever has a valid token can use every tool.",
+    "col_client_id": "Client ID",
+    "col_client_id_hint": "Tells the agents apart. It is not secret.",
+    "col_added": "Added",
+    "col_last_used": "Last used",
+    "col_last_used_hint": "When the agent last connected with its token.",
+    "never_used": "Never",
+    "none": "No agents yet.",
+    "add_button": "Add agent",
+    "name_example": "Name, such as Claude Code",
+    "revoke": "Revoke",
+    "revoked": "Agent revoked",
+    "confirm_revoke": "Revoke \"{name}\"? Its token stops working at once, and this cannot be undone.",
+    "new_title": "{name} was added",
+    "shown_once": "Copy the token now: it will not be shown again.",
+    "if_lost": "If you lose it, revoke this agent and add another one.",
+    "command_label": "Command that connects Claude Code",
+    "token_label": "Token",
+    "address_label": "Address of the MCP server",
+    "copy": "Copy",
+    "copied": "Copied"
   }
 }

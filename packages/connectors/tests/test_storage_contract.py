@@ -75,6 +75,7 @@ def test_every_repository_round_trips(connector: Connector) -> None:
                 withholding_rate=0.124,
             )
         )
+        agent = s.agents.save(models.Agent(client_id="a-1", name="A", token_hash="h"))
         bracket = s.tax_brackets.save(
             models.TaxBracket(lower_cents=0, upper_cents=99_999_999_999, rate=0.45)
         )
@@ -100,6 +101,7 @@ def test_every_repository_round_trips(connector: Connector) -> None:
         assert s.prices.get((instrument.id, "2024-01-01")) == price
         assert s.usd_events.get(usd.id) == usd
         assert s.people.get(person.id) == person
+        assert s.agents.get(agent.id) == agent
         assert s.tax_brackets.get(bracket.id) == bracket
         assert s.expected_yields.get(account.id) == expected
         assert s.settings.get("k") == setting
@@ -154,6 +156,20 @@ def test_transaction_rolls_back_on_error(connector: Connector) -> None:
     with connector.transaction() as s:
         assert [a.code for a in s.accounts.all()] == ["KEPT"]
         assert _account(s, "NEXT").id > 0
+
+
+def test_agent_queries(connector: Connector) -> None:
+    with connector.transaction() as s:
+        a = s.agents.save(models.Agent(client_id="a", name="A", token_hash="ha"))
+        b = s.agents.save(models.Agent(client_id="b", name="A", token_hash="hb"))
+        assert s.agents.for_token_hash("hb") == b
+        assert s.agents.for_token_hash("other") is None
+        s.agents.mark_used(a.id, "2026-01-01")
+        assert s.agents.get(a.id) == a.model_copy(update={"last_used_at": "2026-01-01"})
+        assert s.agents.get(b.id) == b
+        s.agents.delete(b.id)
+        s.agents.mark_used(b.id, "2026-01-01")  # just revoked: it must not come back
+        assert s.agents.get(b.id) is None
 
 
 def test_txn_filters(connector: Connector) -> None:

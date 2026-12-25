@@ -201,6 +201,18 @@ person = Table(
     sqlite_autoincrement=True,
 )
 
+agent = Table(
+    "agent",
+    metadata,
+    _id(),
+    Column("client_id", Text, nullable=False, unique=True),
+    Column("name", Text, nullable=False),
+    Column("token_hash", Text, nullable=False, unique=True),
+    Column("created_at", Text, nullable=False),
+    Column("last_used_at", Text),
+    sqlite_autoincrement=True,
+)
+
 tax_bracket = Table(
     "tax_bracket",
     metadata,

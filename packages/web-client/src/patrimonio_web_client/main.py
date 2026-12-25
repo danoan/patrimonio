@@ -13,6 +13,7 @@ from patrimonio_web_client.forms import InvalidInputError
 from patrimonio_web_client.i18n import resolve_locale, translate
 from patrimonio_web_client.routers import (
     accounts,
+    agents,
     division,
     income_tax,
     locale,
@@ -62,11 +63,13 @@ def _api_unreachable(request: Request, exc: Exception) -> PlainTextResponse:
 
 def create_app(http: httpx2.Client | None = None) -> FastAPI:
     """`http` is a client for the web API; by default, one for the address in API_URL."""
+    config = Settings()
     if http is None:
-        http = httpx2.Client(base_url=Settings().api_url, timeout=30)
+        http = httpx2.Client(base_url=config.api_url, timeout=30)
 
     app = FastAPI(title="Patrimônio", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.api = ApiClient(http)
+    app.state.mcp_url = config.mcp_url
     app.add_exception_handler(InvalidInputError, _invalid_input)
     app.add_exception_handler(ValidationError, _invalid_form)
     app.add_exception_handler(ApiError, _api_error)
@@ -84,6 +87,7 @@ def create_app(http: httpx2.Client | None = None) -> FastAPI:
         division,
         income_tax,
         settings,
+        agents,
         locale,
     ):
         app.include_router(module.router)

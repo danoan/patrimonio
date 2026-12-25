@@ -1,3 +1,4 @@
+from datetime import datetime
 from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
@@ -15,6 +16,14 @@ templates.env.filters["usd"] = fmt_usd
 templates.env.filters["pct"] = fmt_pct
 templates.env.filters["cents_to_input"] = cents_to_input
 templates.env.filters["signed_eur"] = signed_eur
+
+
+def local_time(moment: str) -> str:
+    """A stored moment (ISO, in UTC) in the time zone of this computer, to the minute."""
+    return datetime.fromisoformat(moment).astimezone().strftime("%Y-%m-%d %H:%M")
+
+
+templates.env.filters["local_time"] = local_time
 
 
 @pass_context

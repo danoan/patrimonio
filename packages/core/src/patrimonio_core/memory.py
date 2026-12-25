@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from patrimonio_core.models import (
     Account,
     AccountValuation,
+    Agent,
     ExpectedYield,
     Instrument,
     NetworthSnapshot,
@@ -174,6 +175,15 @@ class MemoryPriceRepository(MemoryRepository[Price, tuple[int, str]]):
         return max(prices, key=lambda p: p.as_of, default=None)
 
 
+class MemoryAgentRepository(MemoryRepository[Agent, int]):
+    def for_token_hash(self, token_hash: str) -> Agent | None:
+        return next((a for a in self.all() if a.token_hash == token_hash), None)
+
+    def mark_used(self, agent_id: int, at: str) -> None:
+        if agent := self.get(agent_id):
+            self.save(agent.model_copy(update={"last_used_at": at}))
+
+
 class InMemoryStorage:
     """Both a `Storage` and its own `Connector`."""
 
@@ -189,6 +199,7 @@ class InMemoryStorage:
         self.prices = MemoryPriceRepository(lambda e: (e.instrument_id, e.as_of))
         self.usd_events = MemoryRepository[UsdEvent, int](lambda e: e.id)
         self.people = MemoryRepository[Person, int](lambda e: e.id)
+        self.agents = MemoryAgentRepository(lambda e: e.id)
         self.tax_brackets = MemoryRepository[TaxBracket, int](lambda e: e.id)
         self.expected_yields = MemoryRepository[ExpectedYield, int](lambda e: e.account_id)
         self.settings = MemoryRepository[Setting, str](lambda e: e.key)

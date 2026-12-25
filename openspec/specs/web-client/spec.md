@@ -81,12 +81,12 @@ The web client has no login of its own, so when deployed it MUST be behind a pro
 
 ### Requirement: Settings in tabs
 
-The Settings page SHALL be divided into three tabs: taxes, split and household. Each one SHALL have its own address.
+The Settings page SHALL be divided into four tabs: taxes, split, household and agents. Each one SHALL have its own address.
 
 #### Scenario: Opening the settings
 
 - WHEN the Settings page is opened from the sidebar
-- THEN the tab of taxes is shown, and the settings of the other two are hidden
+- THEN the tab of taxes is shown, and the settings of the others are hidden
 
 #### Scenario: Reloading
 
@@ -672,3 +672,23 @@ No page SHALL be wider than the screen of a phone; a wide table scrolls by itsel
 
 - GIVEN a screen 390 pixels wide
 - THEN each entry shows its description, amount, date, category and accounts without scrolling sideways
+
+### Requirement: Agents in the settings
+
+The tab of agents SHALL list them with their name, client id, and when they were added and last used. One is added in the last row of the table, by its name, and revoked with a button that asks for confirmation. Both take effect at once, without the button that saves the settings.
+
+#### Scenario: Adding Claude Code
+
+- WHEN "Claude Code" is typed in the last row, followed by Enter
+- THEN a dialog shows its token, the address of the MCP server and the command that connects Claude Code, each with a button to copy it
+- AND it says that the token will not be shown again
+
+#### Scenario: The dialog was closed
+
+- WHEN the dialog is closed and the page is loaded again
+- THEN the agent is in the table, and its token is nowhere in the page
+
+#### Scenario: Revoking
+
+- WHEN the button to revoke an agent is clicked and confirmed
+- THEN it leaves the table

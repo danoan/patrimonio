@@ -188,6 +188,10 @@ tr:hover td { background: var(--paper); }
 .editable-input { width: 100%; padding: 0.2rem 0.4rem; font-size: inherit; }
 .editable-error { color: var(--neg); font-size: 0.75rem; margin-top: 0.25rem; }
 
+/* ── A value to copy ─────────────────────────────── */
+.copy-field { display: flex; gap: 0.5rem; }
+.copy-field input { flex: 1; min-width: 0; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; }
+
 /* ── Icons of a row: shown when pointed at, or in use  */
 .row-actions { display: flex; justify-content: flex-end; align-items: center; gap: 0.15rem; white-space: nowrap; }
 .row-actions .btn--primary, .row-actions .btn--secondary { font-size: 0.75rem; padding: 0.25rem 0.6rem; margin-right: 0.2rem; }

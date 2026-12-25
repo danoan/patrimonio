@@ -309,3 +309,11 @@ def _single_tag(value: str | None) -> str | None:
 
 class FixedExpenseTagInput(_Input):
     tag: Annotated[str | None, AfterValidator(_single_tag)] = None
+
+
+class AgentCreate(_Input):
+    name: RequiredText
+
+
+class TokenInput(_Input):
+    token: str

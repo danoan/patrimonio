@@ -13,6 +13,8 @@ cp .env.example .env && patrimonio db upgrade    # creates patrimonio.db (SQLite
 # Run (two terminals)
 uvicorn patrimonio_web_api.main:create_app --factory --reload --port 8001
 uvicorn patrimonio_web_client.main:create_app --factory --reload --port 8000
+# and a third one, only for agents (Settings → Agents)
+uvicorn patrimonio_mcp_server.main:create_app --factory --reload --port 8002
 
 # Check (all must pass before committing)
 ruff check . && ruff format --check . && pyright && pytest --cov
@@ -23,10 +25,10 @@ tox
 
 ## Architecture
 
-Five packages under `packages/`, each installable on its own:
+Six packages under `packages/`, each installable on its own:
 
 ```
-web-client ──HTTP──► web-api ┐
+web-client ──HTTP──► web-api ┐      (mcp-server ──HTTP──► web-api, too)
                              ├─► core ◄── connectors (SQLite, Postgres)
                          cli ┘
 ```
@@ -38,6 +40,7 @@ web-client ──HTTP──► web-api ┐
 - **`connectors`** (`patrimonio_connectors`) — implementations of `Storage`. `postgres.py` and `sqlite.py` only open the database; tables, queries and migrations are shared, in `sql/`, and must work on both. `sql/tables.py` holds the table definitions, whose columns match the fields of the core models. `DATABASE_URL` selects the connector (`config.py`), SQLite by default. A new repository method needs an implementation here and in `core/memory.py`, and a case in `test_storage_contract.py`, which runs on all three.
 - **`web-api`** — JSON over core. Routers only translate HTTP; one transaction per request, committed before the response. Errors are always `{"detail": "<message>"}` with 404 or 422. No authentication: never expose it publicly.
 - **`web-client`** — `api.py` is the only way to data; never import connectors or call services that need a `Storage` here. `forms.py` turns typed text into values, `routers/` render, `templates/` hold no Python logic (use Jinja2 filters for formatting).
+- **`mcp-server`** — what agents connect to (MCP over HTTP). `authentication.py` asks the web API who each request comes from, by its token, so a revoked one stops at once. `tools.py` has the tools: a valid token opens all of them, so choosing what to expose is the only limit. Never import connectors here.
 - **`cli`** — Typer commands calling core on the configured database.
 
 ## Design decisions
@@ -59,6 +62,8 @@ Balances, tier totals, and grand total are always computed — never stored (exc
 **Stock positions** use weighted average cost (not FIFO). Realized gain and PFU reserve are computed and stored on the sell row for auditability.
 
 **USD equity events** (vesting/sale): gross and net amounts are stored, the price per share is derived (`gross ÷ qty`; `qty` is empty on older events). `withholding = gross − net`; `euro_net = net_usd × fx`. FX rate stored per event.
+
+**Agents** (`patrimonio_core/services/agents.py`): each has a client id, which is not secret, and a token, shown only when it is created. Only the SHA-256 of the token is stored. Revoking deletes the agent.
 
 **Couple split:** `Person` tracks `gross_cents` (informational), `net_before_taxes_cents` (actual monthly take-home before PAS is withheld) and `net_taxable_cents` (*net imposable* on the payslip — after social contributions, before income tax). The `prélèvement à la source` (PAS) withholding applies to `net_taxable_cents`, not gross or take-home: `withheld = net_taxable_cents × withholding_rate`. Net income = `net_before_taxes_cents − withheld`. Each person's proportion = `net_income_i / Σ net_income`. Each person contributes the same percentage of their net income toward this period's fixed costs; what's left over is their inferred personal spending money (`patrimonio_core/services/division.py`). "Fixed costs" = the period's posted `Txn` rows carrying the fixed-expense tag configured on the Settings page (a `Setting` row, key `fixed_expense_tag`, any tag, existing or new — `post_rule` copies a rule's `tags` onto the `Txn` it posts). If no tag is configured, fixed costs are 0. The period is a date range chosen on the page, the current month by default.
 

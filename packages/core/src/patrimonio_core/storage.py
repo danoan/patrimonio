@@ -10,6 +10,7 @@ from typing import Protocol
 from patrimonio_core.models import (
     Account,
     AccountValuation,
+    Agent,
     ExpectedYield,
     Instrument,
     NetworthSnapshot,
@@ -122,6 +123,14 @@ class PriceRepository(Repository[Price, tuple[int, str]], Protocol):
     def latest(self, instrument_id: int) -> Price | None: ...
 
 
+class AgentRepository(Repository[Agent, int], Protocol):
+    def for_token_hash(self, token_hash: str) -> Agent | None: ...
+
+    def mark_used(self, agent_id: int, at: str) -> None:
+        """Do nothing if the agent is gone. `save` would bring back one that was just revoked."""
+        ...
+
+
 class Storage(Protocol):
     @property
     def accounts(self) -> Repository[Account, int]: ...
@@ -145,6 +154,8 @@ class Storage(Protocol):
     def usd_events(self) -> Repository[UsdEvent, int]: ...
     @property
     def people(self) -> Repository[Person, int]: ...
+    @property
+    def agents(self) -> AgentRepository: ...
     @property
     def tax_brackets(self) -> Repository[TaxBracket, int]: ...
     @property

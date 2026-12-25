@@ -13,6 +13,7 @@ from patrimonio_core.models import (
     AccountBalance,
     AccountStatement,
     AccountValuation,
+    AgentInfo,
     ApplyOption,
     HouseholdSettings,
     IncomeTaxReport,
@@ -22,6 +23,7 @@ from patrimonio_core.models import (
     MonthlyNetworth,
     MonthProjection,
     Networth,
+    NewAgent,
     Person,
     PersonNetIncome,
     Position,
@@ -43,6 +45,7 @@ from patrimonio_core.schemas import (
     AccountCreate,
     AccountUpdate,
     AccountValuationCreate,
+    AgentCreate,
     BracketInput,
     FixedExpenseTagInput,
     InstrumentCreate,
@@ -337,6 +340,15 @@ class ApiClient:
 
     def settings(self) -> HouseholdSettings:
         return self._call(HouseholdSettings, "GET", "/settings")
+
+    def agents(self) -> list[AgentInfo]:
+        return self._call(list[AgentInfo], "GET", "/agents")
+
+    def create_agent(self, data: AgentCreate) -> NewAgent:
+        return self._call(NewAgent, "POST", "/agents", data)
+
+    def revoke_agent(self, agent_id: int) -> None:
+        self._send("DELETE", f"/agents/{agent_id}")
 
     def set_pfu(self, data: PfuInput) -> HouseholdSettings:
         return self._call(HouseholdSettings, "PUT", "/settings/pfu", data)

@@ -3,6 +3,7 @@
 -e packages/connectors
 -e packages/web-api
 -e packages/web-client
+-e packages/mcp-server
 -e packages/cli
 
 coverage>=7.7

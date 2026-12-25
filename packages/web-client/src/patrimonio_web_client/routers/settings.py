@@ -43,6 +43,7 @@ def _settings_context(household: HouseholdSettings) -> dict[str, object]:
 def show_settings(request: Request, api: ApiDep) -> HTMLResponse:
     context = {
         "people": api.people(),
+        "agents": api.agents(),
         "brackets": api.income_tax().brackets,
         **_settings_context(api.settings()),
     }
