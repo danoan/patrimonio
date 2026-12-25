@@ -186,3 +186,20 @@ def test_quantities_and_rates_are_not_formatted_as_amounts(client: TestClient, n
     """On leaving an input of class num-input, the page writes it with two decimals."""
     page = client.get("/stocks").text
     assert "num-input" not in page.split(f'name="{name}"')[1].split(">")[0]
+
+
+@pytest.mark.integration
+def test_a_position_without_a_price_shows_no_value_or_gain(
+    client: TestClient, storage: Storage
+) -> None:
+    page = client.post("/stocks/trades", data=_trade()).text
+    row = page.split('id="positions"')[1].split("</table>")[0].split("<tbody>")[1]
+    assert row.count("—</td>") == 3  # price, value and gain
+    assert "neg" not in row
+    inst = storage.instruments.all()[0]
+    assert 'value=""' in client.get(f"/stocks/instruments/{inst.id}/price/edit").text
+    cards = client.get("/stocks/NEW").text.split("<table>")[0]
+    assert cards.count("—</div>") == 2
+
+    priced = client.patch(f"/stocks/instruments/{inst.id}/price", data={"value": "25,00"}).text
+    assert "49,00" in priced  # 10 × (25,00 − 20,10)

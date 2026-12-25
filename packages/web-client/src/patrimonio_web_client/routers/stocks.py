@@ -67,8 +67,8 @@ def _price_editor(instrument_id: int, api: ApiClient) -> CellEditor:
     price_cents = api.instrument_price(instrument_id)
     return CellEditor(
         kind=MONEY.kind,
-        value=cents_to_input(price_cents),
-        original=fmt_eur(price_cents),
+        value="" if price_cents is None else cents_to_input(price_cents),
+        original="—" if price_cents is None else fmt_eur(price_cents),
         patch_url=f"/stocks/instruments/{instrument_id}/price",
         target="#positions",
     )

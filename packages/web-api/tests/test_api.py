@@ -117,7 +117,8 @@ def test_stocks(api: TestClient, storage: InMemoryStorage) -> None:
     trade = _create(api, "/trades", {**buy, "kind": "buy", "qty": 2})
     assert api.post("/trades", json={**buy, "kind": "sell", "qty": 3}).status_code == 422
     price = f"/instruments/{instrument.id}/price"
-    assert api.get(price).json()["price_cents"] == 0
+    assert api.get(price).json()["price_cents"] is None
+    assert api.get("/positions").json()[0]["unrealized_cents"] is None
     assert api.put(price, json={"price_cents": 150}).json()["price_cents"] == 150
     assert api.get("/positions").json()[0]["unrealized_cents"] == 100
     assert len(api.get("/instruments?currency=EUR").json()) == 1

@@ -75,13 +75,24 @@ document.addEventListener("click", (e) => {
 
 // Inline edit: Escape restores the cell's pre-edit text and marks the
 // input as cancelled so the queued blur[...] htmx trigger does not save it.
-document.addEventListener("keydown", (e) => {
-  const input = e.target.closest("[data-editable-input]");
-  if (!input || e.key !== "Escape") return;
+function cancelEdit(input) {
   input.dataset.cancelled = "1";
   const cell = input.closest("td");
   if (cell) cell.textContent = input.dataset.original;
+}
+
+document.addEventListener("keydown", (e) => {
+  const input = e.target.closest("[data-editable-input]");
+  if (input && e.key === "Escape") cancelEdit(input);
 });
+
+// Leaving a cell that was empty, and still is, changes nothing. In the capture phase, to run
+// before htmx saves on blur.
+document.addEventListener("blur", (e) => {
+  const input = e.target;
+  if (!input.matches?.("input[data-editable-input]") || input.dataset.cancelled) return;
+  if (input.value === "" && input.defaultValue === "") cancelEdit(input);
+}, true);
 
 // New entry in a table: the button in the last row is replaced by a row of inputs, until
 // it is saved (the server sends the table again) or cancelled.

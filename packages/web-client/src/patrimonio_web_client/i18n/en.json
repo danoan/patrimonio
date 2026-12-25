@@ -329,6 +329,7 @@
     "col_current_price": "Current price",
     "col_value": "Value",
     "col_pl": "+/−",
+    "no_price_hint": "Enter the current price to see this.",
     "no_positions": "No open positions."
   },
   "recurring_list": {

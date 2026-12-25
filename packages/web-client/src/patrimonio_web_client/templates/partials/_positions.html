@@ -17,11 +17,18 @@
         <td><a href="/stocks/{{ pos.instrument.ticker }}">{{ pos.instrument.ticker }}</a></td>
         <td class="num">{{ pos.qty }}</td>
         <td class="num">{{ pos.avg_cost_cents | eur }}</td>
-        {{ editable_cell("/stocks/instruments/" ~ pos.instrument.id ~ "/price/edit", pos.current_price_cents | eur, "num") }}
+        {% set edit_url = "/stocks/instruments/" ~ pos.instrument.id ~ "/price/edit" %}
+        {% if pos.current_price_cents is none %}
+        {{ editable_cell(edit_url, "—", "num") }}
+        <td class="num" title="{{ t('positions.no_price_hint') }}">—</td>
+        <td class="num" title="{{ t('positions.no_price_hint') }}">—</td>
+        {% else %}
+        {{ editable_cell(edit_url, pos.current_price_cents | eur, "num") }}
         <td class="num">{{ (pos.current_price_cents * pos.qty) | eur }}</td>
         <td class="num {% if pos.unrealized_cents >= 0 %}pos{% else %}neg{% endif %}">
           {{ pos.unrealized_cents | eur }}
         </td>
+        {% endif %}
       </tr>
       {% else %}
       <tr>

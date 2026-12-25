@@ -12,13 +12,17 @@
     </div>
     <div class="kpi-card">
       <div class="kpi-card__label">{{ t('positions.col_current_price') }}</div>
-      <div class="kpi-card__value">{{ position.current_price_cents | eur }}</div>
+      <div class="kpi-card__value">{% if position.current_price_cents is none %}—{% else %}{{ position.current_price_cents | eur }}{% endif %}</div>
     </div>
     <div class="kpi-card">
       <div class="kpi-card__label">{{ t('positions.col_pl') }}</div>
+      {% if position.unrealized_cents is none %}
+      <div class="kpi-card__value" title="{{ t('positions.no_price_hint') }}">—</div>
+      {% else %}
       <div class="kpi-card__value {% if position.unrealized_cents >= 0 %}pos{% else %}neg{% endif %}">
         {{ position.unrealized_cents | eur }}
       </div>
+      {% endif %}
     </div>
   </div>
   {% endif %}

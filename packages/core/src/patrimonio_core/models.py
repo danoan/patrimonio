@@ -266,13 +266,13 @@ class Position(BaseModel):
     instrument: Instrument
     qty: int
     avg_cost_cents: int
-    current_price_cents: int
-    unrealized_cents: int
+    current_price_cents: int | None  # None if no price was ever recorded
+    unrealized_cents: int | None  # None without a price
 
 
 class InstrumentPrice(BaseModel):
     instrument_id: int
-    price_cents: int  # 0 if no price was ever recorded
+    price_cents: int | None  # None if no price was ever recorded
 
 
 class InstrumentDetail(BaseModel):

@@ -333,3 +333,17 @@ def test_costs_are_added_to_purchases_and_taken_from_sales(kind: str, net: int) 
         order_cost_cents=100,
     )
     assert (gross_cents(trade), net_cents(trade)) == (6_000, net)
+
+
+@pytest.mark.unit
+def test_a_position_without_a_price_has_no_gain(storage: Storage) -> None:
+    inst = _make_instrument(storage)
+    data = TradeCreate(
+        instrument_id=inst.id, kind="buy", date="2024-01-01", qty=10, price_cents=2_000
+    )
+    record_trade(data, storage)
+    [position] = positions(storage)
+    assert (position.current_price_cents, position.unrealized_cents) == (None, None)
+    update_price(inst.id, 0, storage)  # a stock can become worthless
+    [position] = positions(storage)
+    assert (position.current_price_cents, position.unrealized_cents) == (0, -20_000)

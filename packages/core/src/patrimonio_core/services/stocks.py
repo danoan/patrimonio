@@ -38,9 +38,9 @@ def create_instrument(data: InstrumentCreate, storage: Storage) -> Instrument:
     return storage.instruments.save(Instrument(**data.model_dump()))
 
 
-def current_price(instrument_id: int, storage: Storage) -> int:
+def current_price(instrument_id: int, storage: Storage) -> int | None:
     price = storage.prices.latest(instrument_id)
-    return price.price_cents if price else 0
+    return price.price_cents if price else None
 
 
 def update_price(instrument_id: int, price_cents: int, storage: Storage) -> Price:
@@ -92,7 +92,9 @@ def positions(storage: Storage) -> list[Position]:
                 qty=qty,
                 avg_cost_cents=avg_cost_cents,
                 current_price_cents=price_cents,
-                unrealized_cents=(price_cents - avg_cost_cents) * qty,
+                unrealized_cents=(
+                    None if price_cents is None else (price_cents - avg_cost_cents) * qty
+                ),
             )
         )
     return result

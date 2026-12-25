@@ -250,7 +250,7 @@ class ApiClient:
         path = f"/instruments/by-ticker/{quote(ticker, safe='')}"
         return self._call(InstrumentDetail, "GET", path)
 
-    def instrument_price(self, instrument_id: int) -> int:
+    def instrument_price(self, instrument_id: int) -> int | None:
         path = f"/instruments/{instrument_id}/price"
         return self._call(InstrumentPrice, "GET", path).price_cents
 
