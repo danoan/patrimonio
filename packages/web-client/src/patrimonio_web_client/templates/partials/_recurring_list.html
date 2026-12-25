@@ -119,10 +119,10 @@
     {% endif %}
 
     {% if finished_rules %}
-    <div class="section-header" style="margin-top:1.5rem">
-      <span class="section-title">{{ t('recurring_list.finished_section') }}</span>
-    </div>
-    {{ kind_subsections(finished_rules) }}
+    <details id="finished-rules" style="margin-top:1.5rem">
+      <summary class="section-title" style="cursor:pointer">{{ t('recurring_list.finished_section') }} ({{ finished_rules | length }})</summary>
+      {{ kind_subsections(finished_rules) }}
+    </details>
     {% endif %}
   </div>
 

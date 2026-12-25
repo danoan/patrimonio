@@ -439,3 +439,13 @@ The entries SHALL be limited with one click to those of last month or of the cur
 - GIVEN there are entries, but none this month
 - WHEN "Current month" is chosen
 - THEN the table says that there are no entries in these dates
+
+### Requirement: Finished rules on request
+
+Finished recurring rules SHALL be hidden behind a title that says how many there are, and shown when it is clicked. They SHALL then stay shown while rules are changed.
+
+#### Scenario: Editing a finished rule
+
+- GIVEN two finished rules, shown after a click on "Finished (2)"
+- WHEN the category of one of them is changed
+- THEN they are still shown

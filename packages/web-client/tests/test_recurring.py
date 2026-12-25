@@ -205,6 +205,11 @@ def test_finished_rule_appears_under_terminados(client: TestClient, storage: Sto
     rule_idx = response.text.index("Finished Rule")
     assert ativos_idx < response.text.index("Active Rule") < terminados_idx < rule_idx
     assert rule.id is not None
+    # Closed until asked for, saying how many there are.
+    finished = response.text.split('<details id="finished-rules"')[1].split("</details>")[0]
+    assert "Terminados (1)</summary>" in finished
+    assert "Finished Rule" in finished
+    assert "Active Rule" not in finished
 
 
 @pytest.mark.integration

@@ -37,6 +37,18 @@ if (hashTab) selectTab(hashGroup, hashTab);
 
 document.body.addEventListener("htmx:afterSwap", applyActiveTab);
 
+// What was opened (<details> with an id) stays open when its part of the page is replaced.
+// Toggle events do not bubble, hence the capture phase.
+const openDetails = new Set();
+document.addEventListener("toggle", (e) => {
+  if (e.target.matches("details[id]")) openDetails[e.target.open ? "add" : "delete"](e.target.id);
+}, true);
+document.body.addEventListener("htmx:afterSwap", () => {
+  document.querySelectorAll("details[id]").forEach((d) => {
+    if (openDetails.has(d.id)) d.open = true;
+  });
+});
+
 // Amounts are written as "1234,50" on leaving their field. What is typed is read as the server
 // does (patrimonio_core/money.py), half a cent rounded up, so that the field shows the amount
 // that will be saved. What is not an amount is left alone, and the server refuses it.
