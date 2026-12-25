@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from patrimonio_core.models import Account, Person
+from patrimonio_core.models import Account, Person, TaxBracket
 from patrimonio_core.schemas import AccountCreate
 from patrimonio_core.services.accounts import create_account
 from patrimonio_core.services.income_tax import seed_default_brackets
@@ -44,10 +44,12 @@ def test_projection_months_param(client: TestClient, storage: Storage) -> None:
 
 
 @pytest.mark.integration
-def test_income_tax_page_no_brackets_seeds_defaults(client: TestClient) -> None:
-    response = client.get("/income-tax")
-    assert response.status_code == 200
-    assert "11" in response.text  # 11 % bracket appears
+def test_brackets_are_shown_in_the_settings(client: TestClient) -> None:
+    tax_page = client.get("/income-tax").text
+    assert 'href="/settings#taxes"' in tax_page
+    assert "11294 €" not in tax_page
+    # None are stored yet: the default ones are used.
+    assert "11294 €" in client.get("/settings").text
 
 
 @pytest.mark.integration
@@ -68,16 +70,11 @@ def test_income_tax_page_with_people(client: TestClient, storage: Storage) -> No
 
 
 @pytest.mark.integration
-def test_income_tax_brackets_reset(client: TestClient, storage: Storage) -> None:
-    p = Person(
-        name="Test",
-        gross_cents=300_000,
-        net_before_taxes_cents=240_000,
-        net_taxable_cents=240_000,
-        net_taxable_avg_cents=240_000,
-        withholding_rate=0.0,
-    )
-    p = storage.people.save(p)
-    response = client.post("/income-tax/brackets/reset")
+def test_restoring_the_brackets_updates_their_table(client: TestClient, storage: Storage) -> None:
+    storage.tax_brackets.save(TaxBracket(lower_cents=0, upper_cents=777_700, rate=0.05))
+    assert "7777 €" in client.get("/settings").text
+    response = client.post("/settings/tax-brackets/reset")
     assert response.status_code == 200
-    assert "Test" in response.text  # person appears in results after reset
+    assert 'id="tax-brackets"' in response.text
+    assert "11294 €" in response.text
+    assert "7777 €" not in response.text

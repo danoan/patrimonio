@@ -140,8 +140,9 @@ def test_config_page(client: TestClient) -> None:
 def test_settings_are_divided_into_tabs(client: TestClient) -> None:
     page = client.get("/settings").text
     panels = page.split("data-panel=")[1:]
-    assert [panel.split('"')[1] for panel in panels] == ["taxes", "split", "household"]
-    for panel, content in zip(panels, ('name="pfu"', 'name="tag"', 'id="salaries"'), strict=True):
+    assert [panel.split('"')[1] for panel in panels] == ["taxes", "split", "taxes", "household"]
+    contents = ('name="pfu"', 'name="tag"', 'id="tax-brackets"', 'id="salaries"')
+    for panel, content in zip(panels, contents, strict=True):
         assert content in panel
     for name in ("Impostos", "Divisão", "Família"):
         assert f">{name}</button>" in page
@@ -171,22 +172,47 @@ def test_create_person_via_config(client: TestClient) -> None:
 
 
 @pytest.mark.integration
-def test_people_are_added_in_the_last_row_of_the_table(client: TestClient) -> None:
-    table = client.get("/settings").text.split('id="salaries"')[-1].split("</table>")[0]
-    columns = table.split("</thead>")[0].count("<th>") + table.split("</thead>")[0].count("<th ")
-    button, new_row = table.split("<tr data-new-row hidden>")
-    assert "Adicionar pessoa</button>" in button.split("<tr>")[-1]
-    assert new_row.count("<td>") == columns
+@pytest.mark.parametrize(
+    ("page", "table_id", "button", "form", "names"),
+    [
+        (
+            "/settings",
+            "salaries",
+            "Adicionar pessoa",
+            "new-person",
+            "name gross_str net_before_taxes_str net_taxable_str net_taxable_avg_str"
+            " withholding_str",
+        ),
+        (
+            "/stocks-usd",
+            "usd-events",
+            "Adicionar evento",
+            "new-event",
+            "date kind gross_str net_str fx_str",
+        ),
+    ],
+)
+def test_entries_are_added_in_the_last_row_of_the_table(
+    client: TestClient, page: str, table_id: str, button: str, form: str, names: str
+) -> None:
+    table = client.get(page).text.split(f'id="{table_id}"')[1].split("</table>")[0]
+    head = table.split("</thead>")[0]
+    rows, new_row = table.split("<tr data-new-row hidden>")
+    assert f"{button}</button>" in rows.split("<tr>")[-1]
+    assert new_row.count("<td>") == head.count("<th>") + head.count("<th ")
     for icon, label in (("&check;", "Salvar"), ("&times;", "Cancelar")):
         assert re.search(rf'aria-label="{label}"[^>]*>{icon}</button>', new_row)
-    assert re.findall(r'form="new-person" type="text" name="(\w+)"', new_row) == [
-        "name",
-        "gross_str",
-        "net_before_taxes_str",
-        "net_taxable_str",
-        "net_taxable_avg_str",
-        "withholding_str",
-    ]
+    assert re.findall(rf'form="{form}"[^>]* name="(\w+)"', new_row) == names.split()
+
+
+@pytest.mark.integration
+def test_a_new_usd_event_is_shown_in_the_table(client: TestClient) -> None:
+    event = {"date": "2024-05-02", "kind": "sale", "gross_str": "1000,00", "net_str": "600,00"}
+    response = client.post("/stocks-usd/events", data={**event, "fx_str": "0.92"})
+    assert response.status_code == 200
+    assert "2024-05-02" in response.text
+    assert "552,00 €" in response.text.replace("\xa0", " ").replace("\u202f", " ")
+    assert "data-new-row-open" in response.text
 
 
 @pytest.mark.integration

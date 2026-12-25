@@ -41,7 +41,11 @@ def _settings_context(household: HouseholdSettings) -> dict[str, object]:
 
 @router.get("", response_class=HTMLResponse)
 def show_settings(request: Request, api: ApiDep) -> HTMLResponse:
-    context = {"people": api.people(), **_settings_context(api.settings())}
+    context = {
+        "people": api.people(),
+        "brackets": api.income_tax().brackets,
+        **_settings_context(api.settings()),
+    }
     return templates.TemplateResponse(request, "pages/settings.html", context)
 
 
@@ -100,6 +104,12 @@ def save_settings(
         household = api.set_fixed_expense_tag(tag)
     context = _settings_context(household)
     return templates.TemplateResponse(request, "partials/_settings_form.html", context)
+
+
+@router.post("/tax-brackets/reset", response_class=HTMLResponse)
+def reset_tax_brackets(request: Request, api: ApiDep) -> HTMLResponse:
+    context = {"brackets": api.reset_tax_brackets().brackets}
+    return templates.TemplateResponse(request, "partials/_tax_brackets.html", context)
 
 
 # --- People ---

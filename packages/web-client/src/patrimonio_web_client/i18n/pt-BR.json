@@ -182,11 +182,7 @@
     "total_gross_usd": "Total bruto (USD)",
     "total_net_usd": "Total líquido (USD)",
     "withholding": "Retenção na fonte",
-    "total_net_eur": "Total líquido (EUR)",
-    "gross_label": "Bruto (USD)",
-    "net_label": "Líquido (USD)",
-    "fx_label": "Taxa EUR/USD",
-    "fx_placeholder": "ex: 1.08"
+    "total_net_eur": "Total líquido (EUR)"
   },
   "division": {
     "page_title": "Divisão — Patrimônio",
@@ -236,7 +232,8 @@
     "page_title": "IR — Patrimônio",
     "heading": "Imposto de Renda",
     "description": "Cálculo simplificado (alíquota marginal por faixa, sem quociente familiar). Rendimento tributável estimado a partir da média de 12 meses do líquido imponível.",
-    "brackets_section": "Faixas",
+    "brackets_link": "As faixas estão em <a href=\"/settings#taxes\">Configurações</a>.",
+    "brackets_section": "Faixas do imposto de renda",
     "reset_defaults_button": "Restaurar valores de 2024",
     "from_eur": "De (€)",
     "to_eur": "Até (€)",
@@ -353,7 +350,9 @@
     "col_net_usd": "Líquido (USD)",
     "col_withholding": "Retenção",
     "col_fx": "Taxa",
+    "col_fx_hint": "Euros por dólar no dia do evento, ex.: 0.92.",
     "col_net_eur": "Líquido (EUR)",
+    "add_button": "Adicionar evento",
     "no_events": "Sem eventos registrados."
   },
   "resolution": {

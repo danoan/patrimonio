@@ -91,8 +91,13 @@ document.addEventListener("click", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  const row = e.key === "Escape" && e.target.closest("[data-new-row]");
-  if (row) toggleNewRow(row, false);
+  const row = e.target.closest("[data-new-row]");
+  if (!row) return;
+  if (e.key === "Escape") toggleNewRow(row, false);
+  if (e.key === "Enter" && e.target.matches("select")) {
+    e.preventDefault(); // inputs already submit their form with Enter, lists do not
+    e.target.form.requestSubmit();
+  }
 });
 
 // Modal: open/close via data-modal-open="<dialog id>" / data-modal-close,

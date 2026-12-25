@@ -16,18 +16,12 @@ router = APIRouter(prefix="/income-tax")
 
 
 def _render(request: Request, template: str, report: IncomeTaxReport) -> HTMLResponse:
-    context = {"results": report.results, "brackets": report.brackets}
-    return templates.TemplateResponse(request, template, context)
+    return templates.TemplateResponse(request, template, {"results": report.results})
 
 
 @router.get("", response_class=HTMLResponse)
 def show_income_tax(request: Request, api: ApiDep) -> HTMLResponse:
     return _render(request, "pages/income_tax.html", api.income_tax())
-
-
-@router.post("/brackets/reset", response_class=HTMLResponse)
-def reset_brackets(request: Request, api: ApiDep) -> HTMLResponse:
-    return _render(request, "partials/_income_tax_results.html", api.reset_tax_brackets())
 
 
 def _parse_brackets(brackets_json: str) -> list[BracketInput]:

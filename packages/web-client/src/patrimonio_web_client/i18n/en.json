@@ -182,11 +182,7 @@
     "total_gross_usd": "Total gross (USD)",
     "total_net_usd": "Total net (USD)",
     "withholding": "Withholding tax",
-    "total_net_eur": "Total net (EUR)",
-    "gross_label": "Gross (USD)",
-    "net_label": "Net (USD)",
-    "fx_label": "EUR/USD rate",
-    "fx_placeholder": "e.g. 1.08"
+    "total_net_eur": "Total net (EUR)"
   },
   "division": {
     "page_title": "Split — Patrimônio",
@@ -236,7 +232,8 @@
     "page_title": "Tax — Patrimônio",
     "heading": "Income Tax",
     "description": "Simplified calculation (marginal bracket, no family quotient). Taxable income is estimated from the 12-month average net taxable income.",
-    "brackets_section": "Brackets",
+    "brackets_link": "The brackets are in <a href=\"/settings#taxes\">Settings</a>.",
+    "brackets_section": "Income tax brackets",
     "reset_defaults_button": "Reset to 2024 values",
     "from_eur": "From (€)",
     "to_eur": "To (€)",
@@ -353,7 +350,9 @@
     "col_net_usd": "Net (USD)",
     "col_withholding": "Withholding",
     "col_fx": "Rate",
+    "col_fx_hint": "Euros per dollar on the day of the event, e.g. 0.92.",
     "col_net_eur": "Net (EUR)",
+    "add_button": "Add event",
     "no_events": "No events recorded."
   },
   "resolution": {

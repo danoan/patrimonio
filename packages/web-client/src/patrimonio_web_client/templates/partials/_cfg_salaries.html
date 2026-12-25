@@ -1,4 +1,5 @@
 {% from "partials/_editable_cell.html" import editable_cell %}
+{% from "partials/_new_row.html" import new_row_actions, open_row with context %}
 {% macro person_edit_url(person_id, field) -%}
 /settings/people/{{ person_id }}/field/{{ field }}/edit
 {%- endmacro %}
@@ -33,11 +34,7 @@
         </td>
       </tr>
       {% endfor %}
-      <tr>
-        <td colspan="7" class="new-row__open">
-          <button type="button" class="btn btn--ghost" data-new-row-open>+ {{ t('settings.add_person_button') }}</button>
-        </td>
-      </tr>
+      {{ open_row(t('settings.add_person_button'), 7) }}
       <tr data-new-row hidden>
         <td><input form="new-person" type="text" name="name" class="editable-input" placeholder="{{ t('common.table.name') }}" aria-label="{{ t('common.table.name') }}" autocomplete="off" required></td>
         <td><input form="new-person" type="text" name="gross_str" class="editable-input num-input" placeholder="0,00" aria-label="{{ t('cfg_salaries.col_gross') }}" title="{{ t('cfg_salaries.col_gross') }}" autocomplete="off" required></td>
@@ -46,10 +43,7 @@
         <td><input form="new-person" type="text" name="net_taxable_avg_str" class="editable-input num-input" placeholder="0,00" aria-label="{{ t('cfg_salaries.col_net_taxable_avg') }}" title="{{ t('cfg_salaries.col_net_taxable_avg') }}" autocomplete="off" required></td>
         <td><input form="new-person" type="text" name="withholding_str" class="editable-input num-input" placeholder="%" aria-label="{{ t('settings.withholding_rate_label') }}" title="{{ t('settings.withholding_rate_label') }}" autocomplete="off" required></td>
         <td>
-          <form id="new-person" class="new-row__actions" hx-post="/settings/people" hx-target="#salaries" hx-swap="outerHTML">
-            <button type="submit" class="btn btn--ghost btn--confirm" title="{{ t('common.actions.save') }}" aria-label="{{ t('common.actions.save') }}">&check;</button>
-            <button type="button" class="btn btn--ghost" title="{{ t('common.actions.cancel') }}" aria-label="{{ t('common.actions.cancel') }}" data-new-row-cancel>&times;</button>
-          </form>
+          {{ new_row_actions("new-person", "/settings/people", "#salaries") }}
         </td>
       </tr>
     </tbody>

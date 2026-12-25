@@ -1,0 +1,16 @@
+{# Last row of a table, to add an entry: open_row, followed by <tr data-new-row hidden> with one
+   input per column (each with form="<form_id>"), and new_row_actions in its last cell. #}
+{% macro open_row(label, columns) -%}
+<tr>
+  <td colspan="{{ columns }}" class="new-row__open">
+    <button type="button" class="btn btn--ghost" data-new-row-open>+ {{ label }}</button>
+  </td>
+</tr>
+{%- endmacro %}
+
+{% macro new_row_actions(form_id, url, target) -%}
+<form id="{{ form_id }}" class="new-row__actions" hx-post="{{ url }}" hx-target="{{ target }}" hx-swap="outerHTML">
+  <button type="submit" class="btn btn--ghost btn--confirm" title="{{ t('common.actions.save') }}" aria-label="{{ t('common.actions.save') }}">&check;</button>
+  <button type="button" class="btn btn--ghost" title="{{ t('common.actions.cancel') }}" aria-label="{{ t('common.actions.cancel') }}" data-new-row-cancel>&times;</button>
+</form>
+{%- endmacro %}

@@ -215,3 +215,33 @@ The Settings page SHALL have a single button that saves the changes made in all 
 - GIVEN a new tag was typed, and `7` as the PFU rate
 - WHEN the button is used
 - THEN a message says what is wrong with the PFU rate, and neither is saved
+
+### Requirement: Adding US stock events in the table
+
+Vestings and sales in dollars SHALL be added in the last row of their table, in the same way as people. The withholding and the net amount in euros are calculated, so they have no input.
+
+#### Scenario: A new sale
+
+- GIVEN the last row was clicked, and a sale of 1 000,00 US$ gross and 600,00 US$ net was typed, at a rate of `0.92`
+- WHEN Enter is pressed
+- THEN the sale is in the table, with 400,00 US$ withheld and 552,00 € net, and the totals above include it
+
+#### Scenario: Which rate to type
+
+- WHEN the pointer is over the input of the rate
+- THEN a tooltip says that it is in euros per dollar
+
+### Requirement: Tax brackets in the settings
+
+The income tax brackets SHALL be shown in the tab of taxes of the Settings page, with a button that restores those of 2024. The tax page SHALL link to them instead of showing them.
+
+#### Scenario: From the tax page
+
+- WHEN the link to the brackets is followed from the tax page
+- THEN the Settings page opens on the tab of taxes, which shows them
+
+#### Scenario: Back to the values of 2024
+
+- GIVEN brackets that were changed through the API
+- WHEN the button that restores them is used
+- THEN the table shows the brackets of 2024, and changes not yet saved in the other settings are kept
