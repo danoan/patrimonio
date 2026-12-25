@@ -20,7 +20,11 @@ LocaleDep = Annotated[str, Depends(_get_locale)]
 
 
 class InvalidInputError(ValueError):
-    """The text typed is not a number, amount, ..."""
+    """The text typed is not a number, amount, ... `key` is the message for the user."""
+
+    def __init__(self, typed: str, key: str = "common.invalid_value") -> None:
+        super().__init__(typed)
+        self.key = key
 
 
 def cents(raw: str) -> int:
@@ -44,11 +48,15 @@ def number(raw: str) -> float:
         raise InvalidInputError(raw) from exc
 
 
-def optional_int(raw: str | None) -> int | None:
+def whole_number(raw: str) -> int:
     try:
-        return int(raw) if raw else None
+        return int(raw)
     except ValueError as exc:
         raise InvalidInputError(raw) from exc
+
+
+def optional_int(raw: str | None) -> int | None:
+    return whole_number(raw) if raw else None
 
 
 # Selects and optional inputs send "" when left empty.
@@ -79,6 +87,7 @@ SELECT = EditableField("select")
 MONEY = EditableField("money", cents)
 PERCENT = EditableField("percent", percent)
 NUMBER = EditableField("text", number)
+WHOLE_NUMBER = EditableField("text", whole_number)
 
 
 @dataclass(frozen=True)
@@ -95,9 +104,11 @@ class CellEditor:
     def render(self, request: Request) -> HTMLResponse:
         return self._render(request, self.value, None)
 
-    def render_rejected(self, request: Request, typed: str, locale: str) -> HTMLResponse:
+    def render_rejected(
+        self, request: Request, typed: str, locale: str, key: str = "common.invalid_value"
+    ) -> HTMLResponse:
         """Keep the input open in its cell, with what was typed and an error."""
-        error = translate(locale, "common.invalid_value")
+        error = translate(locale, key)
         response = self._render(request, typed, error)
         response.headers["HX-Retarget"] = "closest td"
         response.headers["HX-Reswap"] = "innerHTML"

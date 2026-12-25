@@ -167,18 +167,29 @@
     "tab_usd": "US$",
     "positions_section": "Posições",
     "add_trade_button": "Adicionar operação",
-    "qty_label": "Qtd.",
-    "price_label": "Preço (€)",
-    "cost_label": "Custos (€)"
+    "none_held": "Você não tem esta ação, então não é possível vendê-la.",
+    "other_currency": "Este ticker está em outra moeda. Use a outra aba."
+  },
+  "operations": {
+    "col_price": "Preço",
+    "col_price_hint": "Por ação. Em dólares é calculado: bruto ÷ quantidade.",
+    "col_gross": "Bruto",
+    "col_gross_hint": "Quantidade × preço, antes de custos e impostos.",
+    "col_costs": "Custos / Retenção",
+    "col_costs_hint": "Em euros, os custos da ordem. Em dólares, o imposto retido: bruto − líquido.",
+    "col_net": "Líquido",
+    "col_net_hint": "O que foi pago em uma compra (bruto + custos), ou recebido nos outros casos (bruto − custos ou imposto).",
+    "col_realized": "Realizado",
+    "col_realized_hint": "Ganho ou perda de uma venda, em relação ao preço médio de compra. Não é calculado em dólares.",
+    "ticker_hint": "Escolha um ticker ou digite um novo."
   },
   "stock_detail": {
     "page_title": "{ticker} — Patrimônio",
     "trades_section": "Operações",
-    "no_trades": "Nenhuma operação registrada.",
-    "col_realized": "Realizado"
+    "no_trades": "Nenhuma operação registrada."
   },
   "stocks_usd": {
-    "events_section": "Vestings e vendas (SOUN)",
+    "events_section": "Vestings e vendas",
     "total_gross_usd": "Total bruto (USD)",
     "total_net_usd": "Total líquido (USD)",
     "withholding": "Retenção na fonte",
@@ -343,9 +354,6 @@
     "fixed_expense_marker_tooltip": "Conta para o total de despesas fixas do casal"
   },
   "usd_events": {
-    "col_gross_usd": "Bruto (USD)",
-    "col_net_usd": "Líquido (USD)",
-    "col_withholding": "Retenção",
     "col_fx": "Taxa",
     "col_fx_hint": "Euros por dólar no dia do evento, ex.: 0.92.",
     "col_net_eur": "Líquido (EUR)",

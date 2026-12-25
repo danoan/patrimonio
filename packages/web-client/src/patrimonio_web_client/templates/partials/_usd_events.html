@@ -1,5 +1,6 @@
 {% from "partials/_editable_cell.html" import editable_cell %}
 {% from "partials/_new_row.html" import new_row_actions, open_row with context %}
+{% from "partials/_operations.html" import amount_input, new_operation_inputs, operation_columns with context %}
 {% macro event_edit_url(event_id, field) -%}
 /stocks-usd/events/{{ event_id }}/field/{{ field }}/edit
 {%- endmacro %}
@@ -7,44 +8,41 @@
   <table>
     <thead>
       <tr>
-        <th>{{ t('common.table.date') }}</th>
-        <th>{{ t('common.table.type') }}</th>
-        <th class="num">{{ t('usd_events.col_gross_usd') }}</th>
-        <th class="num">{{ t('usd_events.col_net_usd') }}</th>
-        <th class="num">{{ t('usd_events.col_withholding') }}</th>
+        {{ operation_columns() }}
         <th class="num" title="{{ t('usd_events.col_fx_hint') }}">{{ t('usd_events.col_fx') }}</th>
         <th class="num">{{ t('usd_events.col_net_eur') }}</th>
       </tr>
     </thead>
     <tbody>
-      {% for ev in events %}
+      {% for row in events %}
+      {% set ev = row.event %}
       <tr>
         {{ editable_cell(event_edit_url(ev.id, "date"), ev.date) }}
-        {{ editable_cell(event_edit_url(ev.id, "kind"), t('usd_kind.vesting') if ev.kind == "vesting" else t('usd_kind.sale')) }}
+        {{ editable_cell(event_edit_url(ev.id, "kind"), t('usd_kind.' ~ ev.kind)) }}
+        {{ editable_cell(event_edit_url(ev.id, "ticker"), row.ticker or "—") }}
+        {{ editable_cell(event_edit_url(ev.id, "qty"), "—" if ev.qty is none else ev.qty, "num") }}
+        <td class="num">{% if row.price_cents is none %}—{% else %}{{ row.price_cents | usd }}{% endif %}</td>
         {{ editable_cell(event_edit_url(ev.id, "gross_usd_cents"), ev.gross_usd_cents | usd, "num") }}
+        <td class="num">{{ row.withholding_cents | usd }}</td>
         {{ editable_cell(event_edit_url(ev.id, "net_usd_cents"), ev.net_usd_cents | usd, "num") }}
-        <td class="num neg">{{ (ev.gross_usd_cents - ev.net_usd_cents) | usd }}</td>
+        <td class="num">—</td>
         {{ editable_cell(event_edit_url(ev.id, "fx_eur_per_usd"), ev.fx_eur_per_usd, "num") }}
-        <td class="num pos">{{ (ev.net_usd_cents * ev.fx_eur_per_usd) | int | eur }}</td>
+        <td class="num">{{ row.euro_net_cents | eur }}</td>
       </tr>
       {% else %}
       <tr>
-        <td colspan="7" style="color:var(--ink-muted);text-align:center;padding:2rem">
+        <td colspan="11" style="color:var(--ink-muted);text-align:center;padding:2rem">
           {{ t('usd_events.no_events') }}
         </td>
       </tr>
       {% endfor %}
-      {{ open_row(t('usd_events.add_button'), 7) }}
+      {{ open_row(t('usd_events.add_button'), 11) }}
       <tr data-new-row hidden>
-        <td><input form="new-event" type="date" name="date" class="editable-input" aria-label="{{ t('common.table.date') }}" required></td>
-        <td>
-          <select form="new-event" name="kind" class="editable-input" aria-label="{{ t('common.table.type') }}">
-            <option value="vesting">{{ t('usd_kind.vesting') }}</option>
-            <option value="sale">{{ t('usd_kind.sale') }}</option>
-          </select>
-        </td>
-        <td><input form="new-event" type="text" name="gross_str" class="editable-input num-input" placeholder="0,00" aria-label="{{ t('usd_events.col_gross_usd') }}" title="{{ t('usd_events.col_gross_usd') }}" autocomplete="off" required></td>
-        <td><input form="new-event" type="text" name="net_str" class="editable-input num-input" placeholder="0,00" aria-label="{{ t('usd_events.col_net_usd') }}" title="{{ t('usd_events.col_net_usd') }}" autocomplete="off" required></td>
+        {{ new_operation_inputs("new-event", [("vesting", t('usd_kind.vesting')), ("sale", t('usd_kind.sale'))], usd_tickers) }}
+        <td></td>
+        {{ amount_input("new-event", "gross_str", "gross") }}
+        <td></td>
+        {{ amount_input("new-event", "net_str", "net") }}
         <td></td>
         <td><input form="new-event" type="text" name="fx_str" class="editable-input plain-number" placeholder="0.92" aria-label="{{ t('usd_events.col_fx') }}" title="{{ t('usd_events.col_fx_hint') }}" autocomplete="off" required></td>
         <td>

@@ -9,6 +9,7 @@ from patrimonio_core.schemas import PriceInput, TradeCreate
 from patrimonio_web_client.api import ApiClient, ApiDep, ApiNotFoundError
 from patrimonio_web_client.forms import MONEY, CellEditor, InvalidInputError, LocaleDep, cents
 from patrimonio_web_client.i18n import translate
+from patrimonio_web_client.operations import instrument_id_for, trade_row
 from patrimonio_web_client.routers.stocks_usd import usd_context
 from patrimonio_web_client.templates_env import templates
 
@@ -17,11 +18,11 @@ router = APIRouter(prefix="/stocks")
 
 def _eur_context(api: ApiClient) -> dict[str, object]:
     instruments = api.instruments()
+    tickers = {i.id: i.ticker for i in instruments}
     return {
         "positions": api.positions(),
-        "trades": api.trades(),
-        "tickers": {i.id: i.ticker for i in instruments},
-        "instruments": [i for i in instruments if i.currency == "EUR"],
+        "trades": [trade_row(t, tickers[t.instrument_id]) for t in api.trades()],
+        "eur_tickers": [i.ticker for i in instruments if i.currency == "EUR"],
     }
 
 
@@ -39,7 +40,7 @@ def _render_positions(request: Request, api: ApiClient) -> HTMLResponse:
 @router.post("/trades", response_class=HTMLResponse)
 def record_trade(
     request: Request,
-    instrument_id: Annotated[int, Form()],
+    ticker: Annotated[str, Form()],
     kind: Annotated[str, Form()],
     date: Annotated[str, Form()],
     qty: Annotated[int, Form()],
@@ -47,14 +48,16 @@ def record_trade(
     api: ApiDep,
     order_cost_str: Annotated[str, Form()] = "0",
 ) -> HTMLResponse:
+    price_cents, order_cost_cents = cents(price_str), cents(order_cost_str)
     api.record_trade(
         TradeCreate(
-            instrument_id=instrument_id,
+            # Last, so that a new ticker is only created for a trade that can be recorded.
+            instrument_id=instrument_id_for(ticker, "EUR", api, may_create=kind == "buy"),
             kind=kind,
             date=date,
             qty=qty,
-            price_cents=cents(price_str),
-            order_cost_cents=cents(order_cost_str),
+            price_cents=price_cents,
+            order_cost_cents=order_cost_cents,
         )
     )
     return templates.TemplateResponse(request, "partials/_eur_section.html", _eur_context(api))
@@ -99,7 +102,7 @@ def _render_detail(request: Request, template: str, detail: InstrumentDetail) ->
         {
             "instrument": detail.instrument,
             "position": detail.position,
-            "trades": detail.trades,
+            "trades": [trade_row(t, detail.instrument.ticker) for t in detail.trades],
         },
     )
 

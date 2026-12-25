@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from patrimonio_core.models import Instrument, InstrumentDetail, InstrumentPrice, Position, Trade
-from patrimonio_core.schemas import PriceInput, TradeCreate
+from patrimonio_core.schemas import InstrumentCreate, PriceInput, TradeCreate
 from patrimonio_core.services import stocks
 from patrimonio_web_api.dependencies import StorageDep
 
@@ -16,6 +16,11 @@ def list_positions(storage: StorageDep) -> list[Position]:
 @router.get("/instruments")
 def list_instruments(storage: StorageDep, currency: str | None = None) -> list[Instrument]:
     return stocks.list_instruments(storage, currency)
+
+
+@router.post("/instruments", status_code=201)
+def create_instrument(data: InstrumentCreate, storage: StorageDep) -> Instrument:
+    return stocks.create_instrument(data, storage)
 
 
 @router.get("/instruments/by-ticker/{ticker:path}")

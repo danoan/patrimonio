@@ -73,6 +73,13 @@ def _not_negative(value: int) -> int:
     return value
 
 
+def _ticker(value: str) -> str:
+    ticker = value.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9][A-Z0-9.\-]*", ticker):
+        raise ValueError("ticker must have letters, digits, dots and hyphens only")
+    return ticker
+
+
 def _valid_day(value: int) -> int:
     if not 1 <= value <= 28:
         raise ValueError("day_of_month must be between 1 and 28")
@@ -90,6 +97,7 @@ AccountType = Annotated[str, _one_of("account_type", ACCOUNT_TYPES)]
 Currency = Annotated[str, _one_of("currency", CURRENCIES)]
 RuleKind = Annotated[str, _one_of("kind", ("fixed", "installment"))]
 TradeKind = Annotated[str, _one_of("kind", ("buy", "sell"))]
+Ticker = Annotated[str, AfterValidator(_ticker)]
 UsdEventKind = Annotated[str, _one_of("kind", ("vesting", "sale"))]
 
 
@@ -215,6 +223,12 @@ class PeriodInput(_Input):
     period: Period
 
 
+class InstrumentCreate(_Input):
+    ticker: Ticker
+    name: OptionalText = None
+    currency: Currency = "EUR"
+
+
 class TradeCreate(_Input):
     instrument_id: int
     kind: TradeKind
@@ -232,14 +246,17 @@ class UsdEventCreate(_Input):
     instrument_id: int | None = None
     date: RequiredText
     kind: UsdEventKind
+    qty: Annotated[int, _positive("qty")] | None = None
     gross_usd_cents: NonNegativeCents
     net_usd_cents: NonNegativeCents
     fx_eur_per_usd: Annotated[float, Field(allow_inf_nan=False)]
 
 
 class UsdEventUpdate(_Update):
+    instrument_id: int | None = None
     date: RequiredText | None = None
     kind: UsdEventKind | None = None
+    qty: Annotated[int, _positive("qty")] | None = None
     gross_usd_cents: NonNegativeCents | None = None
     net_usd_cents: NonNegativeCents | None = None
     fx_eur_per_usd: Annotated[float, Field(allow_inf_nan=False)] | None = None

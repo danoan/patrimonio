@@ -130,6 +130,7 @@ class UsdEvent(BaseModel):
     instrument_id: int | None = None
     date: str
     kind: str  # 'vesting' | 'sale'
+    qty: int | None = None  # unknown for the events recorded before it was asked for
     gross_usd_cents: int
     net_usd_cents: int
     fx_eur_per_usd: float

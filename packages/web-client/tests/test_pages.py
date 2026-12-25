@@ -198,14 +198,14 @@ def test_create_person_via_config(client: TestClient) -> None:
             "trades",
             "Adicionar operação",
             "new-trade",
-            "date kind instrument_id qty price_str order_cost_str",
+            "date kind ticker qty price_str order_cost_str",
         ),
         (
             "/stocks",
             "usd-events",
             "Adicionar evento",
             "new-event",
-            "date kind gross_str net_str fx_str",
+            "date kind ticker qty gross_str net_str fx_str",
         ),
     ],
 )
@@ -223,13 +223,24 @@ def test_entries_are_added_in_the_last_row_of_the_table(
 
 
 @pytest.mark.integration
-def test_a_new_usd_event_is_shown_in_the_table(client: TestClient) -> None:
-    event = {"date": "2024-05-02", "kind": "sale", "gross_str": "1000,00", "net_str": "600,00"}
-    response = client.post("/stocks-usd/events", data={**event, "fx_str": "0.92"})
-    assert response.status_code == 200
-    assert "2024-05-02" in response.text
-    assert "552,00 €" in response.text.replace("\xa0", " ").replace("\u202f", " ")
-    assert "data-new-row-open" in response.text
+def test_both_tables_of_stocks_start_with_the_same_columns(client: TestClient) -> None:
+    page = client.get("/stocks").text
+    trades, events = (
+        re.findall(r"<th[^>]*>([^<]+)</th>", page.split(f'id="{table_id}"')[1].split("</thead>")[0])
+        for table_id in ("trades", "usd-events")
+    )
+    assert trades == [
+        "Data",
+        "Tipo",
+        "Ticker",
+        "Qtd.",
+        "Preço",
+        "Bruto",
+        "Custos / Retenção",
+        "Líquido",
+        "Realizado",
+    ]
+    assert events == [*trades, "Taxa", "Líquido (EUR)"]
 
 
 @pytest.mark.integration

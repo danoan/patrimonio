@@ -179,6 +179,7 @@ usd_event = Table(
     _ref("instrument_id", "instrument.id", optional=True),
     Column("date", Text, nullable=False),
     Column("kind", Text, nullable=False),
+    Column("qty", Integer),
     Column("gross_usd_cents", BigInteger, nullable=False),
     Column("net_usd_cents", BigInteger, nullable=False),
     Column("fx_eur_per_usd", Double, nullable=False),

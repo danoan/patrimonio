@@ -57,7 +57,7 @@ Balances, tier totals, and grand total are always computed — never stored (exc
 
 **Stock positions** use weighted average cost (not FIFO). Realized gain and PFU reserve are computed and stored on the sell row for auditability.
 
-**USD equity events** (vesting/sale): `withholding = gross − net`; `euro_net = net_usd × fx`. FX rate stored per event.
+**USD equity events** (vesting/sale): gross and net amounts are stored, the price per share is derived (`gross ÷ qty`; `qty` is empty on older events). `withholding = gross − net`; `euro_net = net_usd × fx`. FX rate stored per event.
 
 **Couple split:** `Person` tracks `gross_cents` (informational), `net_before_taxes_cents` (actual monthly take-home before PAS is withheld) and `net_taxable_cents` (*net imposable* on the payslip — after social contributions, before income tax). The `prélèvement à la source` (PAS) withholding applies to `net_taxable_cents`, not gross or take-home: `withheld = net_taxable_cents × withholding_rate`. Net income = `net_before_taxes_cents − withheld`. Each person's proportion = `net_income_i / Σ net_income`. Each person contributes the same percentage of their net income toward this period's fixed costs; what's left over is their inferred personal spending money (`patrimonio_core/services/division.py`). "Fixed costs" = the period's posted `Txn` rows carrying the fixed-expense tag configured on the Settings page (a `Setting` row, key `fixed_expense_tag`, any tag, existing or new — `post_rule` copies a rule's `tags` onto the `Txn` it posts). If no tag is configured, fixed costs are 0. The period is a date range chosen on the page, the current month by default.
 

@@ -1,12 +1,15 @@
 import pytest
 
-from patrimonio_core.models import Instrument, Setting
-from patrimonio_core.schemas import TradeCreate
+from patrimonio_core.models import Instrument, Setting, Trade
+from patrimonio_core.schemas import InstrumentCreate, TradeCreate
 from patrimonio_core.services.stocks import (
+    create_instrument,
     current_price,
     delete_trade,
     get_instrument_by_ticker,
+    gross_cents,
     list_all_trades,
+    net_cents,
     position_for_instrument,
     positions,
     record_trade,
@@ -306,3 +309,27 @@ def test_all_trades_are_listed_newest_first(storage: Storage) -> None:
         (first.id, "2024-02-01"),
         (first.id, "2024-01-01"),
     ]
+
+
+@pytest.mark.unit
+def test_tickers_are_unique_and_in_capital_letters(storage: Storage) -> None:
+    assert create_instrument(InstrumentCreate(ticker=" brk.b "), storage).ticker == "BRK.B"
+    with pytest.raises(ValueError, match="already exists"):
+        create_instrument(InstrumentCreate(ticker="BRK.B", currency="USD"), storage)
+    for bad in ("", "A B", "A/B"):
+        with pytest.raises(ValueError, match="ticker must have"):
+            InstrumentCreate(ticker=bad)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("kind", "net"), [("buy", 6_100), ("sell", 5_900)])
+def test_costs_are_added_to_purchases_and_taken_from_sales(kind: str, net: int) -> None:
+    trade = Trade(
+        instrument_id=1,
+        kind=kind,
+        date="2024-01-01",
+        qty=3,
+        price_cents=2_000,
+        order_cost_cents=100,
+    )
+    assert (gross_cents(trade), net_cents(trade)) == (6_000, net)

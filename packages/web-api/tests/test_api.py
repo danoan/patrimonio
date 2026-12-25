@@ -111,7 +111,8 @@ def test_recurring_rules(api: TestClient) -> None:
 
 
 def test_stocks(api: TestClient, storage: InMemoryStorage) -> None:
-    instrument = storage.instruments.save(Instrument(ticker="ABC"))
+    instrument = Instrument.model_validate(_create(api, "/instruments", {"ticker": "ABC"}))
+    assert api.post("/instruments", json={"ticker": "abc"}).status_code == 422
     buy = {"instrument_id": instrument.id, "date": "2024-01-01", "price_cents": 100}
     trade = _create(api, "/trades", {**buy, "kind": "buy", "qty": 2})
     assert api.post("/trades", json={**buy, "kind": "sell", "qty": 3}).status_code == 422
@@ -131,6 +132,7 @@ def test_usd_events(api: TestClient) -> None:
     body = {
         "date": "2024-01-01",
         "kind": "vesting",
+        "qty": 2,
         "gross_usd_cents": 1000,
         "net_usd_cents": 600,
         "fx_eur_per_usd": 0.5,

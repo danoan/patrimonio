@@ -1,3 +1,4 @@
+{% from "partials/_operations.html" import operation_columns, trade_cells with context %}
 <div id="instrument-detail">
   {% if position %}
   <div class="kpi-grid" style="margin-bottom:1.5rem">
@@ -29,26 +30,14 @@
     <table>
       <thead>
         <tr>
-          <th>{{ t('common.table.date') }}</th>
-          <th>{{ t('common.table.type') }}</th>
-          <th class="num">{{ t('stocks.qty_label') }}</th>
-          <th class="num">{{ t('stocks.price_label') }}</th>
-          <th class="num">{{ t('stocks.cost_label') }}</th>
-          <th class="num">{{ t('stock_detail.col_realized') }}</th>
+          {{ operation_columns() }}
           <th></th>
         </tr>
       </thead>
       <tbody>
-        {% for trade in trades %}
+        {% for row in trades %}
         <tr>
-          <td>{{ trade.date }}</td>
-          <td>{{ t('trade_kind.' ~ trade.kind) }}</td>
-          <td class="num">{{ trade.qty }}</td>
-          <td class="num">{{ trade.price_cents | eur }}</td>
-          <td class="num">{{ trade.order_cost_cents | eur }}</td>
-          <td class="num {% if trade.realized_cents and trade.realized_cents >= 0 %}pos{% elif trade.realized_cents %}neg{% endif %}">
-            {% if trade.realized_cents is not none %}{{ trade.realized_cents | eur }}{% else %}—{% endif %}
-          </td>
+          {{ trade_cells(row) }}
           <td>
             <button
               type="button"
@@ -56,7 +45,7 @@
               style="color:var(--neg)"
               title="{{ t('common.remove_txn') }}"
               aria-label="{{ t('common.remove_txn') }}"
-              hx-delete="/stocks/{{ instrument.ticker }}/trades/{{ trade.id }}"
+              hx-delete="/stocks/{{ instrument.ticker }}/trades/{{ row.trade.id }}"
               hx-target="#instrument-detail"
               hx-swap="outerHTML"
               hx-confirm="{{ t('common.confirm_remove_txn') }}"
@@ -65,7 +54,7 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="7" style="color:var(--ink-muted);text-align:center;padding:2rem">
+          <td colspan="10" style="color:var(--ink-muted);text-align:center;padding:2rem">
             {{ t('stock_detail.no_trades') }}
           </td>
         </tr>

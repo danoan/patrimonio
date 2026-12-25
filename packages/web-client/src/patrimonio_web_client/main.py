@@ -37,8 +37,9 @@ def _message(request: Request, key: str) -> str:
 # A 422 body is shown to the user as is (see app.js).
 
 
-def _invalid_input(request: Request, _: Exception) -> PlainTextResponse:
-    return PlainTextResponse(_message(request, "common.invalid_value"), status_code=422)
+def _invalid_input(request: Request, exc: Exception) -> PlainTextResponse:
+    assert isinstance(exc, InvalidInputError)
+    return PlainTextResponse(_message(request, exc.key), status_code=422)
 
 
 def _invalid_form(_: Request, exc: Exception) -> PlainTextResponse:

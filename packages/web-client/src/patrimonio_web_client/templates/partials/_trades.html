@@ -1,56 +1,25 @@
 {% from "partials/_new_row.html" import new_row_actions, open_row with context %}
+{% from "partials/_operations.html" import amount_input, new_operation_inputs, operation_columns, trade_cells with context %}
 <div id="trades" class="table-wrap">
   <table>
-    <thead>
-      <tr>
-        <th>{{ t('common.table.date') }}</th>
-        <th>{{ t('common.table.type') }}</th>
-        <th>{{ t('positions.col_ticker') }}</th>
-        <th class="num">{{ t('stocks.qty_label') }}</th>
-        <th class="num">{{ t('stocks.price_label') }}</th>
-        <th class="num">{{ t('stocks.cost_label') }}</th>
-        <th class="num">{{ t('stock_detail.col_realized') }}</th>
-      </tr>
-    </thead>
+    <thead><tr>{{ operation_columns() }}</tr></thead>
     <tbody>
-      {% for trade in trades %}
-      <tr>
-        <td>{{ trade.date }}</td>
-        <td>{{ t('trade_kind.' ~ trade.kind) }}</td>
-        <td><a href="/stocks/{{ tickers[trade.instrument_id] }}">{{ tickers[trade.instrument_id] }}</a></td>
-        <td class="num">{{ trade.qty }}</td>
-        <td class="num">{{ trade.price_cents | eur }}</td>
-        <td class="num">{{ trade.order_cost_cents | eur }}</td>
-        <td class="num {% if trade.realized_cents and trade.realized_cents > 0 %}pos{% elif trade.realized_cents %}neg{% endif %}">
-          {% if trade.realized_cents is not none %}{{ trade.realized_cents | eur }}{% else %}—{% endif %}
-        </td>
-      </tr>
+      {% for row in trades %}
+      <tr>{{ trade_cells(row) }}</tr>
       {% else %}
       <tr>
-        <td colspan="7" style="color:var(--ink-muted);text-align:center;padding:2rem">
+        <td colspan="9" style="color:var(--ink-muted);text-align:center;padding:2rem">
           {{ t('stock_detail.no_trades') }}
         </td>
       </tr>
       {% endfor %}
-      {{ open_row(t('stocks.add_trade_button'), 7) }}
+      {{ open_row(t('stocks.add_trade_button'), 9) }}
       <tr data-new-row hidden>
-        <td><input form="new-trade" type="date" name="date" class="editable-input" aria-label="{{ t('common.table.date') }}" required></td>
-        <td>
-          <select form="new-trade" name="kind" class="editable-input" aria-label="{{ t('common.table.type') }}">
-            <option value="buy">{{ t('trade_kind.buy') }}</option>
-            <option value="sell">{{ t('trade_kind.sell') }}</option>
-          </select>
-        </td>
-        <td>
-          <select form="new-trade" name="instrument_id" class="editable-input" aria-label="{{ t('positions.col_ticker') }}" required>
-            {% for instrument in instruments %}
-            <option value="{{ instrument.id }}">{{ instrument.ticker }}</option>
-            {% endfor %}
-          </select>
-        </td>
-        <td><input form="new-trade" type="number" min="1" placeholder="0" name="qty" class="editable-input plain-number" aria-label="{{ t('stocks.qty_label') }}" title="{{ t('stocks.qty_label') }}" autocomplete="off" required></td>
-        <td><input form="new-trade" type="text" placeholder="0,00" name="price_str" class="editable-input num-input" aria-label="{{ t('stocks.price_label') }}" title="{{ t('stocks.price_label') }}" autocomplete="off" required></td>
-        <td><input form="new-trade" type="text" value="0,00" name="order_cost_str" class="editable-input num-input" aria-label="{{ t('stocks.cost_label') }}" title="{{ t('stocks.cost_label') }}" autocomplete="off" required></td>
+        {{ new_operation_inputs("new-trade", [("buy", t('trade_kind.buy')), ("sell", t('trade_kind.sell'))], eur_tickers) }}
+        {{ amount_input("new-trade", "price_str", "price") }}
+        <td></td>
+        {{ amount_input("new-trade", "order_cost_str", "costs", "0,00") }}
+        <td></td>
         <td>
           {{ new_row_actions("new-trade", "/stocks/trades", "#eur-section") }}
         </td>

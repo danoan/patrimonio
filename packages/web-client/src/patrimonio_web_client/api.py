@@ -43,6 +43,7 @@ from patrimonio_core.schemas import (
     AccountValuationCreate,
     BracketInput,
     FixedExpenseTagInput,
+    InstrumentCreate,
     PeriodInput,
     PersonCreate,
     PersonUpdate,
@@ -241,6 +242,9 @@ class ApiClient:
 
     def instruments(self) -> list[Instrument]:
         return self._call(list[Instrument], "GET", "/instruments")
+
+    def create_instrument(self, data: InstrumentCreate) -> Instrument:
+        return self._call(Instrument, "POST", "/instruments", data)
 
     def instrument_detail(self, ticker: str) -> InstrumentDetail:
         path = f"/instruments/by-ticker/{quote(ticker, safe='')}"

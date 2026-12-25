@@ -1,9 +1,11 @@
 import pytest
 
-from patrimonio_core.models import UsdEvent
+from patrimonio_core.models import Instrument, UsdEvent
 from patrimonio_core.schemas import UsdEventCreate, UsdEventUpdate
 from patrimonio_core.services.usd import (
     euro_net_cents,
+    list_events,
+    price_cents,
     record_event,
     update_event,
     usd_totals,
@@ -163,10 +165,38 @@ def test_update_field_invalid_fx_raises(storage: Storage) -> None:
 def test_update_field_unknown_field_raises(storage: Storage) -> None:
     event = _make_event(storage)
     with pytest.raises(ValueError, match="Extra inputs are not permitted"):
-        update_event(event.id, UsdEventUpdate.model_validate({"instrument_id": "1"}), storage)
+        update_event(event.id, UsdEventUpdate.model_validate({"created_at": "2024-01-01"}), storage)
 
 
 @pytest.mark.unit
 def test_update_field_missing_event_raises(storage: Storage) -> None:
     with pytest.raises(ValueError, match="not found"):
         update_event(9999, UsdEventUpdate.model_validate({"date": "2024-01-01"}), storage)
+
+
+@pytest.mark.unit
+def test_price_is_the_gross_amount_per_share(storage: Storage) -> None:
+    event = _make_event(storage)
+    assert price_cents(event) is None
+    event = update_event(event.id, UsdEventUpdate(qty=7), storage)
+    assert price_cents(event) == 14_286  # 1000 ÷ 7 = 142,857…
+    with pytest.raises(ValueError, match="must be positive"):
+        UsdEventUpdate(qty=0)
+
+
+@pytest.mark.unit
+def test_the_instrument_of_an_event_must_exist(storage: Storage) -> None:
+    event = _make_event(storage)
+    with pytest.raises(ValueError, match="Instrument 9 not found"):
+        update_event(event.id, UsdEventUpdate(instrument_id=9), storage)
+    data = UsdEventCreate.model_validate({**event.model_dump(include=_CREATE), "instrument_id": 9})
+    with pytest.raises(ValueError, match="Instrument 9 not found"):
+        record_event(data, storage)
+    instrument = storage.instruments.save(Instrument(ticker="SOUN", currency="USD"))
+    record_event(
+        data.model_copy(update={"instrument_id": instrument.id, "date": "2025-01-01"}), storage
+    )
+    assert [e.instrument_id for e in list_events(storage)] == [instrument.id, None]  # newest first
+
+
+_CREATE = {"date", "kind", "gross_usd_cents", "net_usd_cents", "fx_eur_per_usd"}

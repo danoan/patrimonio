@@ -29,6 +29,8 @@ def _text(key: str) -> str:
             {
                 "date": "2024-01-01",
                 "kind": "sale",
+                "ticker": "USA",
+                "qty": "1",
                 "gross_str": "1",
                 "net_str": "1",
                 "fx_str": "abc",

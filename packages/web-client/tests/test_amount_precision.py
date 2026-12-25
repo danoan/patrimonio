@@ -40,8 +40,8 @@ def test_create_forms_store_exact_cents(
     acc = str(account_id)
     txn = {"date": "2024-02-01", "amount_str": _AMOUNT, "to_account": acc}
     rule = {"kind": "fixed", "description": "R", "amount_str": _AMOUNT, "to_account": acc}
-    trade = {"instrument_id": "1", "kind": "buy", "date": "2024-02-01", "qty": "1"}
-    event = {"date": "2024-02-01", "kind": "sale", "fx_str": "0,9"}
+    trade = {"ticker": "ABC", "kind": "buy", "date": "2024-02-01", "qty": "1"}
+    event = {"date": "2024-02-01", "kind": "sale", "ticker": "USA", "qty": "1", "fx_str": "0,9"}
     person = {
         "name": "Ana",
         "gross_str": _AMOUNT,

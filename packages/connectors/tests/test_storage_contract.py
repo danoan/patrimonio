@@ -51,6 +51,7 @@ def test_every_repository_round_trips(connector: Connector) -> None:
             models.UsdEvent(
                 date="2024-01-01",
                 kind="sale",
+                qty=7,
                 gross_usd_cents=2,
                 net_usd_cents=1,
                 fx_eur_per_usd=0.9234567,

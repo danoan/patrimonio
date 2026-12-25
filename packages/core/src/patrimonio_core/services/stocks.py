@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from patrimonio_core.errors import DomainError, NotFoundError
 from patrimonio_core.models import Instrument, InstrumentDetail, Position, Price, Trade
-from patrimonio_core.schemas import TradeCreate
+from patrimonio_core.schemas import InstrumentCreate, TradeCreate
 from patrimonio_core.storage import Storage
 
 PFU_KEY = "pfu"
@@ -32,6 +32,12 @@ def get_instrument_by_ticker(ticker: str, storage: Storage) -> Instrument | None
     return next((i for i in storage.instruments.all() if i.ticker == ticker), None)
 
 
+def create_instrument(data: InstrumentCreate, storage: Storage) -> Instrument:
+    if get_instrument_by_ticker(data.ticker, storage) is not None:
+        raise DomainError(f"Instrument '{data.ticker}' already exists")
+    return storage.instruments.save(Instrument(**data.model_dump()))
+
+
 def current_price(instrument_id: int, storage: Storage) -> int:
     price = storage.prices.latest(instrument_id)
     return price.price_cents if price else 0
@@ -44,6 +50,16 @@ def update_price(instrument_id: int, price_cents: int, storage: Storage) -> Pric
     return storage.prices.save(
         Price(instrument_id=instrument_id, as_of=today, price_cents=price_cents)
     )
+
+
+def gross_cents(trade: Trade) -> int:
+    return trade.qty * trade.price_cents
+
+
+def net_cents(trade: Trade) -> int:
+    """What was paid for a purchase, or received for a sale."""
+    costs = trade.order_cost_cents
+    return gross_cents(trade) + (costs if trade.kind == "buy" else -costs)
 
 
 def _holding(trades: list[Trade]) -> tuple[int, int]:

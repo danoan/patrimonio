@@ -1,8 +1,9 @@
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from patrimonio_core.errors import NotFoundError
 from patrimonio_core.models import UsdEvent, UsdReport, UsdTotals
 from patrimonio_core.schemas import UsdEventCreate, UsdEventUpdate, apply_update
+from patrimonio_core.services.stocks import require_instrument
 from patrimonio_core.storage import Storage
 
 
@@ -14,11 +15,20 @@ def require_event(event_id: int, storage: Storage) -> UsdEvent:
 
 
 def record_event(data: UsdEventCreate, storage: Storage) -> UsdEvent:
+    if data.instrument_id is not None:
+        require_instrument(data.instrument_id, storage)
     return storage.usd_events.save(UsdEvent(**data.model_dump()))
 
 
 def withholding_cents(event: UsdEvent) -> int:
     return event.gross_usd_cents - event.net_usd_cents
+
+
+def price_cents(event: UsdEvent) -> int | None:
+    """Per share, rounded: brokers use more decimals, so the gross amount is what is kept."""
+    if event.qty is None:
+        return None
+    return int((Decimal(event.gross_usd_cents) / event.qty).to_integral_value(ROUND_HALF_UP))
 
 
 def euro_net_cents(event: UsdEvent) -> int:
@@ -36,7 +46,8 @@ def usd_totals(storage: Storage) -> UsdTotals:
 
 
 def list_events(storage: Storage) -> list[UsdEvent]:
-    return sorted(storage.usd_events.all(), key=lambda e: (e.date, e.id))
+    """Newest first."""
+    return sorted(storage.usd_events.all(), key=lambda e: (e.date, e.id), reverse=True)
 
 
 def report(storage: Storage) -> UsdReport:
@@ -45,4 +56,6 @@ def report(storage: Storage) -> UsdReport:
 
 def update_event(event_id: int, changes: UsdEventUpdate, storage: Storage) -> UsdEvent:
     event = require_event(event_id, storage)
+    if changes.instrument_id is not None:
+        require_instrument(changes.instrument_id, storage)
     return storage.usd_events.save(apply_update(event, changes))
