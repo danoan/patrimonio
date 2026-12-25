@@ -66,7 +66,7 @@
           </div>
           <div class="field">
             <label for="t-cat">{{ t('common.table.category') }}</label>
-            <input id="t-cat" type="text" name="category" placeholder="{{ t('common.placeholder.optional') }}">
+            <input id="t-cat" type="text" name="category" list="known-categories" placeholder="{{ t('common.placeholder.optional') }}">
           </div>
           <div class="field field--span2">
             <label for="t-comment">{{ t('common.table.description') }}</label>
@@ -74,7 +74,7 @@
           </div>
           <div class="field">
             <label for="t-tags">{{ t('common.table.tags') }}</label>
-            <input id="t-tags" type="text" name="tags" placeholder="{{ t('common.placeholder.optional') }}">
+            <input id="t-tags" type="text" name="tags" list="known-tags" placeholder="{{ t('common.placeholder.optional') }}">
           </div>
           <div class="field" style="justify-content:flex-end">
             <label for="t-needs-resolution" style="display:flex;align-items:center;gap:0.35rem;font-size:0.8rem;color:var(--ink-muted);font-weight:normal">
@@ -97,6 +97,7 @@
 </dialog>
 
 {% include "partials/_account_statement.html" %}
+{% include "partials/_suggestions.html" %}
 <div id="resolve-modal-container"></div>
 <div id="notes-modal-container"></div>
 

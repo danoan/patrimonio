@@ -6,15 +6,18 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse
 
-from patrimonio_core.models import Txn
+from patrimonio_core.models import Txn, TxnFilter
 from patrimonio_core.money import cents_to_input, fmt_eur
+from patrimonio_core.periods import current_period, period_bounds
 from patrimonio_core.schemas import TxnCreate, TxnNoteCreate, TxnResolution, TxnUpdate
 from patrimonio_web_client.api import ApiClient, ApiDep, ApiNotFoundError, ApiRefusedError
 from patrimonio_web_client.dates import date_choice
+from patrimonio_web_client.flows import signed_eur
 from patrimonio_web_client.forms import (
     DATE,
     MONEY,
     SELECT,
+    SUGGESTIONS,
     TEXT,
     CellEditor,
     EditableField,
@@ -28,6 +31,7 @@ from patrimonio_web_client.forms import (
 )
 from patrimonio_web_client.i18n import translate
 from patrimonio_web_client.rules import rules_context
+from patrimonio_web_client.suggestions import suggestions
 from patrimonio_web_client.templates_env import templates
 
 router = APIRouter(prefix="/transactions")
@@ -35,6 +39,8 @@ router = APIRouter(prefix="/transactions")
 # Rows of the ledger: at first, and then with each click on its last row (as in app.js).
 FEW_ROWS = 5
 MORE_ROWS = 20
+
+_MANY = 500  # entries in a single day
 
 _ACCOUNT = EditableField(SELECT.kind, optional_int)
 _FIELDS = {
@@ -76,37 +82,54 @@ TxnForm = Annotated[TxnCreate, Depends(_read_txn_form)]
 @dataclass(frozen=True)
 class TxnView:
     """The table a transaction was acted on from, which is rendered again afterwards:
-    the ledger (with its dates and number of rows) or one account's statement."""
+    the ledger (with its dates, filters and number of rows) or one account's statement."""
 
     view: str = "ledger"
     shown: Annotated[int, Query(ge=1)] = FEW_ROWS
     date_from: str | None = None
     date_to: str | None = None
-    account_id: int | None = None
+    q: str | None = None
+    category: str | None = None
+    account: str | None = None  # blank for all of them
+    account_id: int | None = None  # of the statement
 
     @property
     def target(self) -> str:
         return "#ledger" if self.view == "ledger" else "#account-statement"
 
     @property
+    def chosen(self) -> TxnFilter:
+        return TxnFilter(
+            date_from=self.date_from,
+            date_to=self.date_to,
+            text=self.q,
+            category=self.category,
+            account_id=optional_int(self.account),
+        )
+
+    @property
     def query_string(self) -> str:
-        params: dict[str, object] = {"view": self.view}
         if self.view == "statement":
-            params["account_id"] = self.account_id
-        else:
-            params |= {"date_from": self.date_from, "date_to": self.date_to, "shown": self.shown}
-        return "?" + urlencode({k: v for k, v in params.items() if v not in (None, "")})
+            return "?" + urlencode({"view": self.view, "account_id": self.account_id})
+        # Blank dates mean all of them, while no dates mean the current month.
+        dates = {"date_from": self.date_from or "", "date_to": self.date_to or ""}
+        filters = {"q": self.q, "category": self.category, "account": self.account}
+        filters = {name: value for name, value in filters.items() if value}
+        return "?" + urlencode({"view": self.view, **dates, **filters, "shown": self.shown})
 
     def with_more(self) -> "TxnView":
         return replace(self, shown=MORE_ROWS if self.shown < MORE_ROWS else self.shown + MORE_ROWS)
 
-    def including(self, txn: Txn, api: ApiClient) -> "TxnView":
-        """With enough rows to see a transaction just added, if it is within the dates."""
-        in_dates = (self.date_from or "") <= txn.date <= (self.date_to or txn.date)
-        if self.view != "ledger" or txn.needs_resolution or not in_dates:
-            return self
+    def including(self, txn: Txn, api: ApiClient) -> "TxnView | None":
+        """With enough rows to see this transaction, or None if the dates or filters exclude it."""
+        chosen = self.chosen
+        if not (chosen.date_from or "") <= txn.date <= (chosen.date_to or txn.date):
+            return None
+        same_day = chosen.model_copy(update={"date_from": txn.date, "date_to": txn.date})
+        if txn.id not in {t.id for t in api.transactions(same_day, _MANY)[0]}:
+            return None
         next_day = (date.fromisoformat(txn.date) + timedelta(days=1)).isoformat()
-        _, newer = api.transactions(next_day, self.date_to, 1)
+        _, newer = api.transactions(chosen.model_copy(update={"date_from": next_day}), 1)
         view = self
         while view.shown <= newer:
             view = view.with_more()
@@ -141,7 +164,7 @@ def render_statement(request: Request, api: ApiClient, account_id: int) -> HTMLR
 
 def _ledger_context(api: ApiClient, view: TxnView) -> dict[str, object]:
     accounts = api.accounts(active_only=False)
-    txns, total = api.transactions(view.date_from, view.date_to, view.shown)
+    txns, total = api.transactions(view.chosen, view.shown)
     next_view = view.with_more() if len(txns) < total else replace(view, shown=FEW_ROWS)
     return {
         "txns": txns,
@@ -149,6 +172,8 @@ def _ledger_context(api: ApiClient, view: TxnView) -> dict[str, object]:
         "few_rows": FEW_ROWS,
         "today": date.today().isoformat(),
         "view_query": view.query_string,
+        "filters": {"q": view.q or "", "category": view.category, "account": view.account},
+        **suggestions(api),
         "more_url": f"/transactions{next_view.query_string}",
         "pending_txns": api.pending_transactions(),
         **date_choice(view.date_from, view.date_to),
@@ -160,6 +185,9 @@ def _ledger_context(api: ApiClient, view: TxnView) -> dict[str, object]:
 
 @router.get("", response_class=HTMLResponse)
 def list_transactions(request: Request, view: ViewDep, api: ApiDep) -> HTMLResponse:
+    if view.date_from is None and view.date_to is None:
+        first, last = period_bounds(current_period())
+        view = replace(view, date_from=first.isoformat(), date_to=last.isoformat())
     context = _ledger_context(api, view)
     if request.headers.get("HX-Request") == "true":
         return templates.TemplateResponse(request, "partials/_ledger.html", context)
@@ -170,7 +198,13 @@ def list_transactions(request: Request, view: ViewDep, api: ApiDep) -> HTMLRespo
 @router.post("", response_class=HTMLResponse)
 def create_transaction(request: Request, form: TxnForm, view: ViewDep, api: ApiDep) -> HTMLResponse:
     txn = api.create_transaction(form)
-    return view.including(txn, api).render(request, api)
+    if view.view != "ledger" or txn.needs_resolution:
+        return view.render(request, api)
+    including = view.including(txn, api)
+    response = (including or view).render(request, api)
+    if including is None:
+        response.headers["X-Message"] = "savedElsewhere"
+    return response
 
 
 @router.delete("/{txn_id}", response_class=HTMLResponse)
@@ -185,7 +219,8 @@ def delete_transaction(txn_id: int, request: Request, view: ViewDep, api: ApiDep
 def _editor(txn: Txn, field: str, view: TxnView, api: ApiClient, locale: str) -> CellEditor:
     options: list[tuple[str, str]] = []
     if field == "amount_cents":
-        value, original = cents_to_input(txn.amount_cents), fmt_eur(txn.amount_cents)
+        value = cents_to_input(txn.amount_cents)
+        original = signed_eur(txn) if view.view == "ledger" else fmt_eur(txn.amount_cents)
     elif field in ("from_account", "to_account"):
         account_id = getattr(txn, field)
         accounts = [a for a in api.accounts(active_only=False) if a.active or a.id == account_id]
@@ -203,6 +238,7 @@ def _editor(txn: Txn, field: str, view: TxnView, api: ApiClient, locale: str) ->
         patch_url=f"/transactions/{txn.id}/field/{field}{view.query_string}",
         target=view.target,
         options=options,
+        suggestions=SUGGESTIONS.get(field),
     )
 
 

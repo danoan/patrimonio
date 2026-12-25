@@ -7,7 +7,7 @@ Dates are ISO strings ('YYYY-MM-DD') and periods are 'YYYY-MM'. Money is integer
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 TIERS = ("immediate", "deferred", "allocated")
 ACCOUNT_TYPES = ("checking", "savings", "variable")
@@ -187,6 +187,21 @@ class AccountBalance(BaseModel):
 
 class AccountStatement(AccountBalance):
     rows: list[StatementRow]
+
+
+class TxnFilter(BaseModel):
+    """Which transactions to list: those that match everything given. Blank texts are ignored."""
+
+    date_from: str | None = None  # both dates included
+    date_to: str | None = None
+    text: str | None = None  # in the comment, category or tags, in any case
+    category: str | None = None
+    account_id: int | None = None  # on either side
+
+    @field_validator("date_from", "date_to", "text", "category")
+    @classmethod
+    def _blank_is_none(cls, value: str | None) -> str | None:
+        return (value or "").strip() or None
 
 
 class TxnPage(BaseModel):

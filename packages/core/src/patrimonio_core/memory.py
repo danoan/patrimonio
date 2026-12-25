@@ -20,6 +20,7 @@ from patrimonio_core.models import (
     TaxBracket,
     Trade,
     Txn,
+    TxnFilter,
     TxnNote,
     UsdEvent,
 )
@@ -70,6 +71,19 @@ def _within(txn: Txn, start: str | None, end: str | None) -> bool:
     return (start is None or txn.date >= start) and (end is None or txn.date <= end)
 
 
+def _contains(needle: str, *texts: str | None) -> bool:
+    return any(needle.lower() in (text or "").lower() for text in texts)
+
+
+def _matches(txn: Txn, chosen: TxnFilter) -> bool:
+    return (
+        _within(txn, chosen.date_from, chosen.date_to)
+        and (chosen.text is None or _contains(chosen.text, txn.comment, txn.category, txn.tags))
+        and chosen.category in (None, txn.category)
+        and chosen.account_id in (None, txn.from_account, txn.to_account)
+    )
+
+
 def _is_pending(txn: Txn) -> bool:
     return txn.needs_resolution and txn.resolved_txn_id is None and not txn.resolution_note
 
@@ -102,26 +116,25 @@ class MemoryTxnRepository(MemoryRepository[Txn, int]):
         return _newest_first(self.all())[:limit]
 
     def search(self, query: str, exclude_id: int, limit: int) -> list[Txn]:
-        needle = query.lower()
         found = (
             t
             for t in self.all()
-            if t.id != exclude_id
-            and any(needle in (text or "").lower() for text in (t.comment, t.category, t.date))
+            if t.id != exclude_id and _contains(query, t.comment, t.category, t.date)
         )
         return _newest_first(found)[:limit]
 
     def pending(self) -> list[Txn]:
         return _newest_first(t for t in self.all() if _is_pending(t))
 
-    def _not_pending(self, start: str | None, end: str | None) -> list[Txn]:
-        return [t for t in self.all() if not _is_pending(t) and _within(t, start, end)]
+    def categories(self) -> list[str]:
+        return sorted({t.category for t in self.all() if t.category})
 
-    def not_pending(self, start: str | None, end: str | None, offset: int, limit: int) -> list[Txn]:
-        return _newest_first(self._not_pending(start, end))[offset : offset + limit]
+    def not_pending(self, chosen: TxnFilter, offset: int, limit: int) -> list[Txn]:
+        found = (t for t in self.all() if not _is_pending(t) and _matches(t, chosen))
+        return _newest_first(found)[offset : offset + limit]
 
-    def count_not_pending(self, start: str | None, end: str | None) -> int:
-        return len(self._not_pending(start, end))
+    def count_not_pending(self, chosen: TxnFilter) -> int:
+        return sum(not _is_pending(t) and _matches(t, chosen) for t in self.all())
 
 
 class MemoryTxnNoteRepository(MemoryRepository[TxnNote, int]):

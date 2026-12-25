@@ -1,0 +1,4 @@
+{# Offered by the inputs with list="known-categories" or list="known-tags". Tags are separated by
+   commas: app.js offers each one after those already typed. #}
+<datalist id="known-categories">{% for category in known_categories %}<option value="{{ category }}"></option>{% endfor %}</datalist>
+<datalist id="known-tags">{% for tag in known_tags %}<option value="{{ tag }}"></option>{% endfor %}</datalist>

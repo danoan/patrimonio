@@ -1,8 +1,8 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
-from patrimonio_core.models import Txn, TxnNote, TxnPage
+from patrimonio_core.models import Txn, TxnFilter, TxnNote, TxnPage
 from patrimonio_core.schemas import TxnCreate, TxnNoteCreate, TxnResolution, TxnUpdate
 from patrimonio_core.services import ledger
 from patrimonio_web_api.dependencies import StorageDep
@@ -15,13 +15,18 @@ Limit = Annotated[int, Query(ge=1, le=500)]
 @router.get("")
 def list_transactions(
     storage: StorageDep,
-    date_from: str | None = None,
-    date_to: str | None = None,
+    chosen: Annotated[TxnFilter, Depends()],
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Limit = 50,
 ) -> TxnPage:
     """Newest first, without the pending ones (see `/transactions/pending`)."""
-    return ledger.list_txns(storage, date_from, date_to, page, page_size)
+    return ledger.list_txns(storage, chosen, page, page_size)
+
+
+@router.get("/categories")
+def list_categories(storage: StorageDep) -> list[str]:
+    """Those of transactions and recurring rules."""
+    return ledger.list_categories(storage)
 
 
 @router.post("", status_code=201)

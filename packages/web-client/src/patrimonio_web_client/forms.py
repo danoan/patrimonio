@@ -90,6 +90,10 @@ NUMBER = EditableField("text", number)
 WHOLE_NUMBER = EditableField("text", whole_number)
 
 
+# Lists of values offered while typing, by field (partials/_suggestions.html).
+SUGGESTIONS = {"category": "known-categories", "tags": "known-tags"}
+
+
 @dataclass(frozen=True)
 class CellEditor:
     """The input that replaces a table cell while it is being edited."""
@@ -100,6 +104,7 @@ class CellEditor:
     patch_url: str
     target: str
     options: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]])
+    suggestions: str | None = None  # id of the list of values offered while typing
 
     def render(self, request: Request) -> HTMLResponse:
         return self._render(request, self.value, None)

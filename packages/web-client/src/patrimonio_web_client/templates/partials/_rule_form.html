@@ -73,10 +73,10 @@ id="{{ prefix }}-{{ name }}" name="{{ name }}" aria-describedby="{{ prefix }}-{{
     <p class="field__hint" style="margin-bottom:1rem">{{ t('rule_form.details_intro') }}</p>
     <div class="form-columns">
       {% call _field(prefix, "category", t('common.table.category'), t('rule_form.category_hint')) %}
-      <input type="text" {{ _attributes(prefix, "category") }} placeholder="{{ t('rule_form.category_example') }}" autocomplete="off">
+      <input type="text" {{ _attributes(prefix, "category") }} placeholder="{{ t('rule_form.category_example') }}" list="known-categories">
       {% endcall %}
       {% call _field(prefix, "tags", t('common.table.tags'), t('rule_form.tags_hint_fixed', tag=fixed_expense_tag) if fixed_expense_tag else t('rule_form.tags_hint'), t('rule_form.tags_tip')) %}
-      <input type="text" {{ _attributes(prefix, "tags") }} placeholder="{{ t('recurring_list.tags_placeholder') }}" autocomplete="off">
+      <input type="text" {{ _attributes(prefix, "tags") }} placeholder="{{ t('recurring_list.tags_placeholder') }}" list="known-tags">
       {% endcall %}
       <div style="grid-column:1/-1">
         {% call _field(prefix, "notes", t('recurring_list.notes_label'), t('rule_form.notes_hint')) %}

@@ -16,6 +16,7 @@ from patrimonio_web_client.api import ApiClient, ApiDep, ApiRefusedError
 from patrimonio_web_client.forms import (
     MONEY,
     SELECT,
+    SUGGESTIONS,
     TEXT,
     CellEditor,
     EditableField,
@@ -188,6 +189,7 @@ def _editor(rule: RecurringRule, field: str, accounts: list[Account], locale: st
         patch_url=f"/recurring/{rule.id}/field/{field}",
         target="#recurring-list",
         options=options,
+        suggestions=SUGGESTIONS.get(field),
     )
 
 

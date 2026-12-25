@@ -21,6 +21,7 @@ from patrimonio_core.models import (
     TaxBracket,
     Trade,
     Txn,
+    TxnFilter,
     TxnNote,
     UsdEvent,
 )
@@ -78,11 +79,15 @@ class TxnRepository(Repository[Txn, int], Protocol):
         """Flagged for tracking and not resolved yet; newest first."""
         ...
 
-    def not_pending(self, start: str | None, end: str | None, offset: int, limit: int) -> list[Txn]:
-        """The complement of `pending`, dated within [start, end]; newest first."""
+    def categories(self) -> list[str]:
+        """The distinct categories, in order."""
         ...
 
-    def count_not_pending(self, start: str | None, end: str | None) -> int: ...
+    def not_pending(self, chosen: TxnFilter, offset: int, limit: int) -> list[Txn]:
+        """Those of the complement of `pending` that match; newest first."""
+        ...
+
+    def count_not_pending(self, chosen: TxnFilter) -> int: ...
 
 
 class TxnNoteRepository(Repository[TxnNote, int], Protocol):

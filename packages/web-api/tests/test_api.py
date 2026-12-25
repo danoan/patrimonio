@@ -65,6 +65,11 @@ def test_transaction_lifecycle(api: TestClient) -> None:
 
     assert api.get("/transactions").json()["txns"] == [other]
     assert api.get("/transactions/pending").json() == [pending]
+    account = other["to_account"] or other["from_account"]
+    assert api.get(f"/transactions?account_id={account}").json()["total"] == 1
+    assert api.get("/transactions?account_id=999").json()["total"] == 0
+    assert api.get("/transactions?text=nowhere").json()["total"] == 0
+    assert api.get("/transactions/categories").json() == []
     assert api.get("/transactions/recent?limit=1").json() == [other]
     assert api.get("/transactions/search?q=refund").json() == [pending]
     assert api.patch(url, json={"comment": None, "tags": "x"}).json()["comment"] is None

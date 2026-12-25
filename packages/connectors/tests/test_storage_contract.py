@@ -4,7 +4,15 @@ import pytest
 
 from patrimonio_core import models
 from patrimonio_core.memory import InMemoryStorage
-from patrimonio_core.models import Account, RecurringEvent, RecurringRule, Trade, Txn, TxnNote
+from patrimonio_core.models import (
+    Account,
+    RecurringEvent,
+    RecurringRule,
+    Trade,
+    Txn,
+    TxnFilter,
+    TxnNote,
+)
 from patrimonio_core.schemas import RecurringRuleCreate, TxnCreate
 from patrimonio_core.services import ledger, networth, recurring, stocks
 from patrimonio_core.storage import Connector, Storage
@@ -148,6 +156,34 @@ def test_transaction_rolls_back_on_error(connector: Connector) -> None:
         assert _account(s, "NEXT").id > 0
 
 
+def test_txn_filters(connector: Connector) -> None:
+    with connector.transaction() as s:
+        a, b = _account(s, "A"), _account(s, "B")
+        rent = _txn(s, "2024-01-01", from_account=a.id, category="Housing", comment="100% Rent")
+        food = _txn(s, "2024-01-02", from_account=b.id, category="Food", tags="home, fixed")
+        move = _txn(s, "2024-01-03", from_account=a.id, to_account=b.id, category="")
+        _txn(s, "2024-01-04", from_account=a.id, category="Housing", needs_resolution=True)
+
+        def found(**chosen: object) -> list[Txn]:
+            txn_filter = TxnFilter.model_validate(chosen)
+            txns = s.txns.not_pending(txn_filter, 0, 9)
+            assert s.txns.count_not_pending(txn_filter) == len(txns)
+            return txns
+
+        assert found(account_id=a.id) == [move, rent]
+        assert found(account_id=b.id) == [move, food]
+        assert found(category="Housing") == [rent]
+        assert found(category="Hous") == []
+        assert found(text="RENT") == [rent]
+        assert found(text="0%") == [rent]
+        assert found(text="%") == [rent]
+        assert found(text="hous") == [rent]
+        assert found(text="fixed") == [food]
+        assert found(text="2024") == []
+        assert found(text="o", account_id=b.id, date_to="2024-01-02") == [food]
+        assert s.txns.categories() == ["Food", "Housing"]
+
+
 def test_txn_queries(connector: Connector) -> None:
     with connector.transaction() as s:
         assert s.txns.first_date() is None
@@ -169,10 +205,11 @@ def test_txn_queries(connector: Connector) -> None:
         assert s.txns.net_flow(a.id, end="2024-01-31") == -100
         assert s.txns.recent(2) == [march, paired]
         assert s.txns.pending() == [blank_note, flagged]
-        assert s.txns.count_not_pending(None, None) == 4
-        assert s.txns.not_pending(None, None, 1, 2) == [paired, noted]
-        assert s.txns.not_pending("2024-02-01", "2024-02-28", 0, 9) == [paired, noted]
-        assert s.txns.count_not_pending("2024-02-01", "2024-02-28") == 2
+        assert s.txns.count_not_pending(TxnFilter()) == 4
+        assert s.txns.not_pending(TxnFilter(), 1, 2) == [paired, noted]
+        february = TxnFilter(date_from="2024-02-01", date_to="2024-02-28")
+        assert s.txns.not_pending(february, 0, 9) == [paired, noted]
+        assert s.txns.count_not_pending(february) == 2
         assert {t.id for t in s.txns.between("2024-01-01", "2024-02-01")} == {
             january.id,
             flagged.id,

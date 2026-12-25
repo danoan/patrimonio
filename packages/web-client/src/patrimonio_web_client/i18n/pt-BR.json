@@ -123,7 +123,8 @@
     "custom": "Personalizado",
     "custom_title": "Escolha as datas",
     "start": "De",
-    "end": "Até"
+    "end": "Até",
+    "all": "Tudo"
   },
   "recurring": {
     "pending_banner": "⏳ {count} regra(s) pendente(s) para {period}.",
@@ -332,7 +333,13 @@
     "regular_heading": "Movimentos",
     "pending_hint": "Movimentos acompanhados até que algo aconteça, como um dinheiro emprestado que deve voltar. Contam nos saldos como qualquer outro.",
     "no_entries_in_dates": "Nenhum movimento nessas datas.",
-    "account_required": "Um lançamento precisa de pelo menos uma conta. Para trocá-las, escolha a outra primeiro."
+    "account_required": "Um lançamento precisa de pelo menos uma conta. Para trocá-las, escolha a outra primeiro.",
+    "search_placeholder": "Buscar descrição, categoria ou tags",
+    "all_categories": "Todas as categorias",
+    "all_accounts": "Todas as contas",
+    "account": "Conta",
+    "no_entries_found": "Nenhum movimento encontrado. Tente outras datas ou filtros.",
+    "saved_elsewhere": "Salvo, mas fora das datas ou filtros exibidos"
   },
   "positions": {
     "col_ticker": "Ticker",

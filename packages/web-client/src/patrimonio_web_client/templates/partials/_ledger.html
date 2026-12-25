@@ -9,13 +9,13 @@
 {%- endmacro %}
 {% macro txn_row(txn) %}
 <tr data-row>
-  {{ editable_cell(txn_url(txn.id, "/field/date/edit"), txn.date) }}
+  {{ editable_cell(txn_url(txn.id, "/field/date/edit"), txn.date, "nowrap") }}
   {{ editable_cell(txn_url(txn.id, "/field/comment/edit"), txn.comment or "—") }}
   {{ editable_cell(txn_url(txn.id, "/field/category/edit"), txn.category or "—") }}
   {{ editable_cell(txn_url(txn.id, "/field/tags/edit"), txn.tags or "—") }}
   {{ editable_cell(txn_url(txn.id, "/field/from_account/edit"), account_names.get(txn.from_account, "—")) }}
   {{ editable_cell(txn_url(txn.id, "/field/to_account/edit"), account_names.get(txn.to_account, "—")) }}
-  {{ editable_cell(txn_url(txn.id, "/field/amount_cents/edit"), txn.amount_cents | eur, "num") }}
+  {{ editable_cell(txn_url(txn.id, "/field/amount_cents/edit"), txn | signed_eur, "num nowrap " ~ {"in": "pos", "out": "neg"}.get(flow_of(txn), "")) }}
   {{ resolution_cell(txn, txn_url(txn.id, "/needs-resolution") ~ "&needs_resolution=" ~ ("false" if txn.needs_resolution else "true"), txn_url(txn.id, "/resolve/edit"), "#ledger") }}
   <td>{{ notes_badge(txn.id, note_counts.get(txn.id, 0), txn_url(txn.id, "/notes")) }}</td>
   <td>
@@ -49,8 +49,8 @@
   </tr>
 </thead>
 {% endmacro %}
-{% macro new_text(name, label) -%}
-<td><input form="new-entry" type="text" name="{{ name }}" class="editable-input" placeholder="{{ t('common.placeholder.optional') }}" aria-label="{{ label }}" title="{{ label }}" autocomplete="off"></td>
+{% macro new_text(name, label, suggestions="") -%}
+<td><input form="new-entry" type="text" name="{{ name }}" class="editable-input" placeholder="{{ t('common.placeholder.optional') }}" aria-label="{{ label }}" title="{{ label }}" {% if suggestions %}list="{{ suggestions }}"{% else %}autocomplete="off"{% endif %}></td>
 {%- endmacro %}
 {% macro new_account(name, label) -%}
 <td>
@@ -61,6 +61,7 @@
 </td>
 {%- endmacro %}
 <div id="ledger" class="table-wrap">
+  {% include "partials/_suggestions.html" %}
   {# Loads the same entries again when recurring rules create or delete entries. #}
   <div hidden hx-get="/transactions{{ view_query }}" hx-trigger="entries-changed from:body" hx-target="#ledger" hx-swap="outerHTML"></div>
   {% if pending_txns %}
@@ -82,8 +83,24 @@
 
   <div class="section-header"{% if pending_txns %} style="margin-top:1.5rem"{% endif %}>
     <span class="section-title">{{ t('ledger.regular_heading') }}</span>
-    {{ date_buttons("/transactions", "date_from", "date_to", "#ledger", clear=True) }}
+    {{ date_buttons("/transactions", "date_from", "date_to", "#ledger", all_dates=True, include="#entry-filters") }}
   </div>
+  {# The search is not sent with "change", which comes on leaving it: the row to add an entry may be open. #}
+  <form hx-get="/transactions" hx-target="#ledger" hx-swap="outerHTML" hx-replace-url="true" hx-sync="this:replace" hx-trigger="submit, change[target.tagName=='SELECT'], input[target.name=='q'] delay:300ms" style="margin-bottom:0.75rem">
+    <input type="hidden" name="date_from" value="{{ start or '' }}">
+    <input type="hidden" name="date_to" value="{{ end or '' }}">
+    <div id="entry-filters" class="entry-filters">
+      <input id="entry-search" type="search" name="q" value="{{ filters.q }}" placeholder="{{ t('ledger.search_placeholder') }}" aria-label="{{ t('ledger.search_placeholder') }}" autocomplete="off">
+      <select name="category" aria-label="{{ t('common.table.category') }}"{% if filters.category %} class="active"{% endif %}>
+        <option value="">{{ t('ledger.all_categories') }}</option>
+        {% for category in known_categories %}<option{{ ' selected' if category == filters.category }}>{{ category }}</option>{% endfor %}
+      </select>
+      <select name="account" aria-label="{{ t('ledger.account') }}"{% if filters.account %} class="active"{% endif %}>
+        <option value="">{{ t('ledger.all_accounts') }}</option>
+        {% for id, name in account_names.items() %}<option value="{{ id }}"{{ ' selected' if id | string == filters.account }}>{{ name }}</option>{% endfor %}
+      </select>
+    </div>
+  </form>
   <table>
     {{ txn_thead() }}
     <tbody>
@@ -91,8 +108,8 @@
       <tr data-new-row hidden>
         <td><input form="new-entry" type="date" name="date" value="{{ today }}" class="editable-input" aria-label="{{ t('common.table.date') }}" required></td>
         {{ new_text("comment", t('common.table.description')) }}
-        {{ new_text("category", t('common.table.category')) }}
-        {{ new_text("tags", t('common.table.tags')) }}
+        {{ new_text("category", t('common.table.category'), "known-categories") }}
+        {{ new_text("tags", t('common.table.tags'), "known-tags") }}
         {{ new_account("from_account", t('transactions.from_account_label')) }}
         {{ new_account("to_account", t('transactions.to_account_label')) }}
         <td><input form="new-entry" type="text" name="amount_str" class="editable-input num-input" placeholder="0,00" aria-label="{{ t('common.table.amount') }}" autocomplete="off" required></td>
@@ -106,7 +123,7 @@
       {% else %}
       <tr>
         <td colspan="10" style="color:var(--ink-muted);text-align:center;padding:2rem">
-          {{ t('ledger.no_entries_in_dates' if chosen_dates else 'overview.no_txns_yet') }}
+          {{ t('ledger.no_entries_found' if filters.q or filters.category or filters.account else 'ledger.no_entries_in_dates' if chosen_dates else 'overview.no_txns_yet') }}
         </td>
       </tr>
       {% endfor %}

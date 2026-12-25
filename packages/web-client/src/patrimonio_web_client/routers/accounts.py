@@ -22,6 +22,7 @@ from patrimonio_web_client.forms import (
 )
 from patrimonio_web_client.i18n import translate
 from patrimonio_web_client.routers.transactions import TxnForm, render_statement
+from patrimonio_web_client.suggestions import suggestions
 from patrimonio_web_client.templates_env import templates
 
 router = APIRouter(prefix="/accounts")
@@ -135,6 +136,7 @@ def account_detail(code: str, request: Request, api: ApiDep, locale: LocaleDep) 
             "current_balance": statement.balance_cents,
             "account_list": api.accounts(),
             "note_counts": api.note_counts(),
+            **suggestions(api),
             **_valuations_context(account.id, api),
         },
     )

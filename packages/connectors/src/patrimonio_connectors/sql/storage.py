@@ -73,9 +73,12 @@ class SqlTxnRepository(SqlRepository[models.Txn, int]):
             func.coalesce(self._c.resolution_note, "") == "",
         )
 
+    def _involves(self, account_id: int) -> ColumnElement[bool]:
+        return or_(self._c.from_account == account_id, self._c.to_account == account_id)
+
     def for_account(self, account_id: int) -> list[models.Txn]:
-        involved = or_(self._c.from_account == account_id, self._c.to_account == account_id)
-        return self._fetch(select(self._table).where(involved).order_by(self._c.date, self._c.id))
+        statement = select(self._table).where(self._involves(account_id))
+        return self._fetch(statement.order_by(self._c.date, self._c.id))
 
     def for_rule(self, rule_id: int) -> list[models.Txn]:
         return self._where(self._c.recurring_id == rule_id)
@@ -106,21 +109,36 @@ class SqlTxnRepository(SqlRepository[models.Txn, int]):
         return self._fetch(self._newest_first().limit(limit))
 
     def search(self, query: str, exclude_id: int, limit: int) -> list[models.Txn]:
-        columns = (self._c.comment, self._c.category, self._c.date)
-        matches = or_(*(column.icontains(query, autoescape=True) for column in columns))
+        matches = self._containing(query, self._c.comment, self._c.category, self._c.date)
         return self._fetch(self._newest_first(matches, self._c.id != exclude_id).limit(limit))
 
     def pending(self) -> list[models.Txn]:
         return self._fetch(self._newest_first(self._is_pending()))
 
-    def not_pending(
-        self, start: str | None, end: str | None, offset: int, limit: int
-    ) -> list[models.Txn]:
-        statement = self._newest_first(~self._is_pending(), *self._within(start, end))
+    def _containing(self, text: str, *columns: ColumnElement[str | None]) -> ColumnElement[bool]:
+        return or_(*(column.icontains(text, autoescape=True) for column in columns))
+
+    def categories(self) -> list[str]:
+        statement = select(self._c.category).where(self._c.category != "").distinct()
+        return sorted(self._connection.execute(statement).scalars())
+
+    def _not_pending(self, chosen: models.TxnFilter) -> list[ColumnElement[bool]]:
+        conditions = [~self._is_pending(), *self._within(chosen.date_from, chosen.date_to)]
+        if chosen.text is not None:
+            columns = (self._c.comment, self._c.category, self._c.tags)
+            conditions.append(self._containing(chosen.text, *columns))
+        if chosen.category is not None:
+            conditions.append(self._c.category == chosen.category)
+        if chosen.account_id is not None:
+            conditions.append(self._involves(chosen.account_id))
+        return conditions
+
+    def not_pending(self, chosen: models.TxnFilter, offset: int, limit: int) -> list[models.Txn]:
+        statement = self._newest_first(*self._not_pending(chosen))
         return self._fetch(statement.offset(offset).limit(limit))
 
-    def count_not_pending(self, start: str | None, end: str | None) -> int:
-        statement = select(func.count()).where(~self._is_pending(), *self._within(start, end))
+    def count_not_pending(self, chosen: models.TxnFilter) -> int:
+        statement = select(func.count()).where(*self._not_pending(chosen))
         return self._connection.execute(statement).scalar_one()
 
 

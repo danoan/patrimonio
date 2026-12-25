@@ -16,7 +16,7 @@
       </div>
       <div class="field" style="margin-top:0.75rem">
         <label for="rn-tags">{{ t('common.table.tags') }}</label>
-        <input id="rn-tags" type="text" name="tags" value="{{ rule.tags or '' }}" placeholder="{{ t('recurring_list.tags_placeholder') }}">
+        <input id="rn-tags" type="text" name="tags" list="known-tags" value="{{ rule.tags or '' }}" placeholder="{{ t('recurring_list.tags_placeholder') }}">
       </div>
       <div class="modal__actions">
         <button type="button" class="btn btn--secondary" data-modal-close>{{ t('common.actions.cancel') }}</button>

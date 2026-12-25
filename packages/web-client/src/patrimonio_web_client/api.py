@@ -32,6 +32,7 @@ from patrimonio_core.models import (
     StockTotals,
     Trade,
     Txn,
+    TxnFilter,
     TxnNote,
     TxnPage,
     UsdEvent,
@@ -155,10 +156,8 @@ class ApiClient:
 
     # --- Transactions ---
 
-    def transactions(
-        self, date_from: str | None, date_to: str | None, count: int
-    ) -> tuple[list[Txn], int]:
-        """The latest `count` transactions between the dates, and how many there are in all."""
+    def transactions(self, chosen: TxnFilter, count: int) -> tuple[list[Txn], int]:
+        """The latest `count` transactions that match, and how many there are in all."""
         size = min(count, _LARGEST_PAGE)
         txns: list[Txn] = []
         page = 1
@@ -167,8 +166,7 @@ class ApiClient:
                 TxnPage,
                 "GET",
                 "/transactions",
-                date_from=date_from,
-                date_to=date_to,
+                **chosen.model_dump(),
                 page=page,
                 page_size=size,
             )
@@ -176,6 +174,9 @@ class ApiClient:
             if len(txns) >= count or page >= found.total_pages:
                 return txns[:count], found.total
             page += 1
+
+    def categories(self) -> list[str]:
+        return self._call(list[str], "GET", "/transactions/categories")
 
     def pending_transactions(self) -> list[Txn]:
         return self._call(list[Txn], "GET", "/transactions/pending")

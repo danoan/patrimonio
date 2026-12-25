@@ -10,6 +10,9 @@ from patrimonio_core.periods import current_period, shift_period
 from patrimonio_core.services.ledger import require_txn
 from patrimonio_core.storage import Storage
 
+# Without dates, the page shows the current month.
+ALL_ENTRIES = "/transactions?date_from=&date_to="
+
 
 def _seed_account(
     storage: Storage, code: str, tier: str = "immediate", opening: int = 0
@@ -75,7 +78,7 @@ def test_transactions_lists_recent_transactions(client: TestClient, storage: Sto
             "comment": "June salary",
         },
     )
-    response = client.get("/transactions")
+    response = client.get(ALL_ENTRIES)
     assert "June salary" in response.text
 
 
@@ -356,7 +359,7 @@ def test_ledger_splits_pending_and_regular_tables(client: TestClient, storage: S
         },
     )
 
-    response = client.get("/transactions")
+    response = client.get(ALL_ENTRIES)
     assert response.status_code == 200
     pending_pos = response.text.index("Loan")
     regular_pos = response.text.index("Regular purchase")
@@ -488,7 +491,7 @@ def test_notes_badge_appears_in_ledger_and_statement(client: TestClient, storage
     assert txn is not None
     client.post(f"/transactions/{txn.id}/notes", data={"text": "A note"})
 
-    ledger_response = client.get("/transactions")
+    ledger_response = client.get(ALL_ENTRIES)
     assert f'id="txn-notes-badge-{txn.id}"' in ledger_response.text
 
     statement_response = client.get("/accounts/CC23")
@@ -540,17 +543,16 @@ def test_entries_of_last_month_this_month_or_custom_dates(
     def chosen(page: str) -> list[str]:
         return re.findall(r'btn--small active"[^>]*>([^<]+)<', page.split('id="ledger"')[1][:5000])
 
-    page = client.get("/transactions", headers={"HX-Request": "true"}).text
+    page = client.get(ALL_ENTRIES, headers={"HX-Request": "true"}).text
     assert shown(page) == [this_month, last_month, "2020-02"]
-    assert chosen(page) == []
-    assert "Limpar" not in page
+    assert chosen(page) == ["Tudo"]
     urls = re.findall(r'hx-get="(/transactions\?date_from=[^"]+)"', page)
     for url, period, name in zip(
-        urls, (last_month, this_month), ("Mês passado", "Mês atual"), strict=True
+        urls, (last_month, this_month, "all"), ("Mês passado", "Mês atual", "Tudo"), strict=True
     ):
         page = client.get(html.unescape(url), headers={"HX-Request": "true"}).text
-        assert (shown(page), chosen(page)) == ([period], [name])
-        assert "Limpar" in page
+        expected = [this_month, last_month, "2020-02"] if period == "all" else [period]
+        assert (shown(page), chosen(page)) == (expected, [name])
 
     page = client.get("/transactions", params={"date_from": "", "date_to": "2020-12-31"}).text
     assert shown(page) == ["2020-02"]
@@ -593,7 +595,7 @@ def test_few_entries_at_first_and_more_on_request(client: TestClient, storage: S
 @pytest.mark.integration
 def test_five_entries_need_no_last_row(client: TestClient, storage: Storage) -> None:
     _add_entries(storage, 5)
-    page = client.get("/transactions", headers={"HX-Request": "true"}).text
+    page = client.get(ALL_ENTRIES, headers={"HX-Request": "true"}).text
     assert page.count("Entry ") == 5
     assert "Mostrar" not in page
 
@@ -601,7 +603,7 @@ def test_five_entries_need_no_last_row(client: TestClient, storage: Storage) -> 
 @pytest.mark.integration
 def test_more_entries_than_a_page_of_the_api(client: TestClient, storage: Storage) -> None:
     _add_entries(storage, 510)
-    page = client.get("/transactions?shown=505", headers={"HX-Request": "true"}).text
+    page = client.get(f"{ALL_ENTRIES}&shown=505", headers={"HX-Request": "true"}).text
     assert len(set(re.findall(r"Entry \d+", page))) == 505
     assert _last_row(page)[0] == "Mostrar mais (5)"
 
@@ -609,7 +611,7 @@ def test_more_entries_than_a_page_of_the_api(client: TestClient, storage: Storag
 @pytest.mark.integration
 def test_the_rows_shown_stay_after_a_change(client: TestClient, storage: Storage) -> None:
     _add_entries(storage, 30)
-    page = client.get("/transactions?shown=20", headers={"HX-Request": "true"}).text
+    page = client.get(f"{ALL_ENTRIES}&shown=20", headers={"HX-Request": "true"}).text
     delete = re.search(r'hx-delete="([^"]+)"', page)
     assert delete
     page = client.delete(html.unescape(delete[1])).text
@@ -650,3 +652,100 @@ def test_a_new_entry_is_dated_today_at_first(client: TestClient) -> None:
     page = client.get("/transactions?date_from=2024-01-01&date_to=2024-01-31").text
     row = page.split("<tr data-new-row hidden>")[1].split("</tr>")[0]
     assert f'name="date" value="{date.today().isoformat()}"' in row
+
+
+@pytest.mark.integration
+def test_the_page_opens_on_the_current_month(client: TestClient, storage: Storage) -> None:
+    storage.txns.save(Txn(date=f"{current_period()}-01", amount_cents=100, comment="Recent one"))
+    storage.txns.save(Txn(date="2020-01-01", amount_cents=100, comment="Old one"))
+    page = client.get("/transactions").text
+    assert "Recent one" in page
+    assert "Old one" not in page
+    assert re.search(r'btn--small active"[^>]*>Mês atual<', page)
+
+    page = client.get(ALL_ENTRIES).text
+    assert "Old one" in page
+    assert re.search(r'btn--small active"[^>]*>Tudo<', page)
+    # What the table is loaded again with still means all of them.
+    assert 'hx-get="/transactions?view=ledger&amp;date_from=&amp;date_to=&amp;shown=5"' in page
+    assert f'href="{ALL_ENTRIES.replace("&", "&amp;")}"' in client.get("/").text
+
+
+@pytest.mark.integration
+def test_finding_entries(client: TestClient, storage: Storage) -> None:
+    a, b = _seed_account(storage, "ONE"), _seed_account(storage, "TWO")
+    for comment, category, account in (
+        ("Market", "Food", a),
+        ("Bakery", "Food", b),
+        ("Rent", "Housing", a),
+    ):
+        txn = Txn(date="2024-01-01", amount_cents=1, comment=comment, category=category)
+        storage.txns.save(txn.model_copy(update={"from_account": account.id}))
+
+    def found(filters: str) -> set[str]:
+        page = client.get(f"{ALL_ENTRIES}&{filters}", headers={"HX-Request": "true"}).text
+        return {name for name in ("Market", "Bakery", "Rent") if f">{name}</td>" in page}
+
+    assert found("q=&category=&account=") == {"Market", "Bakery", "Rent"}
+    assert found("q=BAK") == {"Bakery"}
+    assert found("category=Food") == {"Market", "Bakery"}
+    assert found(f"category=Food&account={a.id}") == {"Market"}
+    page = client.get(f"{ALL_ENTRIES}&q=zzz&account={a.id}").text
+    assert "Nenhum movimento encontrado." in page
+    assert 'name="q" value="zzz"' in page
+    assert f'<option value="{a.id}" selected>ONE</option>' in page
+
+    # The filters stay after a change.
+    page = client.get(f"{ALL_ENTRIES}&category=Food").text
+    delete = re.search(r'hx-delete="([^"]+)"', page)
+    assert delete
+    page = client.delete(html.unescape(delete[1])).text
+    assert ">Rent</td>" not in page
+
+
+@pytest.mark.integration
+def test_an_entry_added_out_of_sight_is_announced(client: TestClient, storage: Storage) -> None:
+    account = _seed_account(storage, "OUT")
+    entry = {
+        "date": "2024-01-15",
+        "amount_str": "1",
+        "category": "Food",
+        "from_account": account.id,
+    }
+
+    def announced(query: str) -> bool:
+        response = client.post(f"/transactions?{query}", data=entry)
+        return response.headers.get("X-Message") == "savedElsewhere"
+
+    assert not announced("date_from=&date_to=")
+    assert not announced("date_from=2024-01-01&date_to=2024-01-31&category=Food")
+    assert announced("date_from=2024-02-01&date_to=2024-02-29")
+    assert announced("date_from=&date_to=&category=Housing")
+
+
+@pytest.mark.integration
+def test_amounts_show_where_the_money_goes(client: TestClient, storage: Storage) -> None:
+    a, b = _seed_account(storage, "A"), _seed_account(storage, "B")
+    txn = Txn(date="2024-01-01", amount_cents=100)
+    into = storage.txns.save(txn.model_copy(update={"to_account": a.id}))
+    storage.txns.save(txn.model_copy(update={"from_account": a.id}))
+    storage.txns.save(txn.model_copy(update={"from_account": a.id, "to_account": b.id}))
+    page = client.get(ALL_ENTRIES).text
+    amounts = re.findall(r'class="editable-cell num nowrap ?(\w*)"[^>]*>([^<]*)<', page)
+    assert [(style, text[0]) for style, text in amounts] == [("", "1"), ("neg", "−"), ("pos", "+")]
+    editor = client.get(f"/transactions/{into.id}/field/amount_cents/edit?view=ledger").text
+    assert 'data-original="+1,00' in editor  # shown again if the edit is cancelled
+
+
+@pytest.mark.integration
+def test_known_categories_and_tags_are_suggested(client: TestClient, storage: Storage) -> None:
+    txn = Txn(date="2024-01-01", amount_cents=1, category="Food", tags="home, trip")
+    txn = storage.txns.save(txn)
+    page = client.get("/transactions").text
+    assert '<datalist id="known-categories"><option value="Food"></option></datalist>' in page
+    assert '<option value="home"></option><option value="trip"></option></datalist>' in page
+    for field, suggestions in (("category", "known-categories"), ("tags", "known-tags")):
+        assert re.search(rf'name="{field}"[^>]*list="{suggestions}"', page)
+        editor = client.get(f"/transactions/{txn.id}/field/{field}/edit").text
+        assert f'list="{suggestions}"' in editor
+    assert "list=" not in client.get(f"/transactions/{txn.id}/field/comment/edit").text

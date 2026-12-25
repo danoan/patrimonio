@@ -1,5 +1,5 @@
 from patrimonio_core.errors import DomainError, NotFoundError
-from patrimonio_core.models import AccountStatement, StatementRow, Txn, TxnNote, TxnPage
+from patrimonio_core.models import AccountStatement, StatementRow, Txn, TxnFilter, TxnNote, TxnPage
 from patrimonio_core.schemas import TxnCreate, TxnUpdate, apply_update
 from patrimonio_core.services.accounts import require_account
 from patrimonio_core.services.balances import balance
@@ -140,21 +140,23 @@ def recent_txns(storage: Storage, limit: int = 50) -> list[Txn]:
     return storage.txns.recent(limit)
 
 
+def list_categories(storage: Storage) -> list[str]:
+    """Distinct categories of transactions and recurring rules."""
+    of_rules = {rule.category for rule in storage.recurring_rules.all() if rule.category}
+    return sorted(of_rules | set(storage.txns.categories()))
+
+
 def list_txns(
-    storage: Storage,
-    date_from: str | None = None,
-    date_to: str | None = None,
-    page: int = 1,
-    page_size: int = 50,
+    storage: Storage, chosen: TxnFilter | None = None, page: int = 1, page_size: int = 50
 ) -> TxnPage:
-    """Return a page of non-pending txns filtered by an optional [date_from, date_to] range.
+    """Return a page of the non-pending txns that match the filter.
 
     Pending txns (flagged for tracking, not yet resolved) are excluded — they're
     listed separately via `list_pending_txns` and shown in their own table.
     """
-    start, end = date_from or None, date_to or None
-    total = storage.txns.count_not_pending(start, end)
+    chosen = chosen or TxnFilter()
+    total = storage.txns.count_not_pending(chosen)
     total_pages = max(1, -(-total // page_size))  # ceil division
     page = min(max(page, 1), total_pages)
-    txns = storage.txns.not_pending(start, end, offset=(page - 1) * page_size, limit=page_size)
+    txns = storage.txns.not_pending(chosen, offset=(page - 1) * page_size, limit=page_size)
     return TxnPage(txns=txns, page=page, page_size=page_size, total=total, total_pages=total_pages)

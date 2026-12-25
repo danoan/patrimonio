@@ -1,17 +1,18 @@
 {# Last month, current month, or custom dates typed in a dialog. The target has to contain these
    buttons, so that the ones in use are highlighted, and the dialog closed, when it is loaded again.
-   Needs `date_choice()` in the context. With `clear`, the dates are optional. #}
-{% macro date_buttons(url, start_name, end_name, target, clear=False) %}
+   Needs `date_choice()` in the context. With `all_dates`, the dates are optional. `include` selects
+   other inputs to send along. #}
+{% macro date_buttons(url, start_name, end_name, target, all_dates=False, include="") %}
 {% macro loads_target() -%}
-hx-target="{{ target }}" hx-select="{{ target }}" hx-swap="outerHTML" hx-push-url="true"
+hx-target="{{ target }}" hx-select="{{ target }}" hx-swap="outerHTML" hx-push-url="true"{% if include %} hx-include="{{ include }}"{% endif %}
 {%- endmacro %}
 <div style="display:flex;gap:0.5rem">
-  {% if clear and chosen_dates %}
-  <button type="button" class="btn btn--ghost btn--small" hx-get="{{ url }}" {{ loads_target() }}>{{ t('common.actions.clear') }}</button>
-  {% endif %}
   {% for name, (first, last) in months.items() %}
   <button type="button" class="btn btn--secondary btn--small{{ ' active' if chosen_dates == name }}" hx-get="{{ url }}?{{ start_name }}={{ first }}&{{ end_name }}={{ last }}" {{ loads_target() }}>{{ t('dates.' ~ name) }}</button>
   {% endfor %}
+  {% if all_dates %}
+  <button type="button" class="btn btn--secondary btn--small{{ ' active' if not chosen_dates }}" hx-get="{{ url }}?{{ start_name }}=&{{ end_name }}=" {{ loads_target() }}>{{ t('dates.all') }}</button>
+  {% endif %}
   <button type="button" class="btn btn--secondary btn--small{{ ' active' if chosen_dates == 'custom' }}" data-modal-open="custom-dates-modal">
     {{- t('dates.custom') }}{% if chosen_dates == "custom" %}: {{ start or "…" }} &rarr; {{ end or "…" }}{% endif -%}
   </button>
@@ -27,11 +28,11 @@ hx-target="{{ target }}" hx-select="{{ target }}" hx-swap="outerHTML" hx-push-ur
       <div class="field-grid">
         <div class="field">
           <label for="custom-dates-start">{{ t('dates.start') }}</label>
-          <input id="custom-dates-start" type="date" name="{{ start_name }}" value="{{ start or '' }}"{{ ' required' if not clear }}>
+          <input id="custom-dates-start" type="date" name="{{ start_name }}" value="{{ start or '' }}"{{ ' required' if not all_dates }}>
         </div>
         <div class="field">
           <label for="custom-dates-end">{{ t('dates.end') }}</label>
-          <input id="custom-dates-end" type="date" name="{{ end_name }}" value="{{ end or '' }}"{{ ' required' if not clear }}>
+          <input id="custom-dates-end" type="date" name="{{ end_name }}" value="{{ end or '' }}"{{ ' required' if not all_dates }}>
         </div>
       </div>
       <div class="modal__actions">

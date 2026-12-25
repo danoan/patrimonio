@@ -179,6 +179,10 @@ tr:hover td { background: var(--paper); }
 .neg { color: var(--neg); }
 
 /* ── Inline click-to-edit ────────────────────────── */
+.nowrap { white-space: nowrap; }
+.entry-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.entry-filters [type="search"] { flex: 1 1 14rem; }
+.entry-filters .active { border-color: var(--accent); color: var(--accent); }
 .editable-cell { cursor: pointer; }
 .editable-cell:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .editable-input { width: 100%; padding: 0.2rem 0.4rem; font-size: inherit; }

@@ -1,7 +1,7 @@
 import pytest
 
 from patrimonio_core.errors import DomainError, NotFoundError
-from patrimonio_core.models import Account, Txn
+from patrimonio_core.models import Account, RecurringRule, Txn, TxnFilter
 from patrimonio_core.schemas import TxnCreate, TxnUpdate
 from patrimonio_core.services.balances import balance
 from patrimonio_core.services.ledger import (
@@ -11,6 +11,7 @@ from patrimonio_core.services.ledger import (
     delete_txn,
     delete_txn_note,
     is_resolved,
+    list_categories,
     list_pending_txns,
     list_txn_notes,
     list_txns,
@@ -98,7 +99,7 @@ def test_list_txns_filters_by_date_range(storage: Storage) -> None:
     create_txn(TxnCreate(date="2024-06-01", to_account=acc.id, amount_cents=200), storage)
     create_txn(TxnCreate(date="2024-12-01", to_account=acc.id, amount_cents=300), storage)
 
-    result = list_txns(storage, date_from="2024-02-01", date_to="2024-11-01")
+    result = list_txns(storage, TxnFilter(date_from="2024-02-01", date_to="2024-11-01"))
     assert [t.date for t in result.txns] == ["2024-06-01"]
     assert result.total == 1
     assert result.total_pages == 1
@@ -573,3 +574,18 @@ def test_update_txn_without_accounts_can_change_the_rest(storage: Storage) -> No
     # A rule without accounts posts such entries.
     txn = storage.txns.save(Txn(date="2024-06-01", amount_cents=1))
     assert update_txn(txn.id, TxnUpdate(comment="X"), storage).comment == "X"
+
+
+@pytest.mark.unit
+def test_list_txns_ignores_blank_filters(storage: Storage) -> None:
+    storage.txns.save(Txn(date="2024-06-01", amount_cents=1))
+    assert list_txns(storage, TxnFilter(date_from="", text=" ", category="")).total == 1
+
+
+@pytest.mark.unit
+def test_list_categories_includes_those_of_rules(storage: Storage) -> None:
+    storage.txns.save(Txn(date="2024-06-01", amount_cents=1, category="Food"))
+    rule = RecurringRule(kind="fixed", description="R", amount_cents=1, category="Housing")
+    storage.recurring_rules.save(rule)
+    storage.recurring_rules.save(rule.model_copy(update={"category": None}))
+    assert list_categories(storage) == ["Food", "Housing"]

@@ -187,6 +187,48 @@ document.addEventListener("invalid", (e) => {
   openTab(e.target.closest("[data-panel]").dataset.panel);
 }, true);
 
+// The search of entries is replaced with their table: what was typed while it was loading is kept,
+// and searched for once htmx listens to the new input.
+let typedSearch = null;
+document.body.addEventListener("htmx:beforeSwap", () => {
+  const { id, value } = document.activeElement;
+  typedSearch = id === "entry-search" ? value : null;
+});
+document.body.addEventListener("htmx:afterSwap", () => {
+  const search = document.getElementById("entry-search");
+  if (search && typedSearch !== null) search.value = typedSearch;
+  typedSearch = null;
+});
+document.body.addEventListener("htmx:afterSettle", () => {
+  const search = document.getElementById("entry-search");
+  if (search && search.value !== search.defaultValue) {
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+});
+
+// Tags are separated by commas, but a <datalist> replaces the whole field: each tag not used yet is
+// offered together with those typed before it.
+function offerTags(input) {
+  const list = document.getElementById("known-tags");
+  if (!list) return;
+  list.dataset.tags ??= JSON.stringify([...list.options].map((option) => option.value));
+  const typed = input.value.split(",").slice(0, -1).map((tag) => tag.trim()).filter(Boolean);
+  const unused = JSON.parse(list.dataset.tags).filter((tag) => !typed.includes(tag));
+  list.replaceChildren(
+    ...unused.map((tag) => {
+      const option = document.createElement("option");
+      option.value = [...typed, tag].join(", ");
+      return option;
+    }),
+  );
+}
+
+for (const event of ["focusin", "input"]) {
+  document.addEventListener(event, (e) => {
+    if (e.target.getAttribute?.("list") === "known-tags") offerTags(e.target);
+  });
+}
+
 // Recurring rules to post (data-posting): the sums, and the number in the button, are those of the
 // ticked ones.
 const inEuros = (cents) =>
@@ -396,7 +438,10 @@ document.body.addEventListener("htmx:beforeRequest", (e) => {
 document.body.addEventListener("htmx:afterRequest", (e) => {
   const { successful, requestConfig, xhr } = e.detail;
   if (!successful || requestConfig.verb === "get" || xhr.getResponseHeader("X-Rejected")) return;
-  const message = requestConfig.message ?? (requestConfig.verb === "delete" ? "removed" : "saved");
+  const message =
+    xhr.getResponseHeader("X-Message") ??
+    requestConfig.message ??
+    (requestConfig.verb === "delete" ? "removed" : "saved");
   notify(notification.dataset[message]);
 });
 

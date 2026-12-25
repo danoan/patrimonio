@@ -22,6 +22,7 @@
   class="editable-input{{ ' num-input' if kind == 'money' else ' plain-number' if kind == 'percent' else '' }}"
   data-editable-input
   data-original="{{ original }}"
+  {% if suggestions %}list="{{ suggestions }}"{% endif %}
   hx-patch="{{ patch_url }}"
   hx-trigger="keyup[key=='Enter'], blur[this.dataset.cancelled!='1']"
   hx-target="{{ target }}"
