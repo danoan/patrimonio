@@ -122,6 +122,7 @@ def test_stocks(api: TestClient, storage: InMemoryStorage) -> None:
     assert len(api.get("/instruments?currency=EUR").json()) == 1
     assert api.get("/instruments?currency=USD").json() == []
     assert api.get("/instruments/by-ticker/ABC").json()["trades"] == [trade]
+    assert api.get("/trades").json() == [trade]
     assert api.delete(f"/trades/{trade['id']}").status_code == 204
     assert api.get("/instruments/by-ticker/NOPE").status_code == 404
 

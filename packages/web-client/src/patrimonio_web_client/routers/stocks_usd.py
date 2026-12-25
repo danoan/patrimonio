@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from patrimonio_core.models import UsdEvent
 from patrimonio_core.money import cents_to_input, fmt_usd
@@ -34,15 +34,19 @@ _FIELDS = {
 }
 
 
-def _render(request: Request, template: str, api: ApiClient, **extra: object) -> HTMLResponse:
+def usd_context(api: ApiClient) -> dict[str, object]:
     report = api.usd_report()
-    context = {"events": report.events, "totals": report.totals, **extra}
-    return templates.TemplateResponse(request, template, context)
+    return {"events": report.events, "totals": report.totals}
 
 
-@router.get("", response_class=HTMLResponse)
-def list_stocks_usd(request: Request, api: ApiDep) -> HTMLResponse:
-    return _render(request, "pages/stocks_usd.html", api, instruments=api.instruments("USD"))
+def _render_section(request: Request, api: ApiClient) -> HTMLResponse:
+    return templates.TemplateResponse(request, "partials/_usd_section.html", usd_context(api))
+
+
+@router.get("")
+def show_usd_tab() -> RedirectResponse:
+    """The address of this page before it became a tab."""
+    return RedirectResponse("/stocks#usd")
 
 
 @router.post("/events", response_class=HTMLResponse)
@@ -66,7 +70,7 @@ def record_event(
             fx_eur_per_usd=number(fx_str),
         )
     )
-    return _render(request, "partials/_usd_section.html", api)
+    return _render_section(request, api)
 
 
 def _editor(event: UsdEvent, field: str, locale: str) -> CellEditor:
@@ -114,4 +118,4 @@ def patch_event_field(
     except (ValueError, ApiRefusedError):
         editor = _editor(api.usd_event(event_id), field, locale)
         return editor.render_rejected(request, value, locale)
-    return _render(request, "partials/_usd_section.html", api)
+    return _render_section(request, api)

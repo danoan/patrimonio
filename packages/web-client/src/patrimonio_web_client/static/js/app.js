@@ -38,6 +38,7 @@ document.body.addEventListener("htmx:afterSwap", applyActiveTab);
 // Number mask: allow comma or dot as decimal separator, reformat on blur
 document.addEventListener("blur", (e) => {
   const input = e.target;
+  // Amounts only: a quantity or an exchange rate (class plain-number) must stay as typed.
   if (!input.classList?.contains("num-input")) return;
   const raw = input.value.replace(",", ".");
   const num = parseFloat(raw);

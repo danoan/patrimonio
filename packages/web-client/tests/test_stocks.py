@@ -88,3 +88,30 @@ def test_delete_trade(client: TestClient, storage: Storage) -> None:
 def test_delete_trade_unknown_ticker(client: TestClient) -> None:
     response = client.delete("/stocks/UNKNOWN/trades/1")
     assert response.status_code == 404
+
+
+@pytest.mark.integration
+def test_a_new_trade_updates_both_tables(client: TestClient, storage: Storage) -> None:
+    inst = _seed_instrument(storage, "NEW")
+    _seed_instrument(storage, "OTHER")
+    trade = {"instrument_id": inst.id, "date": "2024-05-02", "order_cost_str": "1,00"}
+    client.post("/stocks/trades", data={**trade, "kind": "buy", "qty": 10, "price_str": "20,00"})
+    response = client.post(
+        "/stocks/trades",
+        data={**trade, "date": "2024-06-03", "kind": "sell", "qty": 4, "price_str": "30,00"},
+    )
+    assert response.status_code == 200
+    positions, trades = response.text.split('id="trades"')
+    assert '<td class="num">6</td>' in positions
+    assert trades.index("2024-06-03") < trades.index("2024-05-02")
+    # 4 × (30,00 − 20,10) − 1,00: the cost of the purchase is part of the average cost.
+    assert "38,60" in trades
+    assert '<option value="2">OTHER</option>' in trades
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("name", ["qty", "fx_str"])
+def test_quantities_and_rates_are_not_formatted_as_amounts(client: TestClient, name: str) -> None:
+    """On leaving an input of class num-input, the page writes it with two decimals."""
+    page = client.get("/stocks").text
+    assert "num-input" not in page.split(f'name="{name}"')[1].split(">")[0]

@@ -106,6 +106,11 @@ def list_trades(instrument_id: int, storage: Storage) -> list[Trade]:
     return storage.trades.for_instrument(instrument_id)[::-1]
 
 
+def list_all_trades(storage: Storage) -> list[Trade]:
+    """Of every instrument, newest first."""
+    return sorted(storage.trades.all(), key=lambda t: (t.date, t.id), reverse=True)
+
+
 def delete_trade(trade_id: int, storage: Storage) -> None:
     if storage.trades.get(trade_id) is None:
         raise NotFoundError(f"Trade {trade_id} not found")

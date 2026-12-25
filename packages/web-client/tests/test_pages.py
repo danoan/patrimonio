@@ -124,9 +124,19 @@ def test_stocks_page(client: TestClient) -> None:
 
 
 @pytest.mark.integration
-def test_stocks_usd_page(client: TestClient) -> None:
-    response = client.get("/stocks-usd")
-    assert response.status_code == 200
+def test_stocks_are_divided_into_tabs(client: TestClient) -> None:
+    page = client.get("/stocks").text
+    panels = page.split("data-panel=")[1:]
+    assert [panel.split('"')[1] for panel in panels] == ["eur", "usd"]
+    for table_id, panel in (("positions", 0), ("trades", 0), ("usd-events", 1)):
+        assert f'id="{table_id}"' in panels[panel]
+        assert page.count(f'id="{table_id}"') == 1
+
+
+@pytest.mark.integration
+def test_the_former_usd_page_opens_its_tab(client: TestClient) -> None:
+    response = client.get("/stocks-usd", follow_redirects=False)
+    assert response.headers["location"] == "/stocks#usd"
 
 
 @pytest.mark.integration
@@ -184,7 +194,14 @@ def test_create_person_via_config(client: TestClient) -> None:
             " withholding_str",
         ),
         (
-            "/stocks-usd",
+            "/stocks",
+            "trades",
+            "Adicionar operação",
+            "new-trade",
+            "date kind instrument_id qty price_str order_cost_str",
+        ),
+        (
+            "/stocks",
             "usd-events",
             "Adicionar evento",
             "new-event",

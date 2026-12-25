@@ -6,6 +6,7 @@ from patrimonio_core.services.stocks import (
     current_price,
     delete_trade,
     get_instrument_by_ticker,
+    list_all_trades,
     position_for_instrument,
     positions,
     record_trade,
@@ -290,3 +291,18 @@ def test_delete_trade_removes_position(storage: Storage) -> None:
 def test_delete_trade_unknown_raises(storage: Storage) -> None:
     with pytest.raises(ValueError, match="not found"):
         delete_trade(9999, storage)
+
+
+@pytest.mark.unit
+def test_all_trades_are_listed_newest_first(storage: Storage) -> None:
+    first, second = _make_instrument(storage, "A"), _make_instrument(storage, "B")
+    for instrument, date in ((first, "2024-02-01"), (second, "2024-03-01"), (first, "2024-01-01")):
+        data = TradeCreate(
+            instrument_id=instrument.id, kind="buy", date=date, qty=1, price_cents=100
+        )
+        record_trade(data, storage)
+    assert [(t.instrument_id, t.date) for t in list_all_trades(storage)] == [
+        (second.id, "2024-03-01"),
+        (first.id, "2024-02-01"),
+        (first.id, "2024-01-01"),
+    ]

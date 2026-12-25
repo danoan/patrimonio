@@ -37,6 +37,12 @@ def set_price(instrument_id: int, data: PriceInput, storage: StorageDep) -> Inst
     return InstrumentPrice(instrument_id=instrument_id, price_cents=price.price_cents)
 
 
+@router.get("/trades")
+def list_trades(storage: StorageDep) -> list[Trade]:
+    """Of every instrument, newest first."""
+    return stocks.list_all_trades(storage)
+
+
 @router.post("/trades", status_code=201)
 def record_trade(data: TradeCreate, storage: StorageDep) -> Trade:
     return stocks.record_trade(data, storage)

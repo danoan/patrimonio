@@ -60,8 +60,7 @@
     "recurring": "Recurring",
     "division": "Split",
     "accounts": "Accounts",
-    "stocks_eur": "Stocks €",
-    "stocks_usd": "Stocks US$",
+    "stocks": "Stocks",
     "projection": "Projection",
     "income_tax": "Tax",
     "settings": "Settings"
@@ -162,10 +161,12 @@
     "valuation_chart_aria": "Balance evolution chart"
   },
   "stocks": {
-    "page_title": "Stocks € — Patrimônio",
-    "heading": "EUR Stocks",
-    "instrument_label": "Instrument",
-    "operation_label": "Operation",
+    "page_title": "Stocks — Patrimônio",
+    "heading": "Stocks",
+    "tab_eur": "Euro",
+    "tab_usd": "US$",
+    "positions_section": "Positions",
+    "add_trade_button": "Add trade",
     "qty_label": "Qty.",
     "price_label": "Price (€)",
     "cost_label": "Costs (€)"
@@ -177,8 +178,7 @@
     "col_realized": "Realized"
   },
   "stocks_usd": {
-    "page_title": "Stocks US$ — Patrimônio",
-    "heading": "USD Stocks (SOUN)",
+    "events_section": "Vestings and sales (SOUN)",
     "total_gross_usd": "Total gross (USD)",
     "total_net_usd": "Total net (USD)",
     "withholding": "Withholding tax",
@@ -312,9 +312,6 @@
     "page_summary": "{total} entries — page {page} of {total_pages}",
     "prev_button": "← Previous",
     "next_button": "Next →"
-  },
-  "ops": {
-    "hint": "Operations history will appear here."
   },
   "positions": {
     "col_ticker": "Ticker",

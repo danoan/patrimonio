@@ -60,8 +60,7 @@
     "recurring": "Recorrentes",
     "division": "Divisão",
     "accounts": "Contas",
-    "stocks_eur": "Ações €",
-    "stocks_usd": "Ações US$",
+    "stocks": "Ações",
     "projection": "Projeção",
     "income_tax": "IR",
     "settings": "Configurações"
@@ -162,10 +161,12 @@
     "valuation_chart_aria": "Gráfico de evolução do saldo"
   },
   "stocks": {
-    "page_title": "Ações € — Patrimônio",
-    "heading": "Ações EUR",
-    "instrument_label": "Instrumento",
-    "operation_label": "Operação",
+    "page_title": "Ações — Patrimônio",
+    "heading": "Ações",
+    "tab_eur": "Euro",
+    "tab_usd": "US$",
+    "positions_section": "Posições",
+    "add_trade_button": "Adicionar operação",
     "qty_label": "Qtd.",
     "price_label": "Preço (€)",
     "cost_label": "Custos (€)"
@@ -177,8 +178,7 @@
     "col_realized": "Realizado"
   },
   "stocks_usd": {
-    "page_title": "Ações US$ — Patrimônio",
-    "heading": "Ações USD (SOUN)",
+    "events_section": "Vestings e vendas (SOUN)",
     "total_gross_usd": "Total bruto (USD)",
     "total_net_usd": "Total líquido (USD)",
     "withholding": "Retenção na fonte",
@@ -312,9 +312,6 @@
     "page_summary": "{total} lançamento(s) — página {page} de {total_pages}",
     "prev_button": "← Anterior",
     "next_button": "Próxima →"
-  },
-  "ops": {
-    "hint": "Histórico de operações aparecerá aqui."
   },
   "positions": {
     "col_ticker": "Ticker",

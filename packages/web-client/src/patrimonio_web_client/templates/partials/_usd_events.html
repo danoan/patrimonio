@@ -46,7 +46,7 @@
         <td><input form="new-event" type="text" name="gross_str" class="editable-input num-input" placeholder="0,00" aria-label="{{ t('usd_events.col_gross_usd') }}" title="{{ t('usd_events.col_gross_usd') }}" autocomplete="off" required></td>
         <td><input form="new-event" type="text" name="net_str" class="editable-input num-input" placeholder="0,00" aria-label="{{ t('usd_events.col_net_usd') }}" title="{{ t('usd_events.col_net_usd') }}" autocomplete="off" required></td>
         <td></td>
-        <td><input form="new-event" type="text" name="fx_str" class="editable-input num-input" placeholder="0.92" aria-label="{{ t('usd_events.col_fx') }}" title="{{ t('usd_events.col_fx_hint') }}" autocomplete="off" required></td>
+        <td><input form="new-event" type="text" name="fx_str" class="editable-input plain-number" placeholder="0.92" aria-label="{{ t('usd_events.col_fx') }}" title="{{ t('usd_events.col_fx_hint') }}" autocomplete="off" required></td>
         <td>
           {{ new_row_actions("new-event", "/stocks-usd/events", "#usd-section") }}
         </td>

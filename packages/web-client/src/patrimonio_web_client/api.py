@@ -239,8 +239,8 @@ class ApiClient:
     def positions(self) -> list[Position]:
         return self._call(list[Position], "GET", "/positions")
 
-    def instruments(self, currency: str) -> list[Instrument]:
-        return self._call(list[Instrument], "GET", "/instruments", currency=currency)
+    def instruments(self) -> list[Instrument]:
+        return self._call(list[Instrument], "GET", "/instruments")
 
     def instrument_detail(self, ticker: str) -> InstrumentDetail:
         path = f"/instruments/by-ticker/{quote(ticker, safe='')}"
@@ -252,6 +252,9 @@ class ApiClient:
 
     def set_instrument_price(self, instrument_id: int, data: PriceInput) -> InstrumentPrice:
         return self._call(InstrumentPrice, "PUT", f"/instruments/{instrument_id}/price", data)
+
+    def trades(self) -> list[Trade]:
+        return self._call(list[Trade], "GET", "/trades")
 
     def record_trade(self, data: TradeCreate) -> Trade:
         return self._call(Trade, "POST", "/trades", data)

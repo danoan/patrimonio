@@ -243,7 +243,7 @@ input, select, textarea {
 
 input:focus, select:focus { border-color: var(--accent); }
 
-input.num-input {
+input.num-input, input.plain-number {
   font-family: 'JetBrains Mono', monospace;
   font-variant-numeric: tabular-nums;
   text-align: right;

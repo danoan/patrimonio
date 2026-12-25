@@ -9,18 +9,26 @@ from patrimonio_core.schemas import PriceInput, TradeCreate
 from patrimonio_web_client.api import ApiClient, ApiDep, ApiNotFoundError
 from patrimonio_web_client.forms import MONEY, CellEditor, InvalidInputError, LocaleDep, cents
 from patrimonio_web_client.i18n import translate
+from patrimonio_web_client.routers.stocks_usd import usd_context
 from patrimonio_web_client.templates_env import templates
 
 router = APIRouter(prefix="/stocks")
 
 
+def _eur_context(api: ApiClient) -> dict[str, object]:
+    instruments = api.instruments()
+    return {
+        "positions": api.positions(),
+        "trades": api.trades(),
+        "tickers": {i.id: i.ticker for i in instruments},
+        "instruments": [i for i in instruments if i.currency == "EUR"],
+    }
+
+
 @router.get("", response_class=HTMLResponse)
 def list_stocks(request: Request, api: ApiDep) -> HTMLResponse:
-    return templates.TemplateResponse(
-        request,
-        "pages/stocks.html",
-        {"positions": api.positions(), "instruments": api.instruments("EUR")},
-    )
+    context = {**_eur_context(api), **usd_context(api)}
+    return templates.TemplateResponse(request, "pages/stocks.html", context)
 
 
 def _render_positions(request: Request, api: ApiClient) -> HTMLResponse:
@@ -49,7 +57,7 @@ def record_trade(
             order_cost_cents=cents(order_cost_str),
         )
     )
-    return _render_positions(request, api)
+    return templates.TemplateResponse(request, "partials/_eur_section.html", _eur_context(api))
 
 
 def _price_editor(instrument_id: int, api: ApiClient) -> CellEditor:
