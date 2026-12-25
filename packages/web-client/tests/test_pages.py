@@ -1,11 +1,13 @@
 """Smoke tests for pages and partials that lack coverage."""
 
+import html
 import re
 
 import pytest
 from fastapi.testclient import TestClient
 
-from patrimonio_core.models import Account, Person, RecurringRule
+from patrimonio_core.models import Account, Person, RecurringRule, Setting
+from patrimonio_core.periods import current_period, shift_period
 from patrimonio_core.schemas import AccountCreate, TxnCreate
 from patrimonio_core.services.accounts import create_account
 from patrimonio_core.services.ledger import create_txn
@@ -157,6 +159,43 @@ def test_division_date_range_params(client: TestClient) -> None:
     assert response.status_code == 200
     assert 'value="2024-03-20"' in response.text
     assert 'value="2024-04-05"' in response.text
+
+
+@pytest.mark.integration
+def test_division_by_month(client: TestClient, storage: Storage) -> None:
+    storage.people.save(
+        Person(
+            name="Ana",
+            gross_cents=1,
+            net_before_taxes_cents=300_000,
+            net_taxable_cents=0,
+            net_taxable_avg_cents=0,
+            withholding_rate=0,
+        )
+    )
+    storage.settings.save(Setting(key="fixed_expense_tag", value="fixed"))
+    acc = _seed_account(storage, "SPLIT")
+    this_month = current_period()
+    last_month = shift_period(this_month, -1)
+    for period, cents in ((this_month, 11_100), (last_month, 22_200)):
+        data = TxnCreate(date=f"{period}-15", from_account=acc.id, amount_cents=cents, tags="fixed")
+        create_txn(data, storage)
+
+    def chosen(page: str) -> list[str]:
+        return re.findall(r'btn--small active"[^>]*>([^<]+)<', page)
+
+    page = client.get("/division").text
+    assert chosen(page) == ["Mês atual"]
+    assert "111,00" in page
+    assert "Limpar" not in page  # the split always has a period
+    [url, _] = re.findall(r'hx-get="(/division\?[^"]+)"', page)
+    page = client.get(html.unescape(url)).text
+    assert chosen(page) == ["Mês passado"]
+    assert "222,00" in page
+    dates = {"start": f"{last_month}-01", "end": f"{this_month}-28"}
+    page = client.get("/division", params=dates).text
+    assert chosen(page) == [f"Personalizado: {last_month}-01 &rarr; {this_month}-28"]
+    assert "333,00" in page
 
 
 @pytest.mark.integration

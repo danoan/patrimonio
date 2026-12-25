@@ -110,15 +110,18 @@
     "from_account_label": "De (conta)",
     "to_account_label": "Para (conta)",
     "amount_label": "Valor (€)",
-    "until_label": "Até",
     "needs_resolution_label": "Acompanhar até resolver",
     "tab_entries": "Movimentos",
     "tab_recurring": "Recorrentes",
-    "add_button": "Adicionar movimento",
-    "dates_last_month": "Mês passado",
-    "dates_current_month": "Mês atual",
-    "dates_custom": "Personalizado",
-    "custom_dates_title": "Escolha as datas"
+    "add_button": "Adicionar movimento"
+  },
+  "dates": {
+    "last_month": "Mês passado",
+    "current_month": "Mês atual",
+    "custom": "Personalizado",
+    "custom_title": "Escolha as datas",
+    "start": "De",
+    "end": "Até"
   },
   "recurring": {
     "pending_banner": "⏳ {count} regra(s) pendente(s) para {period}.",
@@ -234,11 +237,6 @@
     "col_contribution": "Contribuição",
     "col_personal": "Pessoal",
     "col_proportion": "Proporção",
-    "date_range_heading": "Intervalo",
-    "start_label": "Início",
-    "end_label": "Fim",
-    "apply": "Aplicar",
-    "reset": "Mês atual",
     "fixed_costs_period": "Despesas fixas (intervalo)"
   },
   "projection": {

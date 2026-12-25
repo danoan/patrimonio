@@ -4,6 +4,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 from patrimonio_web_client.api import ApiDep
+from patrimonio_web_client.dates import date_choice
 from patrimonio_web_client.templates_env import templates
 
 router = APIRouter(prefix="/division")
@@ -22,4 +23,5 @@ def show_division(
     request: Request, api: ApiDep, start: str | None = None, end: str | None = None
 ) -> HTMLResponse:
     split = api.split(_valid_date(start), _valid_date(end))
-    return templates.TemplateResponse(request, "pages/division.html", {"split": split})
+    dates = date_choice(split.start_date.isoformat(), split.end_date.isoformat())
+    return templates.TemplateResponse(request, "pages/division.html", {"split": split, **dates})

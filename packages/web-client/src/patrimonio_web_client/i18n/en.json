@@ -110,15 +110,18 @@
     "from_account_label": "From (account)",
     "to_account_label": "To (account)",
     "amount_label": "Amount (€)",
-    "until_label": "To",
     "needs_resolution_label": "Track until resolved",
     "tab_entries": "Entries",
     "tab_recurring": "Recurring",
-    "add_button": "Add entry",
-    "dates_last_month": "Last month",
-    "dates_current_month": "Current month",
-    "dates_custom": "Custom",
-    "custom_dates_title": "Choose the dates"
+    "add_button": "Add entry"
+  },
+  "dates": {
+    "last_month": "Last month",
+    "current_month": "Current month",
+    "custom": "Custom",
+    "custom_title": "Choose the dates",
+    "start": "From",
+    "end": "To"
   },
   "recurring": {
     "pending_banner": "⏳ {count} pending rule(s) for {period}.",
@@ -234,11 +237,6 @@
     "col_contribution": "Contribution",
     "col_personal": "Personal",
     "col_proportion": "Proportion",
-    "date_range_heading": "Range",
-    "start_label": "Start",
-    "end_label": "End",
-    "apply": "Apply",
-    "reset": "Current month",
     "fixed_costs_period": "Fixed costs (range)"
   },
   "projection": {

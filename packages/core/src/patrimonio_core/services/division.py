@@ -1,8 +1,8 @@
-import calendar
 from datetime import date
 from decimal import Decimal
 
 from patrimonio_core.models import Person, PersonNetIncome, PersonSplit, Split
+from patrimonio_core.periods import period_bounds
 from patrimonio_core.storage import Storage
 
 FIXED_EXPENSE_TAG_KEY = "fixed_expense_tag"
@@ -49,8 +49,7 @@ def fixed_expense_tag(storage: Storage) -> str | None:
 def month_range(today: date | None = None) -> tuple[date, date]:
     """First and last day of the month containing `today` (default: today)."""
     today = today or date.today()
-    last_day = calendar.monthrange(today.year, today.month)[1]
-    return today.replace(day=1), today.replace(day=last_day)
+    return period_bounds(f"{today.year}-{today.month:02d}")
 
 
 def _fixed_costs_cents(storage: Storage, start: date, end: date) -> int:
