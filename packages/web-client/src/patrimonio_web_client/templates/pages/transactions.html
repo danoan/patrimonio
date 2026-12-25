@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/_rule_form.html" import rule_form with context %}
 {% macro kind_tabs(status) %}
 <div data-tab-group style="display:flex;gap:0.5rem">
   {% for kind in rules[status] %}
@@ -73,73 +74,7 @@
       <h2 class="modal__title">{{ t('recurring.new_rule_modal_title') }}</h2>
       <button type="button" class="modal__close" data-modal-close aria-label="{{ t('common.close') }}">&times;</button>
     </div>
-    <form hx-post="/recurring" hx-target="#recurring-list" hx-swap="outerHTML" data-modal-form class="modal__body">
-      <div class="field-grid">
-        <div class="field">
-          <label for="r-kind">{{ t('recurring.type_label') }}</label>
-          <select id="r-kind" name="kind">
-            <option value="fixed">{{ t('recurring_kind.fixed') }}</option>
-            <option value="installment">{{ t('recurring_kind.installment') }}</option>
-          </select>
-        </div>
-        <div class="field field--span2">
-          <label for="r-desc">{{ t('common.table.description') }}</label>
-          <input id="r-desc" type="text" name="description" required>
-        </div>
-        <div class="field">
-          <label for="r-category">{{ t('common.table.category') }}</label>
-          <input id="r-category" type="text" name="category" placeholder="{{ t('common.placeholder.optional') }}">
-        </div>
-        <div class="field">
-          <label for="r-from">{{ t('common.table.from') }}</label>
-          <select id="r-from" name="from_account">
-            <option value="">{{ t('common.placeholder.external') }}</option>
-            {% for a in account_list %}<option value="{{ a.id }}">{{ a.code }}</option>{% endfor %}
-          </select>
-        </div>
-        <div class="field">
-          <label for="r-to">{{ t('common.table.to') }}</label>
-          <select id="r-to" name="to_account">
-            <option value="">{{ t('common.placeholder.external') }}</option>
-            {% for a in account_list %}
-            <option value="{{ a.id }}">{{ a.code }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="field">
-          <label for="r-amount">{{ t('recurring.amount_label') }}</label>
-          <input id="r-amount" type="text" name="amount_str" class="num-input" placeholder="0,00" required>
-        </div>
-        <div class="field">
-          <label for="r-day">{{ t('recurring.day_label') }}</label>
-          <input id="r-day" type="number" name="day_of_month" value="1" min="1" max="28">
-        </div>
-        <div class="field">
-          <label for="r-installments">{{ t('recurring.installments_label') }}</label>
-          <input id="r-installments" type="number" name="installments" placeholder="—" min="1">
-        </div>
-        <div class="field">
-          <label for="r-start">{{ t('recurring.start_label') }}</label>
-          <input id="r-start" type="month" name="start_period">
-        </div>
-        <div class="field">
-          <label for="r-end">{{ t('recurring.end_label') }}</label>
-          <input id="r-end" type="month" name="end_period">
-        </div>
-        <div class="field field--span2">
-          <label for="r-notes">{{ t('recurring_list.notes_label') }}</label>
-          <textarea id="r-notes" name="notes" rows="3" placeholder="{{ t('common.placeholder.optional') }}"></textarea>
-        </div>
-        <div class="field field--span2">
-          <label for="r-tags">{{ t('common.table.tags') }}</label>
-          <input id="r-tags" type="text" name="tags" placeholder="{{ t('recurring_list.tags_placeholder') }}">
-        </div>
-      </div>
-      <div class="modal__actions">
-        <button type="button" class="btn btn--secondary" data-modal-close>{{ t('common.actions.cancel') }}</button>
-        <button type="submit" class="btn btn--primary">{{ t('common.actions.add') }}</button>
-      </div>
-    </form>
+    {{ rule_form("rule", "/recurring", "#recurring-list") }}
   </div>
 </dialog>
 <div id="resolve-modal-container"></div>

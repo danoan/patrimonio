@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/_rule_form.html" import rule_form with context %}
 {% block title %}{{ t('account_detail.page_title', code=account.code) }}{% endblock %}
 {% block content %}
 <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem">
@@ -90,73 +91,7 @@
     </div>
 
     <div data-panel="recurring" hidden>
-      <form hx-post="/recurring?view=statement&account_id={{ account.id }}" hx-target="#account-statement" hx-swap="outerHTML" data-modal-form class="modal__body">
-        <div class="field-grid">
-          <div class="field">
-            <label for="rt-kind">{{ t('recurring.type_label') }}</label>
-            <select id="rt-kind" name="kind">
-              <option value="fixed">{{ t('recurring_kind.fixed') }}</option>
-              <option value="installment">{{ t('recurring_kind.installment') }}</option>
-            </select>
-          </div>
-          <div class="field field--span2">
-            <label for="rt-desc">{{ t('common.table.description') }}</label>
-            <input id="rt-desc" type="text" name="description" required>
-          </div>
-          <div class="field">
-            <label for="rt-category">{{ t('common.table.category') }}</label>
-            <input id="rt-category" type="text" name="category" placeholder="{{ t('common.placeholder.optional') }}">
-          </div>
-          <div class="field">
-            <label for="rt-from">{{ t('common.table.from') }}</label>
-            <select id="rt-from" name="from_account">
-              <option value="">{{ t('common.placeholder.external') }}</option>
-              {% for a in account_list %}<option value="{{ a.id }}">{{ a.code }}</option>{% endfor %}
-            </select>
-          </div>
-          <div class="field">
-            <label for="rt-to">{{ t('common.table.to') }}</label>
-            <select id="rt-to" name="to_account">
-              <option value="">{{ t('common.placeholder.external') }}</option>
-              {% for a in account_list %}
-              <option value="{{ a.id }}" {% if a.id == account.id %}selected{% endif %}>{{ a.code }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="field">
-            <label for="rt-amount">{{ t('recurring.amount_label') }}</label>
-            <input id="rt-amount" type="text" name="amount_str" class="num-input" placeholder="0,00" required>
-          </div>
-          <div class="field">
-            <label for="rt-day">{{ t('recurring.day_label') }}</label>
-            <input id="rt-day" type="number" name="day_of_month" value="1" min="1" max="28">
-          </div>
-          <div class="field">
-            <label for="rt-installments">{{ t('recurring.installments_label') }}</label>
-            <input id="rt-installments" type="number" name="installments" placeholder="—" min="1">
-          </div>
-          <div class="field">
-            <label for="rt-start">{{ t('recurring.start_label') }}</label>
-            <input id="rt-start" type="month" name="start_period">
-          </div>
-          <div class="field">
-            <label for="rt-end">{{ t('recurring.end_label') }}</label>
-            <input id="rt-end" type="month" name="end_period">
-          </div>
-          <div class="field field--span2">
-            <label for="rt-notes">{{ t('recurring_list.notes_label') }}</label>
-            <textarea id="rt-notes" name="notes" rows="3" placeholder="{{ t('common.placeholder.optional') }}"></textarea>
-          </div>
-          <div class="field field--span2">
-            <label for="rt-tags">{{ t('common.table.tags') }}</label>
-            <input id="rt-tags" type="text" name="tags" placeholder="{{ t('recurring_list.tags_placeholder') }}">
-          </div>
-        </div>
-        <div class="modal__actions">
-          <button type="button" class="btn btn--secondary" data-modal-close>{{ t('common.actions.cancel') }}</button>
-          <button type="submit" class="btn btn--primary">{{ t('common.actions.add') }}</button>
-        </div>
-      </form>
+      {{ rule_form("rule", "/recurring?view=statement&account_id=" ~ account.id, "#account-statement", to_account=account.id) }}
     </div>
   </div>
 </dialog>

@@ -3,7 +3,7 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from patrimonio_core.models import Account
+from patrimonio_core.models import Account, Setting
 from patrimonio_core.periods import current_period
 from patrimonio_core.services.recurring import pending_for_period, require_rule
 from patrimonio_core.storage import Storage
@@ -616,3 +616,47 @@ def test_only_fixed_rules_that_started_can_be_finished(
     client.post("/recurring", data=rule | {"kind": "installment", "installments": "3"})
     page = client.post("/recurring", data=rule | {"kind": "fixed", "start_period": "2099-01"}).text
     assert "/finish" not in page
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("path", ["/transactions", "/accounts/FORM"])
+def test_the_form_of_a_rule_explains_every_field(
+    client: TestClient, storage: Storage, path: str
+) -> None:
+    _seed_account(storage, "FORM")
+    page = client.get(path).text
+    form = page.split("data-rule-form")[1].split("</form>")[0]
+    names = re.findall(r'<(?:input|select|textarea) [^>]*id="rule-(\w+)"', form)
+    assert sorted(names) == sorted(
+        ["description", "amount_str", "from_account", "to_account", "day_of_month"]
+        + ["start_period", "end_period", "installments", "category", "tags", "notes"]
+    )
+    for name in names:
+        assert re.search(rf'id="rule-{name}-hint">[^<]{{20,}}</p>', form), name
+        assert f'aria-describedby="rule-{name}-hint"' in form
+    assert form.count('name="kind"') == 2
+    assert f'value="{current_period()}"' in form
+    tabs = re.findall(r'data-tab="([\w-]+)"', form)
+    assert tabs == ["rule-payment", "rule-schedule", "rule-details"]
+    assert ("selected" in form) == (path != "/transactions")  # the account of the page
+
+
+@pytest.mark.integration
+def test_the_form_of_a_rule_names_the_tag_of_the_fixed_costs(
+    client: TestClient, storage: Storage
+) -> None:
+    assert "conta como despesa fixa" not in client.get("/transactions").text
+    storage.settings.save(Setting(key="fixed_expense_tag", value="home"))
+    assert "Com “home”, conta como despesa fixa" in client.get("/transactions").text
+
+
+@pytest.mark.integration
+def test_adding_a_rule_from_the_past_loads_the_entries_again(
+    client: TestClient, storage: Storage
+) -> None:
+    acc = _seed_account(storage, "PAST")
+    rule = {"kind": "fixed", "description": "R", "to_account": acc.id, "amount_str": "1"}
+    started = client.post("/recurring", data=rule | {"start_period": "2024-01"})
+    assert started.headers["HX-Trigger"] == "entries-changed"
+    starting = client.post("/recurring", data=rule | {"start_period": current_period()})
+    assert "HX-Trigger" not in starting.headers

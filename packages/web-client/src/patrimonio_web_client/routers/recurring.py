@@ -5,6 +5,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from patrimonio_core.models import Account, RecurringRule
 from patrimonio_core.money import cents_to_input, fmt_eur
+from patrimonio_core.periods import current_period
 from patrimonio_core.schemas import PeriodInput, RecurringRuleCreate, RecurringRuleUpdate
 from patrimonio_web_client.api import ApiClient, ApiDep, ApiRefusedError
 from patrimonio_web_client.forms import (
@@ -74,7 +75,7 @@ def create_rule(
     view: str = "list",
     account_id: int | None = None,
 ) -> HTMLResponse:
-    api.create_recurring_rule(
+    rule = api.create_recurring_rule(
         RecurringRuleCreate(
             kind=kind,
             description=description,
@@ -92,7 +93,9 @@ def create_rule(
     )
     if view == "statement" and account_id is not None:
         return render_statement(request, api, account_id)
-    return _render_list(request, api)
+    # The months before the current one are posted when the rule is created.
+    started = bool(rule.start_period and rule.start_period < current_period())
+    return _render_list(request, api, entries_changed=started)
 
 
 @router.get("/apply/modal", response_class=HTMLResponse)

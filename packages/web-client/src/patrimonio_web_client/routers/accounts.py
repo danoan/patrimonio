@@ -128,6 +128,8 @@ def account_detail(code: str, request: Request, api: ApiDep, locale: LocaleDep) 
         request,
         "pages/account_detail.html",
         {
+            "period": current_period(),
+            "fixed_expense_tag": api.settings().fixed_expense_tag,
             "account": account,
             "statement": statement.rows,
             "current_balance": statement.balance_cents,

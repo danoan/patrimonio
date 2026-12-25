@@ -156,6 +156,43 @@ document.body.addEventListener("htmx:afterRequest", (e) => {
   form.reset();
 });
 
+// Form of a new recurring rule (data-rule-form). Some fields are only for one kind of rule: those
+// of the other one are neither shown nor sent.
+function showFieldsOfKind(form) {
+  form.querySelectorAll("[data-for-kind]").forEach((field) => {
+    field.hidden = field.dataset.forKind !== form.elements.kind.value;
+    field.querySelector("input").disabled = field.hidden;
+  });
+}
+
+document.addEventListener("change", (e) => {
+  if (e.target.matches("[data-rule-form] [name=kind]")) showFieldsOfKind(e.target.form);
+});
+
+// Once added, the form is ready for another one. The event comes before the fields are reset.
+document.addEventListener("reset", (e) => {
+  if (!e.target.matches("[data-rule-form]")) return;
+  setTimeout(() => {
+    showFieldsOfKind(e.target);
+    e.target.querySelector("[data-tab]").click();
+  });
+});
+
+const openTab = (name) => document.querySelector(`[data-tab="${name}"]`)?.click();
+
+document.addEventListener("click", (e) => {
+  const next = e.target.closest("[data-open-tab]");
+  if (next) openTab(next.dataset.openTab);
+});
+
+// The browser can only point at a missing or wrong field if its tab is open. This event comes
+// once for each such field, in order: the first one decides.
+document.addEventListener("invalid", (e) => {
+  const form = e.target.closest("[data-rule-form]");
+  if (form?.querySelector(":invalid") !== e.target) return;
+  openTab(e.target.closest("[data-panel]").dataset.panel);
+}, true);
+
 // Tables that show a few rows at first, and more with the button in the last one (data-few-rows).
 // Those with category chips only show the rows of the chosen categories: any of them, or all if
 // none is chosen. The chips live outside the tables, and the limits here, so that both survive

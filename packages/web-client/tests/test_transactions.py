@@ -57,6 +57,7 @@ def test_get_transactions_page(client: TestClient, storage: Storage) -> None:
     tabs = re.findall(r'data-tab="([\w-]+)"', response.text)
     kinds = [f"{status}-{k}" for status in ("active", "finished") for k in ("fixed", "installment")]
     groups = [["entries", "recurring"], ["active", "finished"], ["list", "by-account"], kinds]
+    groups += [["rule-payment", "rule-schedule", "rule-details"]]
     assert sorted(tabs) == sorted(tab for group in groups for tab in group)
     assert 'href="/recurring"' not in response.text
 

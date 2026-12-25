@@ -440,6 +440,42 @@ input.num-input, input.plain-number {
 .field-grid .field { min-width: 0; }
 .field-grid .field--span2 { grid-column: span 2; }
 
+[hidden] { display: none !important; } /* whatever the display of its class */
+
+/* ── Forms that explain their fields ──────────────── */
+.form-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem 1.25rem; align-items: start; }
+.form-columns .field { min-width: 0; }
+.form-columns .field label { line-height: 1.25rem; }
+.field__hint { display: block; font-size: 0.75rem; line-height: 1.4; color: var(--ink-muted); }
+.info { cursor: help; color: var(--accent); line-height: 1; }
+[data-rule-form] .modal__actions { /* always in view, even in a low window */
+  position: sticky;
+  bottom: -1.25rem;
+  margin: 1rem -1.25rem -1.25rem;
+  padding: 0.85rem 1.25rem;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+.rule-form__tab { min-height: 18rem; } /* the dialog keeps its size from one tab to another */
+
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.25rem; }
+.choice {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.choice:has(:checked) { border-color: var(--accent); }
+.choice:has(:focus-visible) { outline: 2px solid var(--accent); }
+.choice__name { display: block; font-size: 0.875rem; font-weight: 600; }
+
+@media (max-width: 560px) {
+  .form-columns, .choices { grid-template-columns: 1fr; }
+}
+
 /* ── Fixed-expense tag marker ─────────────────────── */
 .tag-marker {
   display: inline-block;
