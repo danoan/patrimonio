@@ -79,7 +79,34 @@ function cancelEdit(input) {
 
 document.addEventListener("keydown", (e) => {
   const input = e.target.closest("[data-editable-input]");
-  if (input && e.key === "Escape") cancelEdit(input);
+  if (!input || e.key !== "Escape") return;
+  const cell = input.closest("td");
+  cancelEdit(input);
+  cell?.focus();
+});
+
+// Inline edit: with the keyboard, the arrows only move along a closed list, and Enter saves. With
+// the mouse, the option chosen is saved at once.
+document.addEventListener("keydown", (e) => {
+  if (!e.target.matches?.("select[data-editable-input]")) return;
+  e.target.dataset.keyboard = "1";
+  if (e.key === "Enter") e.preventDefault(); // some browsers would open the list
+});
+document.addEventListener("mousedown", (e) => {
+  delete e.target.closest?.("select[data-editable-input]")?.dataset.keyboard;
+});
+
+// Inline edit: once saved, the focus goes back to the cell, in the table that was loaded again.
+let editedCell = null;
+document.addEventListener("keyup", (e) => {
+  const input = e.key === "Enter" && e.target.closest?.("[data-editable-input]");
+  if (input) editedCell = input.closest("td")?.getAttribute("hx-get");
+});
+document.body.addEventListener("htmx:afterSettle", () => {
+  if (editedCell && document.activeElement === document.body) {
+    document.querySelector(`[hx-get="${CSS.escape(editedCell)}"]`)?.focus();
+  }
+  editedCell = null;
 });
 
 // Leaving a cell that was empty, and still is, changes nothing. In the capture phase, to run
@@ -455,3 +482,6 @@ document.body.addEventListener("htmx:responseError", (e) => {
 document.body.addEventListener("htmx:sendError", () => {
   notify(notification.dataset.unavailable, true);
 });
+
+// On phones the menu scrolls sideways: show where the current page is.
+document.querySelector(".sidebar__nav .active")?.scrollIntoView({ block: "nearest", inline: "center" });

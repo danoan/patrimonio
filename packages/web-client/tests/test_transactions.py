@@ -749,3 +749,38 @@ def test_known_categories_and_tags_are_suggested(client: TestClient, storage: St
         editor = client.get(f"/transactions/{txn.id}/field/{field}/edit").text
         assert f'list="{suggestions}"' in editor
     assert "list=" not in client.get(f"/transactions/{txn.id}/field/comment/edit").text
+
+
+@pytest.mark.integration
+def test_icons_of_an_entry_stand_out_only_in_use(client: TestClient, storage: Storage) -> None:
+    account = _seed_account(storage, "ICONS")
+    txn = Txn(date="2024-01-01", amount_cents=100, to_account=account.id)
+    txn = storage.txns.save(txn)
+
+    def in_use() -> list[str]:
+        pages = client.get(ALL_ENTRIES).text, client.get(f"/accounts/{account.code}").text
+        found = [re.findall(r'class="btn btn--ghost in-use"\s+title="([^"]+)"', p) for p in pages]
+        assert found[0] == found[1]
+        return found[0]
+
+    assert in_use() == []
+    client.post(f"/transactions/{txn.id}/notes", data={"text": "Ask the bank"})
+    assert in_use() == ["Notas"]
+    storage.txns.save(txn.model_copy(update={"needs_resolution": True}))
+    assert len(in_use()) == 2
+
+    notes = client.get(f"/transactions/{txn.id}/notes").text
+    assert notes.count('aria-label="Remover nota"') == 1
+    assert "Remover movimento" not in notes
+
+
+@pytest.mark.integration
+def test_cells_open_with_enter(client: TestClient, storage: Storage) -> None:
+    storage.txns.save(Txn(date="2024-01-01", amount_cents=100, comment="Lunch"))
+    row = client.get(ALL_ENTRIES).text.split("<tr data-row>")[1].split("</tr>")[0]
+    cells = re.findall(r"<td\s+class=\"editable-cell.*?>", row, re.DOTALL)
+    assert len(cells) == 7
+    for cell in cells:
+        assert "keyup[key=='Enter'&&target==this]" in cell
+        assert 'tabindex="0"' in cell
+        assert "data-label=" in cell  # its name where the header is not shown

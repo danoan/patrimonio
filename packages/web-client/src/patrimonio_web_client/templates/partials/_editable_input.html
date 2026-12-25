@@ -5,7 +5,7 @@
   data-editable-input
   data-original="{{ original }}"
   hx-patch="{{ patch_url }}"
-  hx-trigger="change, blur[this.dataset.cancelled!='1']"
+  hx-trigger="change[this.dataset.keyboard!='1'], keyup[key=='Enter'], blur[this.dataset.cancelled!='1']"
   hx-target="{{ target }}"
   hx-swap="outerHTML"
   autofocus

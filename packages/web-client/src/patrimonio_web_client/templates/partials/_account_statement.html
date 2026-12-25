@@ -1,5 +1,5 @@
 {% from "partials/_editable_cell.html" import editable_cell %}
-{% from "partials/_resolution_cell.html" import resolution_cell with context %}
+{% from "partials/_resolution_buttons.html" import resolution_buttons with context %}
 {% from "partials/_notes_badge.html" import notes_badge with context %}
 {% macro txn_edit_url(txn_id, field) -%}
 /transactions/{{ txn_id }}/field/{{ field }}/edit?view=statement&account_id={{ account_id }}
@@ -30,14 +30,12 @@
         <th class="num">{{ t('account_statement.col_out') }}</th>
         <th class="num">{{ t('common.table.balance') }}</th>
         <th></th>
-        <th></th>
-        <th></th>
       </tr>
     </thead>
     <tbody>
       {% for row in statement %}
       <tr>
-        {{ editable_cell(txn_edit_url(row.txn.id, "date"), row.txn.date) }}
+        {{ editable_cell(txn_edit_url(row.txn.id, "date"), row.txn.date, "nowrap") }}
         {{ editable_cell(txn_edit_url(row.txn.id, "comment"), row.txn.comment or "—") }}
         {{ editable_cell(txn_edit_url(row.txn.id, "category"), row.txn.category or "—") }}
         {{ editable_cell(txn_edit_url(row.txn.id, "tags"), row.txn.tags or "—") }}
@@ -54,9 +52,10 @@
         <td class="num {% if row.running_balance >= 0 %}pos{% else %}neg{% endif %}">
           {{ row.running_balance | eur }}
         </td>
-        {{ resolution_cell(row.txn, toggle_url(row.txn.id, "false" if row.txn.needs_resolution else "true"), resolve_edit_url(row.txn.id), "#account-statement") }}
-        <td>{{ notes_badge(row.txn.id, note_counts.get(row.txn.id, 0), notes_open_url(row.txn.id)) }}</td>
         <td>
+          <div class="row-actions">
+          {{ resolution_buttons(row.txn, toggle_url(row.txn.id, "false" if row.txn.needs_resolution else "true"), resolve_edit_url(row.txn.id), "#account-statement") }}
+          {{ notes_badge(row.txn.id, note_counts.get(row.txn.id, 0), notes_open_url(row.txn.id)) }}
           <button
             type="button"
             class="btn btn--ghost"
@@ -68,11 +67,12 @@
             hx-swap="outerHTML"
             hx-confirm="{{ t('common.confirm_remove_txn') }}"
           >🗑</button>
+          </div>
         </td>
       </tr>
       {% else %}
       <tr>
-        <td colspan="10" style="color:var(--ink-muted);text-align:center;padding:2rem">
+        <td colspan="8" style="color:var(--ink-muted);text-align:center;padding:2rem">
           {{ t('account_statement.no_movements') }}
         </td>
       </tr>

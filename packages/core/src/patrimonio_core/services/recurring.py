@@ -259,6 +259,7 @@ def overview(period: str, storage: Storage) -> RecurringOverview:
         active_rules=active,
         finished_rules=finished,
         pending_ids=[r.id for r in pending_for_period(period, storage)],
+        handled={e.rule_id: e.status for e in storage.recurring_events.for_period(period)},
         progress={r.id: installment_progress(r.id, storage) for r in active + finished},
         account_groups=_group_by_account(active),
     )

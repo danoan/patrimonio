@@ -269,6 +269,7 @@ class RecurringOverview(BaseModel):
     active_rules: list[RecurringRule]
     finished_rules: list[RecurringRule]
     pending_ids: list[int]  # rules with no event yet for `period`
+    handled: dict[int, str]  # rule_id → "posted" or "skipped", for `period`
     progress: dict[int, tuple[int, int]]  # rule_id → (posted, total installments)
     account_groups: list[AccountNetGroup]
 

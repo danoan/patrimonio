@@ -188,6 +188,23 @@ tr:hover td { background: var(--paper); }
 .editable-input { width: 100%; padding: 0.2rem 0.4rem; font-size: inherit; }
 .editable-error { color: var(--neg); font-size: 0.75rem; margin-top: 0.25rem; }
 
+/* ── Icons of a row: shown when pointed at, or in use  */
+.row-actions { display: flex; justify-content: flex-end; align-items: center; gap: 0.15rem; white-space: nowrap; }
+.row-actions .btn--primary, .row-actions .btn--secondary { font-size: 0.75rem; padding: 0.25rem 0.6rem; margin-right: 0.2rem; }
+.row-actions .btn--ghost { padding: 0.2rem 0.3rem; }
+.row-actions .btn--ghost:not(.in-use) { opacity: 0.45; }
+@media (hover: hover) {
+  tbody tr:not([data-new-row]) .row-actions .btn--ghost:not(.in-use) { opacity: 0; }
+}
+tbody tr:hover .row-actions .btn--ghost.btn--ghost.btn--ghost,
+tbody tr:has(:focus-visible) .row-actions .btn--ghost.btn--ghost.btn--ghost,
+[data-new-row] .row-actions .btn--ghost.btn--ghost { opacity: 1; }
+.row-actions .in-use { color: var(--tier-deferred); }
+
+.rule-status { font-size: 0.8rem; color: var(--ink-muted); white-space: nowrap; }
+.rule-status--pending { color: var(--tier-deferred); }
+.rule-status--posted { color: var(--pos); }
+
 /* ── Row to add an entry to a table ──────────────── */
 .new-row__open { padding: 0; }
 .new-row__open .btn { display: block; width: 100%; padding: 0.75rem; text-align: center; }
@@ -556,6 +573,8 @@ input.num-input, input.plain-number {
 /* ── Section headers ─────────────────────────────── */
 .section-header {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 0.75rem;
@@ -569,17 +588,54 @@ input.num-input, input.plain-number {
 
 /* ── Responsive ──────────────────────────────────── */
 @media (max-width: 768px) {
+  body { flex-direction: column; }
   .sidebar {
     width: 100%;
     position: static;
-    height: auto;
-    flex-direction: row;
-    padding: 0.75rem 1rem;
-    overflow-x: auto;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1rem 0;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
   }
-  .sidebar__nav { display: flex; flex-direction: row; }
-  .sidebar__nav a { padding: 0.4rem 0.75rem; white-space: nowrap; }
-  .main { margin-left: 0; padding: 1rem; }
+  .sidebar__logo, .sidebar__locale { padding: 0; margin: 0; border: none; }
+  .sidebar__nav { display: flex; order: 1; flex: 1 0 100%; min-width: 0; overflow-x: auto; margin-top: 0.5rem; }
+  .sidebar__nav a { padding: 0.5rem 0.75rem; white-space: nowrap; }
+  .sidebar__nav a.active { border-right: none; border-bottom: 2px solid var(--accent); }
+  .main { margin-left: 0; padding: 1rem; width: 100%; min-width: 0; }
+  .tab-bar { flex-wrap: wrap; }
+  .entry-filters select { flex: 1 1 9rem; min-width: 0; }
+  .entry-filters [type="search"] { flex-basis: 100%; }
+}
+
+/* A table of entries becomes a list of cards. */
+@media (max-width: 600px) {
+  .cards, .cards tbody { display: block; }
+  .cards thead { display: none; }
+  .cards tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.75rem;
+    padding: 0.65rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .cards td { padding: 0; border: none; }
+  .cards td[colspan] { flex: 1 0 100%; }
+  .cards [data-row] td { font-size: 0.8rem; color: var(--ink-muted); }
+  .cards [data-row] td:nth-child(2) { order: -2; flex: 1 1 60%; font-size: 0.95rem; color: var(--ink); }
+  .cards [data-row] td.num { order: -1; font-size: 0.9rem; }
+  .cards [data-row] td.pos { color: var(--pos); }
+  .cards [data-row] td.neg { color: var(--neg); }
+  .cards [data-row] td:last-child { margin-left: auto; }
+  .cards [data-row] td:is(:nth-child(5), :nth-child(6))::before { content: attr(data-label) " "; opacity: 0.7; }
+  .cards [data-row] td.empty { font-size: 0; }
+  .cards [data-row] td.empty::before { content: "+ " attr(data-label); font-size: 0.75rem; opacity: 0.7; }
+  .cards [data-row] td:has(.editable-input) { flex: 1 0 100%; }
+  .cards .editable-input { font-size: 1rem; padding: 0.4rem 0.65rem; }
+  .cards [data-new-row] td { flex: 1 0 100%; }
+  .cards [data-new-row] td::before { content: attr(data-label); font-size: 0.75rem; color: var(--ink-muted); }
 }
 
 @media (prefers-reduced-motion: reduce) {

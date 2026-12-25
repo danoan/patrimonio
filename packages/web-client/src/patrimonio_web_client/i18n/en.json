@@ -77,9 +77,9 @@
     "checking": "Checking Account",
     "savings": "Savings",
     "variable": "Variable",
-    "checking_description": "For everyday money: salary comes in, bills go out. The balance is calculated from the transactions, and is left out of the net worth.",
-    "savings_description": "For money set aside whose value does not follow the market, such as a Livret A. The balance is calculated from the transactions, and counts toward the net worth.",
-    "variable_description": "For investments whose value follows the market, such as an assurance-vie. Record the value each month in the page of the account: the latest one is its balance, and counts toward the net worth. Until then, the balance is calculated from the transactions."
+    "checking_description": "For everyday money: salary comes in, bills go out. The balance is calculated from the entries, and is left out of the net worth.",
+    "savings_description": "For money set aside whose value does not follow the market, such as a Livret A. The balance is calculated from the entries, and counts toward the net worth.",
+    "variable_description": "For investments whose value follows the market, such as an assurance-vie. Record the value each month in the page of the account: the latest one is its balance, and counts toward the net worth. Until then, the balance is calculated from the entries."
   },
   "recurring_kind": {
     "fixed": "Fixed",
@@ -149,7 +149,7 @@
     "tier_hint": "How soon the money can be used.",
     "type_hint": "Changing it moves the account to another tab. Checking accounts are left out of the net worth: money only passes through them.",
     "opening_date_hint": "The account counts from this month on.",
-    "opening_balance_hint": "What was in the account on its opening date, before any transaction recorded here.",
+    "opening_balance_hint": "What was in the account on its opening date, before any entry recorded here.",
     "balance_hint": "Calculated: opening balance + money in − money out, or the latest monthly valuation, if there is one."
   },
   "account_detail": {
@@ -157,8 +157,8 @@
     "current_balance": "Current balance",
     "opening_balance": "Opening balance",
     "statement": "Statement",
-    "add_txn_button": "+ Transaction",
-    "add_txn_modal_title": "Add transaction",
+    "add_txn_button": "+ Entry",
+    "add_txn_modal_title": "Add entry",
     "tab_once": "One-time",
     "tab_recurring": "Recurring",
     "valuations_section": "Monthly valuation",
@@ -323,14 +323,14 @@
   "account_statement": {
     "col_in": "In",
     "col_out": "Out",
-    "no_movements": "No transactions."
+    "no_movements": "No entries."
   },
   "expenses": {
-    "hint": "Expenses derived from categorized transactions will appear here."
+    "hint": "Expenses derived from categorized entries will appear here."
   },
   "ledger": {
     "pending_heading": "To resolve",
-    "regular_heading": "Transactions",
+    "regular_heading": "Entries",
     "pending_hint": "Entries tracked until something else happens, such as money lent that has to come back. They count in the balances like any other.",
     "no_entries_in_dates": "No entries in these dates.",
     "account_required": "An entry needs at least one account. To swap them, choose the other one first.",
@@ -356,8 +356,7 @@
     "col_status": "Status",
     "continuous": "ongoing",
     "remaining": "{count} remaining",
-    "status_pending": "pending",
-    "status_ok": "ok",
+    "status_pending": "Pending",
     "no_active_rules": "No active rules.",
     "rule_count": "{count} rule(s)",
     "config_modal_title": "Rule settings",
@@ -376,7 +375,11 @@
     "col_end": "End",
     "finish_tooltip": "Finish this rule",
     "confirm_finish": "Finish \"{name}\" in {period}? No more entries will be created for it, and this cannot be undone.",
-    "confirm_finish_pending": "Finish \"{name}\" in {period}? The entry of this month was not posted and will not be: if it was paid, cancel and post it first. This cannot be undone."
+    "confirm_finish_pending": "Finish \"{name}\" in {period}? The entry of this month was not posted and will not be: if it was paid, cancel and post it first. This cannot be undone.",
+    "status_posted": "Posted",
+    "status_skipped": "Skipped",
+    "status_starts": "Starts in {period}",
+    "status_finished": "Finished"
   },
   "usd_events": {
     "col_fx": "Rate",
@@ -388,14 +391,14 @@
   "resolution": {
     "pending_label": "To resolve",
     "resolved_label": "Resolved",
-    "modal_title": "Resolve transaction",
-    "pair_label": "Matching transaction",
-    "pair_placeholder": "Search transactions...",
-    "pair_no_results": "No transactions found.",
+    "modal_title": "Resolve entry",
+    "pair_label": "Matching entry",
+    "pair_placeholder": "Search entries...",
+    "pair_no_results": "No entries found.",
     "note_label": "Resolution note",
     "resolve_button": "Resolve",
     "unresolve_button": "Undo resolution",
-    "error_required": "Provide the matching transaction or a note",
+    "error_required": "Provide the matching entry or a note",
     "flag_tooltip": "Flag for tracking"
   },
   "txn_notes": {
@@ -405,7 +408,8 @@
     "add_label": "New note",
     "add_placeholder": "Write a note...",
     "add_button": "Add note",
-    "delete_confirm": "Remove this note?"
+    "delete_confirm": "Remove this note?",
+    "remove": "Remove note"
   },
   "rule_form": {
     "tab_payment": "Payment",

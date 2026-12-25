@@ -49,7 +49,7 @@
 
   {# Outside the list, so that what is chosen here stays when the list is loaded again. #}
   <div data-panel="active">
-    <div style="display:flex;align-items:center;margin-bottom:1.25rem">
+    <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-bottom:1.25rem">
       <div data-panel="list">{{ kind_tabs("active") }}</div>
       <div data-tab-group style="display:flex;align-items:center;gap:0.5rem;margin-left:auto">
         <span class="chip-bar__label">{{ t('recurring_list.group_by_label') }}</span>

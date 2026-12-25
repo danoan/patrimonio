@@ -1,6 +1,6 @@
 """What the tab of recurring rules shows."""
 
-from patrimonio_core.models import RecurringRule
+from patrimonio_core.models import RecurringOverview, RecurringRule
 from patrimonio_web_client.api import ApiClient
 
 _KINDS = ("fixed", "installment")
@@ -21,11 +21,21 @@ def rules_context(api: ApiClient) -> dict[str, object]:
         "pending": overview.pending_ids,
         "pending_ids": overview.pending_ids,
         "period": overview.period,
+        "statuses": {rule.id: _status(rule, overview) for rule in active + overview.finished_rules},
         "progress": overview.progress,
-        "account_codes": {a.id: a.code for a in api.accounts(active_only=False)},
+        "account_names": {a.id: a.name for a in api.accounts(active_only=False)},
         "account_groups": overview.account_groups,
         "fixed_expense_tag": api.settings().fixed_expense_tag,
     }
+
+
+def _status(rule: RecurringRule, overview: RecurringOverview) -> str:
+    """Of the current month, as in the keys `recurring_list.status_*`."""
+    if rule.id in overview.pending_ids:
+        return "pending"
+    if rule.id in overview.handled:
+        return overview.handled[rule.id]
+    return "starts" if (rule.start_period or "") > overview.period else "finished"
 
 
 def _by_kind(rules: list[RecurringRule]) -> dict[str, list[RecurringRule]]:

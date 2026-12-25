@@ -176,9 +176,9 @@ def _editor(rule: RecurringRule, field: str, accounts: list[Account], locale: st
     elif field in ("from_account", "to_account"):
         account_id = getattr(rule, field)
         value = str(account_id or "")
-        original = {a.id: a.code for a in accounts}.get(account_id, "—")
+        original = {a.id: a.name for a in accounts}.get(account_id, "—")
         options = [("", translate(locale, "common.placeholder.external"))]
-        options += [(str(a.id), a.code) for a in accounts]
+        options += [(str(a.id), a.name) for a in accounts]
     else:
         value = str(getattr(rule, field) or "")
         original = value or "—"

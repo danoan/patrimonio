@@ -35,8 +35,8 @@
       "external": "— externo —"
     },
     "close": "Fechar",
-    "remove_txn": "Remover lançamento",
-    "confirm_remove_txn": "Remover este lançamento?",
+    "remove_txn": "Remover movimento",
+    "confirm_remove_txn": "Remover este movimento?",
     "remove_rule": "Remover regra",
     "remove_valuation": "Remover avaliação",
     "confirm_remove_valuation": "Remover esta avaliação?",
@@ -77,9 +77,9 @@
     "checking": "Conta corrente",
     "savings": "Poupança",
     "variable": "Variável",
-    "checking_description": "Para o dinheiro do dia a dia: o salário entra, as contas saem. O saldo é calculado a partir dos lançamentos e fica fora do patrimônio.",
-    "savings_description": "Para dinheiro guardado cujo valor não acompanha o mercado, como um Livret A. O saldo é calculado a partir dos lançamentos e conta no patrimônio.",
-    "variable_description": "Para investimentos cujo valor acompanha o mercado, como uma assurance-vie. Registre o valor a cada mês na página da conta: o último é o saldo dela e conta no patrimônio. Até lá, o saldo é calculado a partir dos lançamentos."
+    "checking_description": "Para o dinheiro do dia a dia: o salário entra, as contas saem. O saldo é calculado a partir dos movimentos e fica fora do patrimônio.",
+    "savings_description": "Para dinheiro guardado cujo valor não acompanha o mercado, como um Livret A. O saldo é calculado a partir dos movimentos e conta no patrimônio.",
+    "variable_description": "Para investimentos cujo valor acompanha o mercado, como uma assurance-vie. Registre o valor a cada mês na página da conta: o último é o saldo dela e conta no patrimônio. Até lá, o saldo é calculado a partir dos movimentos."
   },
   "recurring_kind": {
     "fixed": "Fixo",
@@ -100,10 +100,10 @@
     "page_title": "Visão geral — Patrimônio",
     "heading": "Visão geral",
     "monthly_evolution": "Evolução mensal",
-    "history_available_after": "Histórico disponível após lançamentos",
-    "recent_txns": "Últimos lançamentos",
+    "history_available_after": "Histórico disponível após movimentos",
+    "recent_txns": "Últimos movimentos",
     "view_all": "Ver todos →",
-    "no_txns_yet": "Nenhum lançamento ainda.",
+    "no_txns_yet": "Nenhum movimento ainda.",
     "chart_aria": "Evolução do patrimônio"
   },
   "transactions": {
@@ -149,7 +149,7 @@
     "tier_hint": "Em quanto tempo o dinheiro pode ser usado.",
     "type_hint": "Mudar o tipo leva a conta para outra aba. Contas correntes ficam fora do patrimônio: o dinheiro só passa por elas.",
     "opening_date_hint": "A conta é considerada a partir deste mês.",
-    "opening_balance_hint": "O que havia na conta na data inicial, antes dos lançamentos registrados aqui.",
+    "opening_balance_hint": "O que havia na conta na data inicial, antes dos movimentos registrados aqui.",
     "balance_hint": "Calculado: saldo inicial + entradas − saídas, ou a última avaliação mensal, se houver."
   },
   "account_detail": {
@@ -225,7 +225,7 @@
     "person_net_hint": "Rendimento líquido (líquido antes de impostos − IR), antes da divisão das despesas fixas.",
     "pct_of_total": "{pct} do total",
     "joint_income": "Rendimento conjunto",
-    "fixed_costs_hint": "Soma dos lançamentos no intervalo selecionado com a tag de despesas fixas configurada em Configurações.",
+    "fixed_costs_hint": "Soma dos movimentos no intervalo selecionado com a tag de despesas fixas configurada em Configurações.",
     "pct_of_joint_income": "{pct} do rendimento conjunto",
     "col_person": "Pessoa",
     "col_contribution": "Contribuição",
@@ -333,7 +333,7 @@
     "regular_heading": "Movimentos",
     "pending_hint": "Movimentos acompanhados até que algo aconteça, como um dinheiro emprestado que deve voltar. Contam nos saldos como qualquer outro.",
     "no_entries_in_dates": "Nenhum movimento nessas datas.",
-    "account_required": "Um lançamento precisa de pelo menos uma conta. Para trocá-las, escolha a outra primeiro.",
+    "account_required": "Um movimento precisa de pelo menos uma conta. Para trocá-las, escolha a outra primeiro.",
     "search_placeholder": "Buscar descrição, categoria ou tags",
     "all_categories": "Todas as categorias",
     "all_accounts": "Todas as contas",
@@ -356,8 +356,7 @@
     "col_status": "Estado",
     "continuous": "contínuo",
     "remaining": "{count} restante(s)",
-    "status_pending": "pendente",
-    "status_ok": "ok",
+    "status_pending": "Pendente",
     "no_active_rules": "Nenhuma regra ativa.",
     "rule_count": "{count} regra(s)",
     "config_modal_title": "Configurações da regra",
@@ -375,8 +374,12 @@
     "no_rules_of_kind": "Nenhuma regra aqui.",
     "col_end": "Fim",
     "finish_tooltip": "Terminar esta regra",
-    "confirm_finish": "Terminar \"{name}\" em {period}? Nenhum outro lançamento será criado, e isto não pode ser desfeito.",
-    "confirm_finish_pending": "Terminar \"{name}\" em {period}? O lançamento deste mês não foi feito e não será: se já foi pago, cancele e lance-o antes. Isto não pode ser desfeito."
+    "confirm_finish": "Terminar \"{name}\" em {period}? Nenhum outro movimento será criado, e isto não pode ser desfeito.",
+    "confirm_finish_pending": "Terminar \"{name}\" em {period}? O movimento deste mês não foi lançado e não será: se já foi pago, cancele e lance-o antes. Isto não pode ser desfeito.",
+    "status_posted": "Lançada",
+    "status_skipped": "Pulada",
+    "status_starts": "Começa em {period}",
+    "status_finished": "Terminada"
   },
   "usd_events": {
     "col_fx": "Taxa",
@@ -388,14 +391,14 @@
   "resolution": {
     "pending_label": "A resolver",
     "resolved_label": "Resolvido",
-    "modal_title": "Resolver lançamento",
-    "pair_label": "Lançamento correspondente",
-    "pair_placeholder": "Buscar lançamento...",
-    "pair_no_results": "Nenhum lançamento encontrado.",
+    "modal_title": "Resolver movimento",
+    "pair_label": "Movimento correspondente",
+    "pair_placeholder": "Buscar movimento...",
+    "pair_no_results": "Nenhum movimento encontrado.",
     "note_label": "Nota de resolução",
     "resolve_button": "Resolver",
     "unresolve_button": "Desfazer resolução",
-    "error_required": "Informe o lançamento correspondente ou uma nota",
+    "error_required": "Informe o movimento correspondente ou uma nota",
     "flag_tooltip": "Marcar para acompanhar"
   },
   "txn_notes": {
@@ -405,7 +408,8 @@
     "add_label": "Nova nota",
     "add_placeholder": "Escreva uma nota...",
     "add_button": "Adicionar nota",
-    "delete_confirm": "Remover esta nota?"
+    "delete_confirm": "Remover esta nota?",
+    "remove": "Remover nota"
   },
   "rule_form": {
     "tab_payment": "Pagamento",
@@ -416,38 +420,38 @@
     "kind_fixed": "Repete todo mês até você terminar: aluguel, salário, assinaturas.",
     "kind_installment": "Termina sozinha depois da última parcela: uma compra, um empréstimo.",
     "description_example": "ex: Aluguel",
-    "description_hint": "A descrição de cada lançamento criado.",
+    "description_hint": "A descrição de cada movimento criado.",
     "amount_hint": "De cada mês. Para parcelas, o de uma só, não o total.",
-    "amount_tip": "Sempre positivo: as contas abaixo dizem se o dinheiro entra ou sai. Se você mudar depois, os lançamentos já criados ficam com o valor antigo.",
+    "amount_tip": "Sempre positivo: as contas abaixo dizem se o dinheiro entra ou sai. Se você mudar depois, os movimentos já criados ficam com o valor antigo.",
     "from_hint": "De onde o dinheiro sai. Externo se você recebe de alguém.",
     "to_hint": "Para onde o dinheiro vai. Externo se você paga a alguém.",
     "accounts_tip": "Externo é quem está fora das suas contas, como um empregador ou uma loja. Se você escolher duas das suas contas, é uma transferência entre elas.",
     "day_label": "Dia do mês",
-    "day_hint": "De 1 a 28: a data dos lançamentos.",
-    "day_tip": "Até 28, para existir em todos os meses. O lançamento não é criado sozinho nesse dia: a regra fica pendente desde o dia 1 até você lançar ou pular.",
+    "day_hint": "De 1 a 28: a data dos movimentos.",
+    "day_tip": "Até 28, para existir em todos os meses. O movimento não é criado sozinho nesse dia: a regra fica pendente desde o dia 1 até você lançar ou pular.",
     "start_label": "Primeiro mês",
-    "start_hint": "Se já passou, os lançamentos dos meses anteriores a este são criados na hora.",
+    "start_hint": "Se já passou, os movimentos dos meses anteriores a este são criados na hora.",
     "start_tip": "O mês atual não é criado: fica pendente até você lançar. Se você deixar vazio, a regra vale a partir de agora, sem início na lista.",
     "end_label": "Último mês (opcional)",
     "end_hint": "Deixe vazio se não souber: você pode terminar a regra depois.",
     "installments_label": "Número de parcelas",
     "installments_hint": "No total, contando as já pagas se o primeiro mês já passou.",
     "installments_tip": "O último mês é calculado a partir do primeiro. A regra termina sozinha depois da última.",
-    "details_intro": "Tudo opcional. Ajuda a encontrar e agrupar os seus lançamentos.",
+    "details_intro": "Tudo opcional. Ajuda a encontrar e agrupar os seus movimentos.",
     "category_example": "ex: Moradia",
-    "category_hint": "Copiada para cada lançamento. A lista de regras pode ser filtrada por ela.",
-    "tags_hint": "Separadas por vírgulas e copiadas para cada lançamento.",
-    "tags_hint_fixed": "Separadas por vírgulas e copiadas para cada lançamento. Com “{tag}”, conta como despesa fixa na divisão.",
+    "category_hint": "Copiada para cada movimento. A lista de regras pode ser filtrada por ela.",
+    "tags_hint": "Separadas por vírgulas e copiadas para cada movimento.",
+    "tags_hint_fixed": "Separadas por vírgulas e copiadas para cada movimento. Com “{tag}”, conta como despesa fixa na divisão.",
     "tags_tip": "A tag das despesas fixas, que a divisão reparte entre vocês dois, é escolhida nas configurações.",
-    "notes_hint": "Só para esta regra: não é copiada para os lançamentos. Fica nas configurações dela (⚙️)."
+    "notes_hint": "Só para esta regra: não é copiada para os movimentos. Fica nas configurações dela (⚙️)."
   },
   "delete_rule": {
     "title": "Remover \"{name}\"",
-    "question": "O que fazer com os lançamentos que ela já criou?",
+    "question": "O que fazer com os movimentos que ela já criou?",
     "rule_only": "Remover só a regra",
-    "with_entries": "Remover regra e lançamentos",
-    "rule_only_hint": "Só a regra: os lançamentos ficam, e os saldos não mudam.",
-    "with_entries_hint": "Regra e lançamentos: eles saem de todos os meses, e os saldos mudam. Isto não pode ser desfeito."
+    "with_entries": "Remover regra e movimentos",
+    "rule_only_hint": "Só a regra: os movimentos ficam, e os saldos não mudam.",
+    "with_entries_hint": "Regra e movimentos: eles saem de todos os meses, e os saldos mudam. Isto não pode ser desfeito."
   },
   "posting": {
     "title": "Lançar regras recorrentes",

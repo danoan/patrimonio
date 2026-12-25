@@ -34,15 +34,15 @@
       <tr data-row data-category="{{ rule.category or '' }}">
         {{ editable_cell(rule_edit_url(rule.id, "description"), description_cell(rule), safe=True) }}
         {{ editable_cell(rule_edit_url(rule.id, "category"), rule.category or "—") }}
-        {{ editable_cell(rule_edit_url(rule.id, "from_account"), account_codes.get(rule.from_account, "—")) }}
-        {{ editable_cell(rule_edit_url(rule.id, "to_account"), account_codes.get(rule.to_account, "—")) }}
+        {{ editable_cell(rule_edit_url(rule.id, "from_account"), account_names.get(rule.from_account, "—")) }}
+        {{ editable_cell(rule_edit_url(rule.id, "to_account"), account_names.get(rule.to_account, "—")) }}
         {{ editable_cell(rule_edit_url(rule.id, "amount_cents"), rule.amount_cents | eur, "num") }}
         {% if kind == "fixed" %}
-        <td style="font-size:0.8rem;color:var(--ink-muted)"{% if rule.end_period and status == 'active' %} title="{{ rule.start_period or '—' }} → {{ rule.end_period }}"{% endif %}>{{ rule.start_period or "—" }}</td>
-        {% if status == "finished" %}<td style="font-size:0.8rem;color:var(--ink-muted)">{{ rule.end_period or "—" }}</td>{% endif %}
+        <td class="nowrap" style="font-size:0.8rem;color:var(--ink-muted)"{% if rule.end_period and status == 'active' %} title="{{ rule.start_period or '—' }} → {{ rule.end_period }}"{% endif %}>{{ rule.start_period or "—" }}</td>
+        {% if status == "finished" %}<td class="nowrap" style="font-size:0.8rem;color:var(--ink-muted)">{{ rule.end_period or "—" }}</td>{% endif %}
         {% else %}
         {{ editable_cell(rule_edit_url(rule.id, "day_of_month"), rule.day_of_month) }}
-        <td style="font-size:0.8rem;color:var(--ink-muted)">
+        <td class="nowrap" style="font-size:0.8rem;color:var(--ink-muted)">
           {{ rule.start_period or "—" }} &rarr; {{ rule.end_period or t('recurring_list.continuous') }}
         </td>
         <td>
@@ -55,14 +55,11 @@
         </td>
         {% endif %}
         <td>
-          {% if rule.id in pending_ids %}
-          <span style="color:var(--tier-deferred);font-size:0.8rem">{{ t('recurring_list.status_pending') }}</span>
-          {% else %}
-          <span style="color:var(--pos);font-size:0.8rem">{{ t('recurring_list.status_ok') }}</span>
-          {% endif %}
+          {% set rule_status = statuses[rule.id] %}
+          <span class="rule-status rule-status--{{ rule_status }}">{{ t('recurring_list.status_' ~ rule_status, period=rule.start_period) }}</span>
         </td>
         <td>
-          <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:nowrap">
+          <div class="row-actions">
           {% if rule.id in pending_ids %}
           <form hx-post="/recurring/{{ rule.id }}/post" hx-target="#recurring-list" hx-swap="outerHTML">
             <input type="hidden" name="period" value="{{ period }}">
@@ -75,8 +72,7 @@
           {% endif %}
           <button
             type="button"
-            class="btn btn--ghost"
-            style="{% if rule.notes or rule.tags %}color:var(--accent){% endif %}"
+            class="btn btn--ghost{{ ' in-use' if rule.notes or rule.tags }}"
             title="{{ t('recurring_list.config_tooltip') }}"
             aria-label="{{ t('recurring_list.config_tooltip') }}"
             hx-get="/recurring/{{ rule.id }}/config/edit"
@@ -136,7 +132,7 @@
       {% for group in account_groups %}
       <details class="account-group">
         <summary class="account-group__summary">
-          <span class="account-group__name">{{ account_codes.get(group.account, t('common.placeholder.external')) }}</span>
+          <span class="account-group__name">{{ account_names.get(group.account, t('common.placeholder.external')) }}</span>
           <span class="account-group__count">{{ t('recurring_list.rule_count', count=group.flows|length) }}</span>
           <span class="account-group__total num {{ 'pos' if group.total_cents >= 0 else 'neg' }}">{{ group.total_cents | eur }}</span>
         </summary>

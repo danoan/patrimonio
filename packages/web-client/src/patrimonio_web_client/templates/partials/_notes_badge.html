@@ -2,8 +2,7 @@
 <span id="txn-notes-badge-{{ txn_id }}"{% if oob %} hx-swap-oob="true"{% endif %}>
   <button
     type="button"
-    class="btn btn--ghost"
-    style="{% if count %}color:var(--tier-deferred){% endif %}"
+    class="btn btn--ghost{{ ' in-use' if count }}"
     title="{{ t('txn_notes.badge_tooltip') }}"
     aria-label="{{ t('txn_notes.badge_tooltip') }}"
     hx-get="{{ open_url }}"

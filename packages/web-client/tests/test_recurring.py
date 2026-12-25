@@ -625,9 +625,9 @@ def test_finishing_a_fixed_rule(client: TestClient, storage: Storage) -> None:
     url = f"/recurring/{rule_id}/finish"
     period = current_period()
     assert f'hx-post="{url}"' in _tables(page)["active-fixed"]
-    assert "não foi feito" in page  # the confirmation says that this month will be left out
+    assert "não foi lançado" in page  # the confirmation says that this month will be left out
     page = client.post(f"/recurring/{rule_id}/post", data={"period": period}).text
-    assert "não foi feito" not in page
+    assert "não foi lançado" not in page
 
     tables = _tables(client.post(url).text)
     assert "Gym" not in tables["active-fixed"]
@@ -710,3 +710,42 @@ def test_removing_a_rule_asks_once_with_every_choice(client: TestClient, storage
         f"{url}?delete_txns=true",
     ]
     assert client.get("/recurring/9999/delete").status_code == 404
+
+
+@pytest.mark.integration
+def test_status_and_accounts_of_the_rules(client: TestClient, storage: Storage) -> None:
+    account = Account(
+        code="ACC1", name="Joint account", tier="immediate", opening_date="2024-01-01"
+    )
+    account = storage.accounts.save(account)
+    period, following = current_period(), shift_period(current_period(), 1)
+    rule = {"kind": "fixed", "from_account": account.id, "amount_str": "10"}
+    for name in ("Pending", "Posted", "Skipped", "Later", "Ended"):
+        start = {"Later": following}.get(name, "")
+        client.post("/recurring", data=rule | {"description": name, "start_period": start})
+    ids = {saved.description: saved.id for saved in storage.recurring_rules.all()}
+    client.post(f"/recurring/{ids['Posted']}/post", data={"period": period})
+    client.post(f"/recurring/{ids['Skipped']}/skip", data={"period": period})
+    ended = storage.recurring_rules.get(ids["Ended"])
+    assert ended
+    last = shift_period(period, -1)
+    storage.recurring_rules.save(ended.model_copy(update={"end_period": last}))
+
+    page = client.get("/transactions").text.split('id="recurring-list"')[1]
+    rows = {name: page.split(f"{name}</td>")[1].split("</tr>")[0] for name in ids}
+    statuses = {
+        name: re.findall(r'class="rule-status rule-status--(\w+)">([^<]+)<', row)[0]
+        for name, row in rows.items()
+    }
+    assert statuses == {
+        "Pending": ("pending", "Pendente"),
+        "Posted": ("posted", "Lançada"),
+        "Skipped": ("skipped", "Pulada"),
+        "Later": ("starts", f"Começa em {following}"),
+        "Ended": ("finished", "Terminada"),
+    }
+    assert all("Joint account</td>" in row for row in rows.values())
+    assert "ACC1" not in page
+    editor = client.get(f"/recurring/{ids['Posted']}/field/from_account/edit").text
+    assert ">Joint account</option>" in editor
+    assert 'data-original="Joint account"' in editor

@@ -1,5 +1,5 @@
 {% from "partials/_editable_cell.html" import editable_cell %}
-{% from "partials/_resolution_cell.html" import resolution_cell with context %}
+{% from "partials/_resolution_buttons.html" import resolution_buttons with context %}
 {% from "partials/_notes_badge.html" import notes_badge with context %}
 {% from "partials/_date_buttons.html" import date_buttons with context %}
 {% from "partials/_more_row.html" import load_more_row, more_row with context %}
@@ -9,27 +9,29 @@
 {%- endmacro %}
 {% macro txn_row(txn) %}
 <tr data-row>
-  {{ editable_cell(txn_url(txn.id, "/field/date/edit"), txn.date, "nowrap") }}
-  {{ editable_cell(txn_url(txn.id, "/field/comment/edit"), txn.comment or "—") }}
-  {{ editable_cell(txn_url(txn.id, "/field/category/edit"), txn.category or "—") }}
-  {{ editable_cell(txn_url(txn.id, "/field/tags/edit"), txn.tags or "—") }}
-  {{ editable_cell(txn_url(txn.id, "/field/from_account/edit"), account_names.get(txn.from_account, "—")) }}
-  {{ editable_cell(txn_url(txn.id, "/field/to_account/edit"), account_names.get(txn.to_account, "—")) }}
-  {{ editable_cell(txn_url(txn.id, "/field/amount_cents/edit"), txn | signed_eur, "num nowrap " ~ {"in": "pos", "out": "neg"}.get(flow_of(txn), "")) }}
-  {{ resolution_cell(txn, txn_url(txn.id, "/needs-resolution") ~ "&needs_resolution=" ~ ("false" if txn.needs_resolution else "true"), txn_url(txn.id, "/resolve/edit"), "#ledger") }}
-  <td>{{ notes_badge(txn.id, note_counts.get(txn.id, 0), txn_url(txn.id, "/notes")) }}</td>
+  {{ editable_cell(txn_url(txn.id, "/field/date/edit"), txn.date, "nowrap", label=t('common.table.date')) }}
+  {{ editable_cell(txn_url(txn.id, "/field/comment/edit"), txn.comment or "—", label=t('common.table.description')) }}
+  {{ editable_cell(txn_url(txn.id, "/field/category/edit"), txn.category or "—", label=t('common.table.category')) }}
+  {{ editable_cell(txn_url(txn.id, "/field/tags/edit"), txn.tags or "—", label=t('common.table.tags')) }}
+  {{ editable_cell(txn_url(txn.id, "/field/from_account/edit"), account_names.get(txn.from_account, "—"), label=t('common.table.from')) }}
+  {{ editable_cell(txn_url(txn.id, "/field/to_account/edit"), account_names.get(txn.to_account, "—"), label=t('common.table.to')) }}
+  {{ editable_cell(txn_url(txn.id, "/field/amount_cents/edit"), txn | signed_eur, "num nowrap " ~ {"in": "pos", "out": "neg"}.get(flow_of(txn), ""), label=t('common.table.amount')) }}
   <td>
-    <button
-      type="button"
-      class="btn btn--ghost"
-      style="color:var(--neg)"
-      title="{{ t('common.remove_txn') }}"
-      aria-label="{{ t('common.remove_txn') }}"
-      hx-delete="{{ txn_url(txn.id, "") }}"
-      hx-target="#ledger"
-      hx-swap="outerHTML"
-      hx-confirm="{{ t('common.confirm_remove_txn') }}"
-    >🗑</button>
+    <div class="row-actions">
+      {{ resolution_buttons(txn, txn_url(txn.id, "/needs-resolution") ~ "&needs_resolution=" ~ ("false" if txn.needs_resolution else "true"), txn_url(txn.id, "/resolve/edit"), "#ledger") }}
+      {{ notes_badge(txn.id, note_counts.get(txn.id, 0), txn_url(txn.id, "/notes")) }}
+      <button
+        type="button"
+        class="btn btn--ghost"
+        style="color:var(--neg)"
+        title="{{ t('common.remove_txn') }}"
+        aria-label="{{ t('common.remove_txn') }}"
+        hx-delete="{{ txn_url(txn.id, "") }}"
+        hx-target="#ledger"
+        hx-swap="outerHTML"
+        hx-confirm="{{ t('common.confirm_remove_txn') }}"
+      >🗑</button>
+    </div>
   </td>
 </tr>
 {% endmacro %}
@@ -44,16 +46,14 @@
     <th>{{ t('common.table.to') }}</th>
     <th class="num">{{ t('common.table.amount') }}</th>
     <th></th>
-    <th></th>
-    <th></th>
   </tr>
 </thead>
 {% endmacro %}
 {% macro new_text(name, label, suggestions="") -%}
-<td><input form="new-entry" type="text" name="{{ name }}" class="editable-input" placeholder="{{ t('common.placeholder.optional') }}" aria-label="{{ label }}" title="{{ label }}" {% if suggestions %}list="{{ suggestions }}"{% else %}autocomplete="off"{% endif %}></td>
+<td data-label="{{ label }}"><input form="new-entry" type="text" name="{{ name }}" class="editable-input" placeholder="{{ t('common.placeholder.optional') }}" aria-label="{{ label }}" title="{{ label }}" {% if suggestions %}list="{{ suggestions }}"{% else %}autocomplete="off"{% endif %}></td>
 {%- endmacro %}
 {% macro new_account(name, label) -%}
-<td>
+<td data-label="{{ label }}">
   <select form="new-entry" name="{{ name }}" class="editable-input" aria-label="{{ label }}" title="{{ label }}">
     <option value="">{{ t('common.placeholder.external') }}</option>
     {% for a in account_list %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}
@@ -69,13 +69,13 @@
     <span class="section-title" title="{{ t('ledger.pending_hint') }}">{{ t('ledger.pending_heading') }}</span>
   </div>
   <div id="entries-to-resolve" data-few-rows>
-    <table>
+    <table class="cards">
       {{ txn_thead() }}
       <tbody>
         {% for txn in pending_txns %}
         {{ txn_row(txn) }}
         {% endfor %}
-        {{ more_row(10) }}
+        {{ more_row(8) }}
       </tbody>
     </table>
   </div>
@@ -101,34 +101,36 @@
       </select>
     </div>
   </form>
-  <table>
+  <table class="cards">
     {{ txn_thead() }}
     <tbody>
-      {{ open_row(t('transactions.add_button'), 10) }}
+      {{ open_row(t('transactions.add_button'), 8) }}
       <tr data-new-row hidden>
-        <td><input form="new-entry" type="date" name="date" value="{{ today }}" class="editable-input" aria-label="{{ t('common.table.date') }}" required></td>
+        <td data-label="{{ t('common.table.date') }}"><input form="new-entry" type="date" name="date" value="{{ today }}" class="editable-input" aria-label="{{ t('common.table.date') }}" required></td>
         {{ new_text("comment", t('common.table.description')) }}
         {{ new_text("category", t('common.table.category'), "known-categories") }}
         {{ new_text("tags", t('common.table.tags'), "known-tags") }}
         {{ new_account("from_account", t('transactions.from_account_label')) }}
         {{ new_account("to_account", t('transactions.to_account_label')) }}
-        <td><input form="new-entry" type="text" name="amount_str" class="editable-input num-input" placeholder="0,00" aria-label="{{ t('common.table.amount') }}" autocomplete="off" required></td>
-        <td><label title="{{ t('transactions.needs_resolution_label') }}" style="white-space:nowrap">🚩 <input form="new-entry" type="checkbox" name="needs_resolution" aria-label="{{ t('transactions.needs_resolution_label') }}"></label></td>
-        <td colspan="2">
-          {{ new_row_actions("new-entry", "/transactions" ~ view_query, "#ledger") }}
+        <td data-label="{{ t('common.table.amount') }}"><input form="new-entry" type="text" name="amount_str" class="editable-input num-input" placeholder="0,00" aria-label="{{ t('common.table.amount') }}" autocomplete="off" required></td>
+        <td>
+          <div class="row-actions">
+            <label title="{{ t('transactions.needs_resolution_label') }}">🚩 <input form="new-entry" type="checkbox" name="needs_resolution" aria-label="{{ t('transactions.needs_resolution_label') }}"></label>
+            {{ new_row_actions("new-entry", "/transactions" ~ view_query, "#ledger") }}
+          </div>
         </td>
       </tr>
       {% for txn in txns %}
       {{ txn_row(txn) }}
       {% else %}
       <tr>
-        <td colspan="10" style="color:var(--ink-muted);text-align:center;padding:2rem">
+        <td colspan="8" style="color:var(--ink-muted);text-align:center;padding:2rem">
           {{ t('ledger.no_entries_found' if filters.q or filters.category or filters.account else 'ledger.no_entries_in_dates' if chosen_dates else 'overview.no_txns_yet') }}
         </td>
       </tr>
       {% endfor %}
       {% if total > few_rows %}
-      {{ load_more_row(10, total - txns | length, more_url, "#ledger") }}
+      {{ load_more_row(8, total - txns | length, more_url, "#ledger") }}
       {% endif %}
     </tbody>
   </table>

@@ -34,7 +34,7 @@ def test_overview_chart_placeholder_when_no_txns(client: TestClient) -> None:
     assert response.status_code == 200
     history, _projection = response.text.split('id="projection"')
     assert "<svg" not in history
-    assert "Histórico disponível após lançamentos" in response.text
+    assert "Histórico disponível após movimentos" in response.text
 
 
 @pytest.mark.integration

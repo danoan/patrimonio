@@ -26,7 +26,7 @@ def test_the_projection_is_at_the_end_of_the_overview(client: TestClient, storag
     _seed_account(storage, "PROJ", opening=500_000)
     page = client.get("/").text
     assert (
-        page.index('id="kpis"') < page.index("Últimos lançamentos") < page.index('id="projection"')
+        page.index('id="kpis"') < page.index("Últimos movimentos") < page.index('id="projection"')
     )
     assert "próximos 24 meses" in page
     assert page.count('role="img"') == 2  # the chart of the past, and that of the projection
