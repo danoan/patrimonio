@@ -79,6 +79,10 @@ def test_accounts_are_in_the_tab_of_their_type(client: TestClient, storage: Stor
     assert page.count("data-tab=") == 3
     tabs = _account_tabs(page)
     assert list(tabs) == ["checking", "savings", "variable"]
+    descriptions = [tab.split("<p ")[1].split("</p>")[0] for tab in tabs.values()]
+    assert "fica fora do patrimônio" in descriptions[0]
+    assert "Livret A" in descriptions[1]
+    assert "Registre o valor a cada mês" in descriptions[2]
     assert [name for name, tab in tabs.items() if "MOVES" in tab] == [acc.account_type]
 
     url = f"/accounts/{acc.id}/field/account_type"

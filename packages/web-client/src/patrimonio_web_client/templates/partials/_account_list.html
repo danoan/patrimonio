@@ -74,6 +74,7 @@
 <div id="account-list">
   {% for account_type in account_types %}
   <section data-panel="{{ account_type }}"{{ ' hidden' if not loop.first }}>
+    <p style="color:var(--ink-muted);font-size:0.875rem;max-width:46rem;margin:0 0 1rem">{{ t('account_type.' ~ account_type ~ '_description') }}</p>
     {{ account_table(account_type, account_list | selectattr("account_type", "equalto", account_type) | list) }}
   </section>
   {% endfor %}

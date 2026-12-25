@@ -75,7 +75,10 @@
   "account_type": {
     "checking": "Checking Account",
     "savings": "Savings",
-    "variable": "Variable"
+    "variable": "Variable",
+    "checking_description": "For everyday money: salary comes in, bills go out. The balance is calculated from the transactions, and is left out of the net worth.",
+    "savings_description": "For money set aside whose value does not follow the market, such as a Livret A. The balance is calculated from the transactions, and counts toward the net worth.",
+    "variable_description": "For investments whose value follows the market, such as an assurance-vie. Record the value each month in the page of the account: the latest one is its balance, and counts toward the net worth. Until then, the balance is calculated from the transactions."
   },
   "recurring_kind": {
     "fixed": "Fixed",

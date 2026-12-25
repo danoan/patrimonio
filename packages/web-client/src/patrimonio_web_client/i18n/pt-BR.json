@@ -75,7 +75,10 @@
   "account_type": {
     "checking": "Conta corrente",
     "savings": "Poupança",
-    "variable": "Variável"
+    "variable": "Variável",
+    "checking_description": "Para o dinheiro do dia a dia: o salário entra, as contas saem. O saldo é calculado a partir dos lançamentos e fica fora do patrimônio.",
+    "savings_description": "Para dinheiro guardado cujo valor não acompanha o mercado, como um Livret A. O saldo é calculado a partir dos lançamentos e conta no patrimônio.",
+    "variable_description": "Para investimentos cujo valor acompanha o mercado, como uma assurance-vie. Registre o valor a cada mês na página da conta: o último é o saldo dela e conta no patrimônio. Até lá, o saldo é calculado a partir dos lançamentos."
   },
   "recurring_kind": {
     "fixed": "Fixo",
