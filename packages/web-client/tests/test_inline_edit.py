@@ -25,7 +25,7 @@ def test_txn_field_edit_widget_get(client: TestClient, storage: Storage) -> None
         TxnCreate(date="2024-01-01", to_account=acc.id, amount_cents=1000, comment="Orig"),
         storage,
     )
-    response = client.get(f"/transactions/{txn.id}/field/comment/edit?view=ledger&page=1")
+    response = client.get(f"/transactions/{txn.id}/field/comment/edit?view=ledger")
     assert response.status_code == 200
     assert "Orig" in response.text
     assert 'name="value"' in response.text
@@ -39,7 +39,7 @@ def test_txn_field_patch_valid_updates_ledger(client: TestClient, storage: Stora
         storage,
     )
     response = client.patch(
-        f"/transactions/{txn.id}/field/comment?view=ledger&page=1",
+        f"/transactions/{txn.id}/field/comment?view=ledger",
         data={"value": "Updated"},
     )
     assert response.status_code == 200
@@ -55,7 +55,7 @@ def test_txn_field_patch_invalid_amount_returns_error(client: TestClient, storag
         storage,
     )
     response = client.patch(
-        f"/transactions/{txn.id}/field/amount_cents?view=ledger&page=1",
+        f"/transactions/{txn.id}/field/amount_cents?view=ledger",
         data={"value": "not-a-number"},
     )
     assert response.status_code == 200
@@ -71,7 +71,7 @@ def test_txn_field_patch_tags(client: TestClient, storage: Storage) -> None:
         storage,
     )
     response = client.patch(
-        f"/transactions/{txn.id}/field/tags?view=ledger&page=1",
+        f"/transactions/{txn.id}/field/tags?view=ledger",
         data={"value": "home, groceries"},
     )
     assert response.status_code == 200

@@ -538,7 +538,7 @@ def test_each_kind_has_the_columns_it_needs(client: TestClient, storage: Storage
     assert ">2099-01</td>" in fixed
     assert 'title="2099-01 → 2099-08"' in fixed
     for table in (fixed, installment):  # every row is as wide as the header
-        row = table.split("<tr data-category")[1].split("</tr>")[0]
+        row = table.split("<tr data-row")[1].split("</tr>")[0]
         columns = table.count("<th>") + table.count("<th ")
         assert row.count("<td") == columns
         assert f'colspan="{columns}"' in table

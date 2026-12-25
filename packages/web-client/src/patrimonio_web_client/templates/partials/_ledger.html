@@ -2,30 +2,22 @@
 {% from "partials/_resolution_cell.html" import resolution_cell with context %}
 {% from "partials/_notes_badge.html" import notes_badge with context %}
 {% from "partials/_date_buttons.html" import date_buttons with context %}
+{% from "partials/_more_row.html" import load_more_row, more_row with context %}
 {% from "partials/_new_row.html" import new_row_actions, open_row with context %}
-{% macro txn_edit_url(txn_id, field) -%}
-/transactions/{{ txn_id }}/field/{{ field }}/edit?view=ledger&page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}
-{%- endmacro %}
-{% macro toggle_url(txn_id, needs_resolution) -%}
-/transactions/{{ txn_id }}/needs-resolution?needs_resolution={{ needs_resolution }}&view=ledger&page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}
-{%- endmacro %}
-{% macro resolve_edit_url(txn_id) -%}
-/transactions/{{ txn_id }}/resolve/edit?view=ledger&page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}
-{%- endmacro %}
-{% macro notes_open_url(txn_id) -%}
-/transactions/{{ txn_id }}/notes?view=ledger&page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}
+{% macro txn_url(txn_id, action) -%}
+/transactions/{{ txn_id }}{{ action }}{{ view_query }}
 {%- endmacro %}
 {% macro txn_row(txn) %}
-<tr>
-  {{ editable_cell(txn_edit_url(txn.id, "date"), txn.date) }}
-  {{ editable_cell(txn_edit_url(txn.id, "comment"), txn.comment or "—") }}
-  {{ editable_cell(txn_edit_url(txn.id, "category"), txn.category or "—") }}
-  {{ editable_cell(txn_edit_url(txn.id, "tags"), txn.tags or "—") }}
+<tr data-row>
+  {{ editable_cell(txn_url(txn.id, "/field/date/edit"), txn.date) }}
+  {{ editable_cell(txn_url(txn.id, "/field/comment/edit"), txn.comment or "—") }}
+  {{ editable_cell(txn_url(txn.id, "/field/category/edit"), txn.category or "—") }}
+  {{ editable_cell(txn_url(txn.id, "/field/tags/edit"), txn.tags or "—") }}
   <td>{{ account_names.get(txn.from_account, "—") }}</td>
   <td>{{ account_names.get(txn.to_account, "—") }}</td>
-  {{ editable_cell(txn_edit_url(txn.id, "amount_cents"), txn.amount_cents | eur, "num") }}
-  {{ resolution_cell(txn, toggle_url(txn.id, "false" if txn.needs_resolution else "true"), resolve_edit_url(txn.id), "#ledger") }}
-  <td>{{ notes_badge(txn.id, note_counts.get(txn.id, 0), notes_open_url(txn.id)) }}</td>
+  {{ editable_cell(txn_url(txn.id, "/field/amount_cents/edit"), txn.amount_cents | eur, "num") }}
+  {{ resolution_cell(txn, txn_url(txn.id, "/needs-resolution") ~ "&needs_resolution=" ~ ("false" if txn.needs_resolution else "true"), txn_url(txn.id, "/resolve/edit"), "#ledger") }}
+  <td>{{ notes_badge(txn.id, note_counts.get(txn.id, 0), txn_url(txn.id, "/notes")) }}</td>
   <td>
     <button
       type="button"
@@ -33,7 +25,7 @@
       style="color:var(--neg)"
       title="{{ t('common.remove_txn') }}"
       aria-label="{{ t('common.remove_txn') }}"
-      hx-delete="/transactions/{{ txn.id }}?page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}"
+      hx-delete="{{ txn_url(txn.id, "") }}"
       hx-target="#ledger"
       hx-swap="outerHTML"
       hx-confirm="{{ t('common.confirm_remove_txn') }}"
@@ -68,24 +60,24 @@
   </select>
 </td>
 {%- endmacro %}
-{% macro created_entries_url() -%}
-/transactions?view=ledger{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}
-{%- endmacro %}
 <div id="ledger" class="table-wrap">
-  {# Loads the same page again when recurring rules create or delete entries. #}
-  <div hidden hx-get="/transactions?page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}" hx-trigger="entries-changed from:body" hx-target="#ledger" hx-swap="outerHTML"></div>
+  {# Loads the same entries again when recurring rules create or delete entries. #}
+  <div hidden hx-get="/transactions{{ view_query }}" hx-trigger="entries-changed from:body" hx-target="#ledger" hx-swap="outerHTML"></div>
   {% if pending_txns %}
   <div class="section-header">
     <span class="section-title" title="{{ t('ledger.pending_hint') }}">{{ t('ledger.pending_heading') }}</span>
   </div>
-  <table>
-    {{ txn_thead() }}
-    <tbody>
-      {% for txn in pending_txns %}
-      {{ txn_row(txn) }}
-      {% endfor %}
-    </tbody>
-  </table>
+  <div id="entries-to-resolve" data-few-rows>
+    <table>
+      {{ txn_thead() }}
+      <tbody>
+        {% for txn in pending_txns %}
+        {{ txn_row(txn) }}
+        {% endfor %}
+        {{ more_row(10) }}
+      </tbody>
+    </table>
+  </div>
   {% endif %}
 
   <div class="section-header"{% if pending_txns %} style="margin-top:1.5rem"{% endif %}>
@@ -106,10 +98,10 @@
         <td><input form="new-entry" type="text" name="amount_str" class="editable-input num-input" placeholder="0,00" aria-label="{{ t('common.table.amount') }}" autocomplete="off" required></td>
         <td><label title="{{ t('transactions.needs_resolution_label') }}" style="white-space:nowrap">🚩 <input form="new-entry" type="checkbox" name="needs_resolution" aria-label="{{ t('transactions.needs_resolution_label') }}"></label></td>
         <td colspan="2">
-          {{ new_row_actions("new-entry", created_entries_url(), "#ledger") }}
+          {{ new_row_actions("new-entry", "/transactions" ~ view_query, "#ledger") }}
         </td>
       </tr>
-      {% for txn in txn_page.txns %}
+      {% for txn in txns %}
       {{ txn_row(txn) }}
       {% else %}
       <tr>
@@ -118,31 +110,9 @@
         </td>
       </tr>
       {% endfor %}
+      {% if total > few_rows %}
+      {{ load_more_row(10, total - txns | length, more_url, "#ledger") }}
+      {% endif %}
     </tbody>
   </table>
-  <div class="form-row" style="justify-content:space-between;align-items:center;margin-top:0.75rem">
-    <span style="color:var(--ink-muted);font-size:0.875rem">
-      {{ t('ledger.page_summary', total=txn_page.total, page=txn_page.page, total_pages=txn_page.total_pages) }}
-    </span>
-    <div style="display:flex;gap:0.5rem">
-      <button
-        type="button"
-        class="btn btn--secondary"
-        {% if txn_page.page <= 1 %}disabled{% endif %}
-        hx-get="/transactions?page={{ txn_page.page - 1 }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}"
-        hx-target="#ledger"
-        hx-swap="outerHTML"
-        hx-push-url="true"
-      >{{ t('ledger.prev_button') }}</button>
-      <button
-        type="button"
-        class="btn btn--secondary"
-        {% if txn_page.page >= txn_page.total_pages %}disabled{% endif %}
-        hx-get="/transactions?page={{ txn_page.page + 1 }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}"
-        hx-target="#ledger"
-        hx-swap="outerHTML"
-        hx-push-url="true"
-      >{{ t('ledger.next_button') }}</button>
-    </div>
-  </div>
 </div>

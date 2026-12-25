@@ -1,4 +1,5 @@
 {% from "partials/_editable_cell.html" import editable_cell %}
+{% from "partials/_more_row.html" import more_row with context %}
 {% macro rule_edit_url(rule_id, field) -%}
 /recurring/{{ rule_id }}/field/{{ field }}/edit
 {%- endmacro %}
@@ -30,7 +31,7 @@
     </thead>
     <tbody>
       {% for rule in rules_of_kind %}
-      <tr data-category="{{ rule.category or '' }}">
+      <tr data-row data-category="{{ rule.category or '' }}">
         {{ editable_cell(rule_edit_url(rule.id, "description"), description_cell(rule), safe=True) }}
         {{ editable_cell(rule_edit_url(rule.id, "category"), rule.category or "—") }}
         {{ editable_cell(rule_edit_url(rule.id, "from_account"), account_codes.get(rule.from_account, "—")) }}
@@ -113,19 +114,14 @@
         </td>
       </tr>
       {% endfor %}
-      {# Shown by app.js when there are more rules than it shows at first. #}
-      <tr data-more-row hidden>
-        <td colspan="{{ 10 if kind == 'installment' else 9 if status == 'finished' else 8 }}" class="new-row__open">
-          <button type="button" class="btn btn--ghost" data-show-more data-more="{{ t('recurring_list.show_more', count='{count}') }}" data-less="{{ t('recurring_list.show_less') }}"></button>
-        </td>
-      </tr>
+      {{ more_row(10 if kind == 'installment' else 9 if status == 'finished' else 8) }}
     </tbody>
   </table>
 </div>
 {% endmacro %}
 {% macro tables_by_kind(status) %}
 {% for kind, rules_of_kind in rules[status].items() %}
-<div id="{{ status }}-{{ kind }}" data-panel="{{ status }}-{{ kind }}" data-rules{{ ' hidden' if not loop.first }}>
+<div id="{{ status }}-{{ kind }}" data-panel="{{ status }}-{{ kind }}" data-few-rows{{ ' hidden' if not loop.first }}>
   {% if rules_of_kind %}
   {{ rules_table(status, kind, rules_of_kind) }}
   {% else %}

@@ -49,7 +49,9 @@
     "account_not_found": "Conta não encontrada",
     "person_not_found": "Pessoa não encontrada",
     "instrument_not_found": "Instrumento não encontrado",
-    "finished": "Regra terminada"
+    "finished": "Regra terminada",
+    "show_more": "Mostrar mais ({count})",
+    "show_less": "Mostrar menos"
   },
   "locale": {
     "name": "Português (Brasil)",
@@ -334,9 +336,6 @@
   "ledger": {
     "pending_heading": "A resolver",
     "regular_heading": "Movimentos",
-    "page_summary": "{total} lançamento(s) — página {page} de {total_pages}",
-    "prev_button": "← Anterior",
-    "next_button": "Próxima →",
     "pending_hint": "Movimentos acompanhados até que algo aconteça, como um dinheiro emprestado que deve voltar. Contam nos saldos como qualquer outro.",
     "no_entries_in_dates": "Nenhum movimento nessas datas."
   },
@@ -372,8 +371,6 @@
     "tab_fixed": "Fixos",
     "tab_installment": "Parcelas",
     "no_rules_of_kind": "Nenhuma regra aqui.",
-    "show_more": "Mostrar mais ({count})",
-    "show_less": "Mostrar menos",
     "col_end": "Fim",
     "finish_tooltip": "Terminar esta regra",
     "confirm_finish": "Terminar \"{name}\" em {period}? Nenhum outro lançamento será criado, e isto não pode ser desfeito.",

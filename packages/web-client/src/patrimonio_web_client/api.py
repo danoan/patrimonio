@@ -90,6 +90,9 @@ def _json(body: BaseModel) -> Any:
     return body.model_dump(mode="json", exclude_unset=True)
 
 
+_LARGEST_PAGE = 500  # that the API accepts
+
+
 class ApiClient:
     def __init__(self, http: httpx2.Client) -> None:
         self._http = http
@@ -151,10 +154,27 @@ class ApiClient:
 
     # --- Transactions ---
 
-    def transactions(self, date_from: str | None, date_to: str | None, page: int) -> TxnPage:
-        return self._call(
-            TxnPage, "GET", "/transactions", date_from=date_from, date_to=date_to, page=page
-        )
+    def transactions(
+        self, date_from: str | None, date_to: str | None, count: int
+    ) -> tuple[list[Txn], int]:
+        """The latest `count` transactions between the dates, and how many there are in all."""
+        size = min(count, _LARGEST_PAGE)
+        txns: list[Txn] = []
+        page = 1
+        while True:
+            found = self._call(
+                TxnPage,
+                "GET",
+                "/transactions",
+                date_from=date_from,
+                date_to=date_to,
+                page=page,
+                page_size=size,
+            )
+            txns += found.txns
+            if len(txns) >= count or page >= found.total_pages:
+                return txns[:count], found.total
+            page += 1
 
     def pending_transactions(self) -> list[Txn]:
         return self._call(list[Txn], "GET", "/transactions/pending")

@@ -4,7 +4,7 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from patrimonio_core.models import Account
+from patrimonio_core.models import Account, Txn
 from patrimonio_core.periods import current_period, shift_period
 from patrimonio_core.services.ledger import require_txn
 from patrimonio_core.storage import Storage
@@ -101,27 +101,6 @@ def test_transactions_filters_by_date_range(client: TestClient, storage: Storage
     response = client.get("/transactions", params={"date_from": "2024-06-01"})
     assert "December" in response.text
     assert "January" not in response.text
-
-
-@pytest.mark.integration
-def test_transactions_pagination(client: TestClient, storage: Storage) -> None:
-    acc = _seed_account(storage, "CC5", opening=0)
-    for i in range(1, 4):
-        client.post(
-            "/transactions",
-            data={
-                "date": f"2024-01-0{i}",
-                "to_account": str(acc.id),
-                "amount_str": "10.00",
-                "comment": f"Txn{i}",
-            },
-        )
-    response = client.get(
-        "/transactions",
-        params={"page": 1, "date_from": "2024-01-01", "date_to": "2024-01-03"},
-    )
-    assert response.status_code == 200
-    assert "página 1 de 1" in response.text
 
 
 @pytest.mark.integration
@@ -576,3 +555,89 @@ def test_entries_of_last_month_this_month_or_custom_dates(
     assert chosen(page) == ["Personalizado: … &rarr; 2020-12-31"]
     page = client.get("/transactions", params={"date_to": "2019-12-31"}).text
     assert "Nenhum movimento nessas datas." in page
+
+
+def _add_entries(storage: Storage, count: int, day: str = "2026-01-15") -> None:
+    for number in range(count):
+        storage.txns.save(Txn(date=day, amount_cents=100, comment=f"Entry {number}"))
+
+
+def _last_row(page: str) -> tuple[str, str]:
+    """What the last row of the entries says, and the address it loads."""
+    button = page.split('id="ledger"')[1].split("</table>")[-2].rsplit("<button", 1)[1]
+    found = re.search(r'hx-get="([^"]+)"[^>]*>([^<]*)', button)
+    assert found
+    return found[2], html.unescape(found[1])
+
+
+@pytest.mark.integration
+def test_few_entries_at_first_and_more_on_request(client: TestClient, storage: Storage) -> None:
+    _add_entries(storage, 45)
+    url, seen = "/transactions?date_from=2026-01-01", list[tuple[int, str]]()
+    for _ in range(5):
+        page = client.get(url, headers={"HX-Request": "true"}).text
+        text, url = _last_row(page)
+        assert "date_from=2026-01-01" in url
+        seen.append((page.count("Entry "), text))
+    assert seen == [
+        (5, "Mostrar mais (40)"),
+        (20, "Mostrar mais (25)"),
+        (40, "Mostrar mais (5)"),
+        (45, "Mostrar menos"),
+        (5, "Mostrar mais (40)"),
+    ]
+
+
+@pytest.mark.integration
+def test_five_entries_need_no_last_row(client: TestClient, storage: Storage) -> None:
+    _add_entries(storage, 5)
+    page = client.get("/transactions", headers={"HX-Request": "true"}).text
+    assert page.count("Entry ") == 5
+    assert "Mostrar" not in page
+
+
+@pytest.mark.integration
+def test_more_entries_than_a_page_of_the_api(client: TestClient, storage: Storage) -> None:
+    _add_entries(storage, 510)
+    page = client.get("/transactions?shown=505", headers={"HX-Request": "true"}).text
+    assert len(set(re.findall(r"Entry \d+", page))) == 505
+    assert _last_row(page)[0] == "Mostrar mais (5)"
+
+
+@pytest.mark.integration
+def test_the_rows_shown_stay_after_a_change(client: TestClient, storage: Storage) -> None:
+    _add_entries(storage, 30)
+    page = client.get("/transactions?shown=20", headers={"HX-Request": "true"}).text
+    delete = re.search(r'hx-delete="([^"]+)"', page)
+    assert delete
+    page = client.delete(html.unescape(delete[1])).text
+    assert page.count("Entry ") == 20
+    assert _last_row(page)[0] == "Mostrar mais (9)"
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("day", "rows"), [("2026-01-16", 5), ("2026-01-15", 5), ("2026-01-14", 40), ("2025-12-31", 5)]
+)
+def test_a_new_entry_is_shown_if_in_the_dates(
+    client: TestClient, storage: Storage, day: str, rows: int
+) -> None:
+    _add_entries(storage, 30)
+    _add_entries(storage, 15, "2026-01-10")
+    account = _seed_account(storage, "A")
+    page = client.post(
+        "/transactions?date_from=2026-01-01",
+        data={"date": day, "amount_str": "1", "comment": "Added", "to_account": account.id},
+    ).text
+    assert page.count("Entry ") + page.count("Added") == rows
+    assert ("Added" in page) == (day > "2026")
+
+
+@pytest.mark.integration
+def test_entries_to_resolve_have_a_last_row_too(client: TestClient, storage: Storage) -> None:
+    for _ in range(6):
+        storage.txns.save(Txn(date="2026-01-15", amount_cents=100, needs_resolution=True))
+    page = client.get("/transactions", headers={"HX-Request": "true"}).text
+    table = page.split('id="entries-to-resolve" data-few-rows')[1].split("</table>")[0]
+    assert table.count("<tr data-row>") == 6  # app.js hides the sixth
+    assert 'data-more="Mostrar mais ({count})"' in table

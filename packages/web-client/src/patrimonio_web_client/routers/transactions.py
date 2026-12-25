@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from typing import Annotated
 from urllib.parse import urlencode
 
@@ -28,6 +29,10 @@ from patrimonio_web_client.rules import rules_context
 from patrimonio_web_client.templates_env import templates
 
 router = APIRouter(prefix="/transactions")
+
+# Rows of the ledger: at first, and then with each click on its last row (as in app.js).
+FEW_ROWS = 5
+MORE_ROWS = 20
 
 _FIELDS = {
     "date": DATE,
@@ -66,10 +71,10 @@ TxnForm = Annotated[TxnCreate, Depends(_read_txn_form)]
 @dataclass(frozen=True)
 class TxnView:
     """The table a transaction was acted on from, which is rendered again afterwards:
-    the ledger (with its page and filters) or one account's statement."""
+    the ledger (with its dates and number of rows) or one account's statement."""
 
     view: str = "ledger"
-    page: Annotated[int, Query(ge=1)] = 1
+    shown: Annotated[int, Query(ge=1)] = FEW_ROWS
     date_from: str | None = None
     date_to: str | None = None
     account_id: int | None = None
@@ -84,12 +89,27 @@ class TxnView:
         if self.view == "statement":
             params["account_id"] = self.account_id
         else:
-            params |= {"page": self.page, "date_from": self.date_from, "date_to": self.date_to}
+            params |= {"date_from": self.date_from, "date_to": self.date_to, "shown": self.shown}
         return "?" + urlencode({k: v for k, v in params.items() if v not in (None, "")})
+
+    def with_more(self) -> "TxnView":
+        return replace(self, shown=MORE_ROWS if self.shown < MORE_ROWS else self.shown + MORE_ROWS)
+
+    def including(self, txn: Txn, api: ApiClient) -> "TxnView":
+        """With enough rows to see a transaction just added, if it is within the dates."""
+        in_dates = (self.date_from or "") <= txn.date <= (self.date_to or txn.date)
+        if self.view != "ledger" or txn.needs_resolution or not in_dates:
+            return self
+        next_day = (date.fromisoformat(txn.date) + timedelta(days=1)).isoformat()
+        _, newer = api.transactions(next_day, self.date_to, 1)
+        view = self
+        while view.shown <= newer:
+            view = view.with_more()
+        return view
 
     def render(self, request: Request, api: ApiClient) -> HTMLResponse:
         if self.view != "statement":
-            context = _ledger_context(api, self.date_from, self.date_to, self.page)
+            context = _ledger_context(api, self)
             return templates.TemplateResponse(request, "partials/_ledger.html", context)
         if self.account_id is None:
             return HTMLResponse("account_id required", status_code=400)
@@ -114,16 +134,18 @@ def render_statement(request: Request, api: ApiClient, account_id: int) -> HTMLR
     )
 
 
-def _ledger_context(
-    api: ApiClient, date_from: str | None, date_to: str | None, page: int
-) -> dict[str, object]:
+def _ledger_context(api: ApiClient, view: TxnView) -> dict[str, object]:
     accounts = api.accounts(active_only=False)
+    txns, total = api.transactions(view.date_from, view.date_to, view.shown)
+    next_view = view.with_more() if len(txns) < total else replace(view, shown=FEW_ROWS)
     return {
-        "txn_page": api.transactions(date_from, date_to, page),
+        "txns": txns,
+        "total": total,
+        "few_rows": FEW_ROWS,
+        "view_query": view.query_string,
+        "more_url": f"/transactions{next_view.query_string}",
         "pending_txns": api.pending_transactions(),
-        "date_from": date_from,
-        "date_to": date_to,
-        **date_choice(date_from, date_to),
+        **date_choice(view.date_from, view.date_to),
         "account_list": [a for a in accounts if a.active],
         "account_names": {a.id: a.name for a in accounts},
         "note_counts": api.note_counts(),
@@ -132,7 +154,7 @@ def _ledger_context(
 
 @router.get("", response_class=HTMLResponse)
 def list_transactions(request: Request, view: ViewDep, api: ApiDep) -> HTMLResponse:
-    context = _ledger_context(api, view.date_from, view.date_to, view.page)
+    context = _ledger_context(api, view)
     if request.headers.get("HX-Request") == "true":
         return templates.TemplateResponse(request, "partials/_ledger.html", context)
     context |= rules_context(api)
@@ -141,8 +163,8 @@ def list_transactions(request: Request, view: ViewDep, api: ApiDep) -> HTMLRespo
 
 @router.post("", response_class=HTMLResponse)
 def create_transaction(request: Request, form: TxnForm, view: ViewDep, api: ApiDep) -> HTMLResponse:
-    api.create_transaction(form)
-    return view.render(request, api)
+    txn = api.create_transaction(form)
+    return view.including(txn, api).render(request, api)
 
 
 @router.delete("/{txn_id}", response_class=HTMLResponse)

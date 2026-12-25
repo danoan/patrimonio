@@ -156,33 +156,34 @@ document.body.addEventListener("htmx:afterRequest", (e) => {
   form.reset();
 });
 
-// Tables of recurring rules (data-rules): they show the rules of the chosen categories (any of
-// them, or all if none is chosen), a few at first, and more with the button in the last row.
-// The chips live outside the htmx-swapped #recurring-list, and the limits here, so that both
-// survive every post/skip/delete/inline-edit refresh.
-const FEW_RULES = 5;
-const MORE_RULES = 20;
-const ruleLimits = {}; // by id of the table
+// Tables that show a few rows at first, and more with the button in the last one (data-few-rows).
+// Those with category chips only show the rows of the chosen categories: any of them, or all if
+// none is chosen. The chips live outside the tables, and the limits here, so that both survive
+// every refresh of the tables by htmx. The table of entries does the same in the server (FEW_ROWS
+// in routers/transactions.py), as it does not load all of them.
+const FEW_ROWS = 5;
+const MORE_ROWS = 20;
+const rowLimits = {}; // by id of the table
 
-function rulesOf(table) {
+function rowsOf(table) {
   const chips = document.querySelectorAll(
     `[data-category-filter-bar="${table.id}"] .chip.active`,
   );
   const chosen = [...chips].map((chip) => chip.dataset.categoryChip);
-  const all = [...table.querySelectorAll("tr[data-category]")];
+  const all = [...table.querySelectorAll("tr[data-row]")];
   const matching = all.filter((r) => chosen.length === 0 || chosen.includes(r.dataset.category));
-  return { all, matching, limit: ruleLimits[table.id] ?? FEW_RULES };
+  return { all, matching, limit: rowLimits[table.id] ?? FEW_ROWS };
 }
 
-function showRules() {
-  document.querySelectorAll("[data-rules]").forEach((table) => {
-    const { all, matching, limit } = rulesOf(table);
+function showRows() {
+  document.querySelectorAll("[data-few-rows]").forEach((table) => {
+    const { all, matching, limit } = rowsOf(table);
     const shown = new Set(matching.slice(0, limit));
     all.forEach((row) => { row.hidden = !shown.has(row); });
     const button = table.querySelector("[data-show-more]");
     if (!button) return;
     const left = matching.length - shown.size;
-    button.closest("tr").hidden = matching.length <= FEW_RULES;
+    button.closest("tr").hidden = matching.length <= FEW_ROWS;
     button.textContent = left > 0 ? button.dataset.more.replace("{count}", left) : button.dataset.less;
   });
 }
@@ -190,17 +191,17 @@ function showRules() {
 document.addEventListener("click", (e) => {
   const chip = e.target.closest("[data-category-chip]");
   if (chip) chip.classList.toggle("active");
-  const table = e.target.closest("[data-show-more]")?.closest("[data-rules]");
+  const table = e.target.closest("[data-show-more]")?.closest("[data-few-rows]");
   if (table) {
-    const { matching, limit } = rulesOf(table);
-    if (matching.length <= limit) ruleLimits[table.id] = FEW_RULES;
-    else ruleLimits[table.id] = limit < MORE_RULES ? MORE_RULES : limit + MORE_RULES;
+    const { matching, limit } = rowsOf(table);
+    if (matching.length <= limit) rowLimits[table.id] = FEW_ROWS;
+    else rowLimits[table.id] = limit < MORE_ROWS ? MORE_ROWS : limit + MORE_ROWS;
   }
-  if (chip || table) showRules();
+  if (chip || table) showRows();
 });
 
-document.body.addEventListener("htmx:afterSwap", showRules);
-showRules();
+document.body.addEventListener("htmx:afterSwap", showRows);
+showRows();
 
 // htmx-fetched modals: each lives in an always-present empty container that
 // htmx swaps the <dialog> markup into; call showModal() explicitly (rather
