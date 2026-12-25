@@ -1,13 +1,25 @@
 {% extends "base.html" %}
-{% macro category_chips(categories, rows_of) %}
-{% if categories %}
-<div class="chip-bar" data-category-filter-bar="{{ rows_of }}">
-  <span class="chip-bar__label">{{ t('recurring.category_filter_label') }}</span>
-  {% for cat in categories %}
-  <button type="button" class="chip" data-category-chip="{{ cat }}">{{ cat }}</button>
+{% macro kind_tabs(status) %}
+<div data-tab-group style="display:flex;gap:0.5rem">
+  {% for kind in rules[status] %}
+  <button type="button" class="btn btn--secondary btn--small{{ ' active' if loop.first }}" data-tab="{{ status }}-{{ kind }}">{{ t('recurring_list.tab_' ~ kind) }}</button>
   {% endfor %}
 </div>
-{% endif %}
+{% endmacro %}
+{% macro category_chips(status) %}
+{% for kind in rules[status] %}
+{% set table = status ~ "-" ~ kind %}
+<div data-panel="{{ table }}"{{ ' hidden' if not loop.first }}>
+  {% if categories[table] %}
+  <div class="chip-bar" data-category-filter-bar="{{ table }}">
+    <span class="chip-bar__label">{{ t('recurring.category_filter_label') }}</span>
+    {% for category in categories[table] %}
+    <button type="button" class="chip" data-category-chip="{{ category }}">{{ category }}</button>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
 {% endmacro %}
 {% block title %}{{ t('transactions.page_title') }}{% endblock %}
 {% block content %}
@@ -36,14 +48,20 @@
 
   {# Outside the list, so that what is chosen here stays when the list is loaded again. #}
   <div data-panel="active">
-    <div data-tab-group style="display:flex;align-items:center;gap:0.5rem;margin-bottom:1.25rem">
-      <span class="chip-bar__label">{{ t('recurring_list.group_by_label') }}</span>
-      <button type="button" class="btn btn--secondary btn--small active" data-tab="list">{{ t('recurring_list.group_by_none') }}</button>
-      <button type="button" class="btn btn--secondary btn--small" data-tab="by-account">{{ t('recurring_list.group_by_account') }}</button>
+    <div style="display:flex;align-items:center;margin-bottom:1.25rem">
+      <div data-panel="list">{{ kind_tabs("active") }}</div>
+      <div data-tab-group style="display:flex;align-items:center;gap:0.5rem;margin-left:auto">
+        <span class="chip-bar__label">{{ t('recurring_list.group_by_label') }}</span>
+        <button type="button" class="btn btn--secondary btn--small active" data-tab="list">{{ t('recurring_list.group_by_none') }}</button>
+        <button type="button" class="btn btn--secondary btn--small" data-tab="by-account">{{ t('recurring_list.group_by_account') }}</button>
+      </div>
     </div>
-    <div data-panel="list">{{ category_chips(active_categories, "#active-rules") }}</div>
+    <div data-panel="list">{{ category_chips("active") }}</div>
   </div>
-  <div data-panel="finished" hidden>{{ category_chips(finished_categories, "#finished-rules") }}</div>
+  <div data-panel="finished" hidden>
+    <div style="margin-bottom:1.25rem">{{ kind_tabs("finished") }}</div>
+    {{ category_chips("finished") }}
+  </div>
 
   {% include "partials/_recurring_list.html" %}
 </section>

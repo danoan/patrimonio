@@ -1,8 +1,11 @@
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
 from patrimonio_core.models import Account
-from patrimonio_core.services.recurring import require_rule
+from patrimonio_core.periods import current_period
+from patrimonio_core.services.recurring import pending_for_period, require_rule
 from patrimonio_core.storage import Storage
 
 
@@ -201,7 +204,7 @@ def test_finished_rule_appears_under_terminados(client: TestClient, storage: Sto
     response = client.get("/recurring")
     assert response.status_code == 200
     assert rule.id is not None
-    active, finished = response.text.split('id="active-rules"')[1].split('id="finished-rules"')
+    active, finished = response.text.split('id="active-fixed"')[1].split('id="finished-fixed"')
     assert "Active Rule" in active
     assert "Finished Rule" not in active
     assert "Finished Rule" in finished
@@ -413,7 +416,6 @@ def test_config_modal_edit_missing_rule_404(client: TestClient) -> None:
 def test_apply_modal_lists_three_months_and_marks_applied(
     client: TestClient, storage: Storage
 ) -> None:
-    from patrimonio_core.periods import current_period
     from patrimonio_core.schemas import RecurringRuleCreate
     from patrimonio_core.services.recurring import create_rule, post_all_pending
 
@@ -468,7 +470,6 @@ def test_the_former_recurring_page_opens_the_tab(client: TestClient) -> None:
 def test_applying_rules_updates_the_notice_and_the_entries(
     client: TestClient, storage: Storage
 ) -> None:
-    from patrimonio_core.periods import current_period
 
     acc = _seed_account(storage, "NOTICE")
     rule = {"kind": "fixed", "description": "Rent", "to_account": acc.id, "amount_str": "10"}
@@ -487,20 +488,42 @@ def test_applying_rules_updates_the_notice_and_the_entries(
     assert applied.headers["HX-Trigger"] == "entries-changed"
 
 
-@pytest.mark.integration
-def test_only_tables_with_rules_are_shown(client: TestClient, storage: Storage) -> None:
-    def rules(page: str) -> str:
-        return page.split('id="recurring-list"')[1].split('data-panel="by-account"')[0]
+def _tables(page: str) -> dict[str, str]:
+    """The tables of rules, by status and kind."""
+    parts = re.split(r'<div id="((?:active|finished)-\w+)"', page.split('id="recurring-list"')[1])
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
 
-    empty = rules(client.get("/transactions").text)
-    assert "Nenhuma regra ativa." in empty
-    assert "<table>" not in empty
+
+@pytest.mark.integration
+def test_rules_are_divided_by_status_and_kind(client: TestClient, storage: Storage) -> None:
+    empty = _tables(client.get("/transactions").text)
+    assert list(empty) == [
+        "active-fixed",
+        "active-installment",
+        "finished-fixed",
+        "finished-installment",
+    ]
+    assert all("Nenhuma regra aqui." in table for table in empty.values())
     acc = _seed_account(storage, "ONE")
     rule = {"kind": "installment", "description": "TV", "from_account": acc.id}
     rule |= {"amount_str": "10", "installments": "3"}
-    text = rules(client.post("/recurring", data=rule).text)
-    assert text.count("<table>") == 1
-    assert "Nenhuma regra ativa." not in text
+    tables = _tables(client.post("/recurring", data=rule).text)
+    assert [name for name, table in tables.items() if "<table>" in table] == ["active-installment"]
+    assert "Mostrar mais ({count})" in tables["active-installment"]
+
+
+@pytest.mark.integration
+def test_pending_rules_come_first(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "ORDER")
+    for name in ("First", "Second"):
+        rule = {"kind": "fixed", "description": name, "to_account": acc.id, "amount_str": "10"}
+        page = client.post("/recurring", data=rule).text
+    first, second = storage.recurring_rules.all()
+    assert page.index("First") < page.index("Second")
+    page = client.post(f"/recurring/{first.id}/post", data={"period": current_period()}).text
+    table = _tables(page)["active-fixed"]
+    assert table.index("Second") < table.index("First")
+    assert second.id in {r.id for r in pending_for_period(current_period(), storage)}
 
 
 @pytest.mark.integration
@@ -521,6 +544,8 @@ def test_each_sub_tab_has_the_categories_of_its_rules(client: TestClient, storag
         )
         create_rule(data, storage)
     active, finished = client.get("/transactions").text.split("data-category-filter-bar=")[1:]
+    assert active.startswith('"active-fixed"')
+    assert finished.startswith('"finished-fixed"')
     assert 'data-category-chip="Housing"' in active
     assert 'data-category-chip="Health"' not in active
     assert 'data-category-chip="Health"' in finished

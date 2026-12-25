@@ -410,15 +410,6 @@ Entries tracked and not yet resolved SHALL be listed in a table of their own, na
 - WHEN it is resolved
 - THEN it is among the other entries, and the table "To resolve" is gone
 
-### Requirement: Only tables with rules
-
-The tab of recurring rules SHALL leave out the tables that would be empty: active or finished, fixed or in installments. Without any active rule, it SHALL say so.
-
-#### Scenario: Only fixed rules
-
-- GIVEN one active fixed rule, and no other
-- THEN a single table is shown
-
 ### Requirement: Entries by month
 
 The entries SHALL be limited with one click to those of last month or of the current month, whole months in both cases, or to custom dates typed in a dialog, of which either can be left empty. The choice in use SHALL be highlighted and can be cleared. Every entry SHALL be shown while there is none. Entries to resolve are always all shown.
@@ -474,3 +465,34 @@ The recurring rules SHALL be divided into two tabs: active, shown first, and fin
 - GIVEN the active rules are limited to a category
 - WHEN the tab of finished rules is opened
 - THEN all the finished rules are shown
+
+### Requirement: Fixed rules and installments apart
+
+Active and finished rules SHALL each be divided into fixed ones, shown first, and installments, shown one kind at a time. Each kind SHALL be filtered by the categories of its own rules, and say so when there is no rule.
+
+#### Scenario: Looking at the installments
+
+- GIVEN the active fixed rules are shown
+- WHEN "Installments" is chosen
+- THEN the active installments are shown instead
+
+### Requirement: Few rules at first
+
+A table of rules SHALL show 5 of those that match its filter, the ones pending this month first. If there are more, its last row SHALL say how many, and show up to 20 when clicked, then 20 more each time. When all are shown, it SHALL go back to 5. What is shown SHALL stay the same when a rule is changed.
+
+#### Scenario: Eighteen rules
+
+- GIVEN 18 active fixed rules
+- WHEN the last row, "Show more (13)", is clicked
+- THEN the 18 are shown, and the last row is "Show less"
+
+#### Scenario: More than twenty
+
+- GIVEN 45 active fixed rules, of which 5 are shown
+- WHEN the last row is clicked twice
+- THEN 40 are shown, and the last row says that 5 are left
+
+#### Scenario: Five or fewer
+
+- GIVEN 5 active fixed rules
+- THEN all are shown, without that row

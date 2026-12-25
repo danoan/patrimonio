@@ -156,30 +156,51 @@ document.body.addEventListener("htmx:afterRequest", (e) => {
   form.reset();
 });
 
-// Category filter chips: multi-select OR filter over the recurring rules in the element the bar
-// names. The bars live outside the htmx-swapped #recurring-list, so selection survives every
-// post/skip/delete/inline-edit refresh; re-applied below.
-function applyCategoryFilter() {
-  document.querySelectorAll("[data-category-filter-bar]").forEach((bar) => {
-    const active = Array.from(bar.querySelectorAll(".chip.active")).map(
-      (chip) => chip.dataset.categoryChip
-    );
-    const rows = `${bar.dataset.categoryFilterBar} tr[data-category]`;
-    document.querySelectorAll(rows).forEach((row) => {
-      const shown = active.length === 0 || active.includes(row.dataset.category);
-      row.style.display = shown ? "" : "none";
-    });
+// Tables of recurring rules (data-rules): they show the rules of the chosen categories (any of
+// them, or all if none is chosen), a few at first, and more with the button in the last row.
+// The chips live outside the htmx-swapped #recurring-list, and the limits here, so that both
+// survive every post/skip/delete/inline-edit refresh.
+const FEW_RULES = 5;
+const MORE_RULES = 20;
+const ruleLimits = {}; // by id of the table
+
+function rulesOf(table) {
+  const chips = document.querySelectorAll(
+    `[data-category-filter-bar="${table.id}"] .chip.active`,
+  );
+  const chosen = [...chips].map((chip) => chip.dataset.categoryChip);
+  const all = [...table.querySelectorAll("tr[data-category]")];
+  const matching = all.filter((r) => chosen.length === 0 || chosen.includes(r.dataset.category));
+  return { all, matching, limit: ruleLimits[table.id] ?? FEW_RULES };
+}
+
+function showRules() {
+  document.querySelectorAll("[data-rules]").forEach((table) => {
+    const { all, matching, limit } = rulesOf(table);
+    const shown = new Set(matching.slice(0, limit));
+    all.forEach((row) => { row.hidden = !shown.has(row); });
+    const button = table.querySelector("[data-show-more]");
+    if (!button) return;
+    const left = matching.length - shown.size;
+    button.closest("tr").hidden = matching.length <= FEW_RULES;
+    button.textContent = left > 0 ? button.dataset.more.replace("{count}", left) : button.dataset.less;
   });
 }
 
 document.addEventListener("click", (e) => {
   const chip = e.target.closest("[data-category-chip]");
-  if (!chip) return;
-  chip.classList.toggle("active");
-  applyCategoryFilter();
+  if (chip) chip.classList.toggle("active");
+  const table = e.target.closest("[data-show-more]")?.closest("[data-rules]");
+  if (table) {
+    const { matching, limit } = rulesOf(table);
+    if (matching.length <= limit) ruleLimits[table.id] = FEW_RULES;
+    else ruleLimits[table.id] = limit < MORE_RULES ? MORE_RULES : limit + MORE_RULES;
+  }
+  if (chip || table) showRules();
 });
 
-document.body.addEventListener("htmx:afterSwap", applyCategoryFilter);
+document.body.addEventListener("htmx:afterSwap", showRules);
+showRules();
 
 // htmx-fetched modals: each lives in an always-present empty container that
 // htmx swaps the <dialog> markup into; call showModal() explicitly (rather

@@ -368,7 +368,11 @@
     "group_by_account": "Account",
     "tab_active": "Active",
     "tab_finished": "Finished",
-    "no_finished_rules": "No finished rules."
+    "tab_fixed": "Fixed",
+    "tab_installment": "Installments",
+    "no_rules_of_kind": "No rules here.",
+    "show_more": "Show more ({count})",
+    "show_less": "Show less"
   },
   "usd_events": {
     "col_fx": "Rate",
