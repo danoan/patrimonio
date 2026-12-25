@@ -105,6 +105,8 @@ def test_recurring_rules(api: TestClient) -> None:
     assert [o["pending_count"] for o in options] == [0, 0, 1]
     last = {"period": options[-1]["period"]}
     assert len(api.post("/recurring-rules/post-pending", json=last).json()) == 1
+    assert api.post(f"{url}/finish").json()["end_period"] == options[-1]["period"]
+    assert api.post(f"{url}/finish").status_code == 422
     assert api.delete(f"{url}?delete_txns=true").status_code == 204
     assert api.get(url).status_code == 404
     assert api.get("/transactions").json()["total"] == 0

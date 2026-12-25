@@ -48,7 +48,8 @@
     "confirm_remove_rule_txns": "Remover também os lançamentos já criados por esta regra?",
     "account_not_found": "Conta não encontrada",
     "person_not_found": "Pessoa não encontrada",
-    "instrument_not_found": "Instrumento não encontrado"
+    "instrument_not_found": "Instrumento não encontrado",
+    "finished": "Regra terminada"
   },
   "locale": {
     "name": "Português (Brasil)",
@@ -360,7 +361,7 @@
     "rule_count": "{count} regra(s)",
     "config_modal_title": "Configurações da regra",
     "notes_label": "Nota",
-    "config_tooltip": "Notas e tags",
+    "config_tooltip": "Dia, notas e tags",
     "tags_placeholder": "ex: casa, fixo",
     "fixed_expense_marker_tooltip": "Conta para o total de despesas fixas do casal",
     "group_by_label": "Agrupar por:",
@@ -372,7 +373,11 @@
     "tab_installment": "Parcelas",
     "no_rules_of_kind": "Nenhuma regra aqui.",
     "show_more": "Mostrar mais ({count})",
-    "show_less": "Mostrar menos"
+    "show_less": "Mostrar menos",
+    "col_end": "Fim",
+    "finish_tooltip": "Terminar esta regra",
+    "confirm_finish": "Terminar \"{name}\" em {period}? Nenhum outro lançamento será criado, e isto não pode ser desfeito.",
+    "confirm_finish_pending": "Terminar \"{name}\" em {period}? O lançamento deste mês não foi feito e não será: se já foi pago, cancele e lance-o antes. Isto não pode ser desfeito."
   },
   "usd_events": {
     "col_fx": "Taxa",

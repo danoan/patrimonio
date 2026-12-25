@@ -48,7 +48,8 @@
     "confirm_remove_rule_txns": "Also remove the entries already created by this rule?",
     "account_not_found": "Account not found",
     "person_not_found": "Person not found",
-    "instrument_not_found": "Instrument not found"
+    "instrument_not_found": "Instrument not found",
+    "finished": "Rule finished"
   },
   "locale": {
     "name": "English",
@@ -360,7 +361,7 @@
     "rule_count": "{count} rule(s)",
     "config_modal_title": "Rule settings",
     "notes_label": "Note",
-    "config_tooltip": "Notes and tags",
+    "config_tooltip": "Day, notes and tags",
     "tags_placeholder": "e.g. home, fixed",
     "fixed_expense_marker_tooltip": "Counts toward the couple's fixed expenses total",
     "group_by_label": "Group by:",
@@ -372,7 +373,11 @@
     "tab_installment": "Installments",
     "no_rules_of_kind": "No rules here.",
     "show_more": "Show more ({count})",
-    "show_less": "Show less"
+    "show_less": "Show less",
+    "col_end": "End",
+    "finish_tooltip": "Finish this rule",
+    "confirm_finish": "Finish \"{name}\" in {period}? No more entries will be created for it, and this cannot be undone.",
+    "confirm_finish_pending": "Finish \"{name}\" in {period}? The entry of this month was not posted and will not be: if it was paid, cancel and post it first. This cannot be undone."
   },
   "usd_events": {
     "col_fx": "Rate",

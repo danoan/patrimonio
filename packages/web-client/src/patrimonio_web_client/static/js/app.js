@@ -320,11 +320,15 @@ function notify(text, isError = false) {
 }
 
 // Something was saved, unless the answer is the same input again, with an error next to it.
-// An element can say which message fits, if its verb does not, with data-notify.
+// An element can say which message fits, if its verb does not, with data-notify. It is read
+// before the request, as the element may be gone from the page after it.
+document.body.addEventListener("htmx:beforeRequest", (e) => {
+  e.detail.requestConfig.message = e.detail.elt.dataset.notify;
+});
 document.body.addEventListener("htmx:afterRequest", (e) => {
-  const { successful, requestConfig, elt, xhr } = e.detail;
+  const { successful, requestConfig, xhr } = e.detail;
   if (!successful || requestConfig.verb === "get" || xhr.getResponseHeader("X-Rejected")) return;
-  const message = elt.dataset.notify ?? (requestConfig.verb === "delete" ? "removed" : "saved");
+  const message = requestConfig.message ?? (requestConfig.verb === "delete" ? "removed" : "saved");
   notify(notification.dataset[message]);
 });
 

@@ -188,7 +188,13 @@ def patch_rule_field(
     return _render_list(request, api)
 
 
-# --- Notes and tags ---
+@router.post("/{rule_id}/finish", response_class=HTMLResponse)
+def finish_rule(rule_id: int, request: Request, api: ApiDep) -> HTMLResponse:
+    api.finish_recurring_rule(rule_id)
+    return _render_list(request, api)
+
+
+# --- Day, notes and tags ---
 
 
 @router.get("/{rule_id}/config/edit", response_class=HTMLResponse)

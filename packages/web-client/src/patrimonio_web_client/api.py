@@ -225,6 +225,9 @@ class ApiClient:
     def skip_recurring_rule(self, rule_id: int, data: PeriodInput) -> RecurringEvent:
         return self._call(RecurringEvent, "POST", f"/recurring-rules/{rule_id}/skip", data)
 
+    def finish_recurring_rule(self, rule_id: int) -> RecurringRule:
+        return self._call(RecurringRule, "POST", f"/recurring-rules/{rule_id}/finish")
+
     # --- Net worth ---
 
     def networth(self) -> Networth:

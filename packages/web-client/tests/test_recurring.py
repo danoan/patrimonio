@@ -582,3 +582,37 @@ def test_each_sub_tab_has_the_categories_of_its_rules(client: TestClient, storag
     assert 'data-category-chip="Health"' not in active
     assert 'data-category-chip="Health"' in finished
     assert 'data-category-chip="Housing"' not in finished
+
+
+@pytest.mark.integration
+def test_finishing_a_fixed_rule(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "FINISH")
+    rule = {"kind": "fixed", "description": "Gym", "from_account": acc.id, "amount_str": "10"}
+    page = client.post("/recurring", data=rule).text
+    rule_id = storage.recurring_rules.all()[0].id
+    url = f"/recurring/{rule_id}/finish"
+    period = current_period()
+    assert f'hx-post="{url}"' in _tables(page)["active-fixed"]
+    assert "não foi feito" in page  # the confirmation says that this month will be left out
+    page = client.post(f"/recurring/{rule_id}/post", data={"period": period}).text
+    assert "não foi feito" not in page
+
+    tables = _tables(client.post(url).text)
+    assert "Gym" not in tables["active-fixed"]
+    finished = tables["finished-fixed"].split("</table>")[0]
+    assert "Gym" in finished
+    assert ">Fim</th>" in finished
+    assert f">{period}</td>" in finished
+    assert "/finish" not in finished
+    assert client.post(url).status_code == 422
+
+
+@pytest.mark.integration
+def test_only_fixed_rules_that_started_can_be_finished(
+    client: TestClient, storage: Storage
+) -> None:
+    acc = _seed_account(storage, "LATER")
+    rule = {"description": "X", "from_account": acc.id, "amount_str": "10"}
+    client.post("/recurring", data=rule | {"kind": "installment", "installments": "3"})
+    page = client.post("/recurring", data=rule | {"kind": "fixed", "start_period": "2099-01"}).text
+    assert "/finish" not in page

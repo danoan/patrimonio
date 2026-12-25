@@ -167,10 +167,34 @@ def list_rules(storage: Storage, active_only: bool = True) -> list[RecurringRule
 
 
 def is_rule_finished(rule: RecurringRule, storage: Storage) -> bool:
-    """True once the rule's date range has passed or its installments are used up."""
+    """True once its installments are used up, or no month up to its last one is left to act on."""
     if _installments_used_up(rule, storage):
         return True
-    return bool(rule.end_period and rule.end_period < current_period())
+    return bool(rule.end_period) and not _months_left(rule, rule.end_period, storage)
+
+
+def _months_left(rule: RecurringRule, last_period: str, storage: Storage) -> list[str]:
+    """Months from the current one (or the rule's first) that were neither posted nor skipped."""
+    acted_on = {e.period for e in storage.recurring_events.for_rule(rule.id)}
+    first_period = max(current_period(), rule.start_period or "")
+    return [p for p in periods_between(first_period, last_period) if p not in acted_on]
+
+
+def finish_rule(rule_id: int, storage: Storage) -> RecurringRule:
+    """End the rule with the current month, which is skipped if it was not posted.
+
+    Months already posted ahead are kept: the rule then ends with the last of them.
+    """
+    rule = require_rule(rule_id, storage)
+    if is_rule_finished(rule, storage):
+        raise DomainError(f"Rule {rule_id} is already finished")
+    events = storage.recurring_events.for_rule(rule_id)
+    last_period = max([current_period(), *(e.period for e in events if e.status == "posted")])
+    if rule.start_period and rule.start_period > last_period:
+        raise DomainError(f"Rule {rule_id} has not started yet: delete it instead")
+    for period in _months_left(rule, last_period, storage):
+        skip_rule(rule_id, period, storage)
+    return storage.recurring_rules.save(rule.model_copy(update={"end_period": last_period}))
 
 
 def rules_by_status(storage: Storage) -> tuple[list[RecurringRule], list[RecurringRule]]:

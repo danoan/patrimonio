@@ -2,6 +2,7 @@ from datetime import date
 
 import pytest
 
+from patrimonio_core.errors import DomainError
 from patrimonio_core.models import Account, RecurringRule
 from patrimonio_core.periods import current_period
 from patrimonio_core.schemas import RecurringRuleCreate, RecurringRuleUpdate
@@ -10,6 +11,7 @@ from patrimonio_core.services.recurring import (
     backfill_past_periods,
     create_rule,
     delete_rule,
+    finish_rule,
     group_active_rules_by_account,
     installment_progress,
     is_rule_finished,
@@ -810,3 +812,63 @@ def test_update_tags_sets_and_clears(storage: Storage) -> None:
 def test_update_tags_missing_rule_raises(storage: Storage) -> None:
     with pytest.raises(ValueError, match="not found"):
         update_rule(9999, RecurringRuleUpdate(tags="x"), storage)
+
+
+@pytest.mark.unit
+def test_rule_is_finished_once_its_last_month_is_posted(storage: Storage) -> None:
+    rule = _make_rule(storage, _make_account(storage).id)
+    this_period = current_period()
+    storage.recurring_rules.save(rule.model_copy(update={"end_period": this_period}))
+    assert rules_by_status(storage)[1] == []
+    post_rule(rule.id, this_period, storage)
+    assert [r.id for r in rules_by_status(storage)[1]] == [rule.id]
+
+
+@pytest.mark.unit
+def test_finish_rule_after_posting_this_month(storage: Storage) -> None:
+    rule = _make_rule(storage, _make_account(storage).id)
+    this_period = current_period()
+    post_rule(rule.id, this_period, storage)
+    assert finish_rule(rule.id, storage).end_period == this_period
+    assert [r.id for r in rules_by_status(storage)[1]] == [rule.id]
+    assert [e.status for e in storage.recurring_events.for_rule(rule.id)] == ["posted"]
+    assert pending_for_period(_shift_period(this_period, 1), storage) == []
+
+
+@pytest.mark.unit
+def test_finish_rule_skips_this_month_if_not_posted(storage: Storage) -> None:
+    rule = _make_rule(storage, _make_account(storage).id)
+    this_period = current_period()
+    assert finish_rule(rule.id, storage).end_period == this_period
+    assert [r.id for r in rules_by_status(storage)[1]] == [rule.id]
+    assert pending_for_period(this_period, storage) == []
+    assert storage.txns.all() == []
+
+
+@pytest.mark.unit
+def test_finish_rule_keeps_the_months_posted_ahead(storage: Storage) -> None:
+    rule = _make_rule(storage, _make_account(storage).id)
+    ahead = _shift_period(current_period(), 2)
+    post_rule(rule.id, ahead, storage)
+    assert finish_rule(rule.id, storage).end_period == ahead
+    assert is_rule_finished(finished := list_rules(storage)[0], storage)
+    assert finished.end_period == ahead
+    assert len(storage.txns.all()) == 1
+
+
+@pytest.mark.unit
+def test_finish_rule_twice_is_refused(storage: Storage) -> None:
+    rule = _make_rule(storage, _make_account(storage).id)
+    finish_rule(rule.id, storage)
+    with pytest.raises(DomainError, match="already finished"):
+        finish_rule(rule.id, storage)
+
+
+@pytest.mark.unit
+def test_finish_rule_not_started_is_refused(storage: Storage) -> None:
+    rule = _make_rule(storage, _make_account(storage).id)
+    following = _shift_period(current_period(), 1)
+    storage.recurring_rules.save(rule.model_copy(update={"start_period": following}))
+    with pytest.raises(DomainError, match="not started"):
+        finish_rule(rule.id, storage)
+    assert list_rules(storage)[0].end_period is None

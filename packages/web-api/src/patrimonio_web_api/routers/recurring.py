@@ -63,3 +63,9 @@ def post_rule(rule_id: int, data: PeriodInput, storage: StorageDep) -> Recurring
 @router.post("/{rule_id}/skip", status_code=201)
 def skip_rule(rule_id: int, data: PeriodInput, storage: StorageDep) -> RecurringEvent:
     return recurring.skip_rule(rule_id, data.period, storage)
+
+
+@router.post("/{rule_id}/finish")
+def finish_rule(rule_id: int, storage: StorageDep) -> RecurringRule:
+    """End the rule with the current month, which is skipped if it was not posted."""
+    return recurring.finish_rule(rule_id, storage)

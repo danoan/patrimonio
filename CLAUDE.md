@@ -54,6 +54,7 @@ Balances, tier totals, and grand total are always computed — never stored (exc
 - `update_rule` affects *future* posts only — already-posted events are immutable.
 - `skip_rule` affects one month only and does not carry forward.
 - Installment rules auto-stop when `posted_count == installments`.
+- `finish_rule` ends a rule with the current month, skipping it if it was not posted. A rule is finished once no month up to its last one is left to post or skip.
 
 **Stock positions** use weighted average cost (not FIFO). Realized gain and PFU reserve are computed and stored on the sell row for auditability.
 
