@@ -2,16 +2,16 @@
 {% from "partials/_resolution_cell.html" import resolution_cell with context %}
 {% from "partials/_notes_badge.html" import notes_badge with context %}
 {% macro txn_edit_url(txn_id, field) -%}
-/movimentos/{{ txn_id }}/field/{{ field }}/edit?view=statement&account_id={{ account_id }}
+/transactions/{{ txn_id }}/field/{{ field }}/edit?view=statement&account_id={{ account_id }}
 {%- endmacro %}
 {% macro toggle_url(txn_id, needs_resolution) -%}
-/movimentos/{{ txn_id }}/needs-resolution?needs_resolution={{ needs_resolution }}&view=statement&account_id={{ account_id }}
+/transactions/{{ txn_id }}/needs-resolution?needs_resolution={{ needs_resolution }}&view=statement&account_id={{ account_id }}
 {%- endmacro %}
 {% macro resolve_edit_url(txn_id) -%}
-/movimentos/{{ txn_id }}/resolve/edit?view=statement&account_id={{ account_id }}
+/transactions/{{ txn_id }}/resolve/edit?view=statement&account_id={{ account_id }}
 {%- endmacro %}
 {% macro notes_open_url(txn_id) -%}
-/movimentos/{{ txn_id }}/notes?view=statement&account_id={{ account_id }}
+/transactions/{{ txn_id }}/notes?view=statement&account_id={{ account_id }}
 {%- endmacro %}
 {% if oob_balance %}
 <div id="current-balance-value" hx-swap-oob="true" class="kpi-card__value {% if current_balance >= 0 %}pos{% else %}neg{% endif %}">
@@ -63,7 +63,7 @@
             style="color:var(--neg)"
             title="{{ t('common.remove_txn') }}"
             aria-label="{{ t('common.remove_txn') }}"
-            hx-delete="/contas/{{ account_id }}/lancamentos/{{ row.txn.id }}"
+            hx-delete="/accounts/{{ account_id }}/transactions/{{ row.txn.id }}"
             hx-target="#account-statement"
             hx-swap="outerHTML"
             hx-confirm="{{ t('common.confirm_remove_txn') }}"

@@ -9,7 +9,7 @@ from app.db import get_session
 from app.services import division
 from app.templates_env import templates
 
-router = APIRouter(prefix="/divisao")
+router = APIRouter(prefix="/division")
 
 
 def _parse_date(raw: str | None) -> date | None:
@@ -20,7 +20,7 @@ def _parse_date(raw: str | None) -> date | None:
 
 
 @router.get("", response_class=HTMLResponse)
-def show_divisao(
+def show_division(
     request: Request,
     start: Annotated[str | None, Query()] = None,
     end: Annotated[str | None, Query()] = None,
@@ -29,6 +29,6 @@ def show_divisao(
     split = division.compute_split(session, _parse_date(start), _parse_date(end))
     return templates.TemplateResponse(
         request,
-        "pages/divisao.html",
+        "pages/division.html",
         {"split": split},
     )

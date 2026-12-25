@@ -136,9 +136,9 @@ a:visited { color: var(--link); }
   font-weight: 500;
 }
 
-.kpi-card--imediato .kpi-card__value { color: var(--tier-imediato); }
-.kpi-card--diferido .kpi-card__value { color: var(--tier-diferido); }
-.kpi-card--alocado  .kpi-card__value { color: var(--tier-alocado); }
+.kpi-card--immediate .kpi-card__value { color: var(--tier-immediate); }
+.kpi-card--deferred .kpi-card__value { color: var(--tier-deferred); }
+.kpi-card--allocated  .kpi-card__value { color: var(--tier-allocated); }
 
 /* ── Tables ──────────────────────────────────────── */
 .table-wrap { overflow-x: auto; }
@@ -194,9 +194,9 @@ tr:hover td { background: var(--paper); }
   letter-spacing: 0.04em;
 }
 
-.tier--Imediato { background: color-mix(in srgb, var(--tier-imediato) 15%, transparent); color: var(--tier-imediato); }
-.tier--Diferido  { background: color-mix(in srgb, var(--tier-diferido) 15%, transparent); color: var(--tier-diferido); }
-.tier--Alocado   { background: color-mix(in srgb, var(--tier-alocado) 15%, transparent); color: var(--tier-alocado); }
+.tier--immediate { background: color-mix(in srgb, var(--tier-immediate) 15%, transparent); color: var(--tier-immediate); }
+.tier--deferred  { background: color-mix(in srgb, var(--tier-deferred) 15%, transparent); color: var(--tier-deferred); }
+.tier--allocated   { background: color-mix(in srgb, var(--tier-allocated) 15%, transparent); color: var(--tier-allocated); }
 
 /* ── Forms ───────────────────────────────────────── */
 .form-row {
@@ -280,8 +280,8 @@ input.num-input {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  background: color-mix(in srgb, var(--tier-diferido) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--tier-diferido) 40%, transparent);
+  background: color-mix(in srgb, var(--tier-deferred) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tier-deferred) 40%, transparent);
   border-radius: var(--radius);
   padding: 0.75rem 1rem;
   margin-bottom: 1.25rem;
@@ -450,8 +450,8 @@ input.num-input {
   font-family: inherit;
 }
 .badge--pending {
-  background: color-mix(in srgb, var(--tier-diferido) 15%, transparent);
-  color: var(--tier-diferido);
+  background: color-mix(in srgb, var(--tier-deferred) 15%, transparent);
+  color: var(--tier-deferred);
 }
 .badge--resolved {
   background: color-mix(in srgb, var(--pos) 15%, transparent);

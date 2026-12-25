@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 
-def _seed_account(session: Session, code: str, tier: str = "Imediato") -> Account:
+def _seed_account(session: Session, code: str, tier: str = "immediate") -> Account:
     return create_account(
         AccountCreate(code=code, name=code, tier=tier, opening_date="2024-01-01"),
         session,
@@ -50,86 +50,86 @@ def test_overview_chart_renders_with_multi_month_history(
 def test_overview_kpis_partial(client: TestClient) -> None:
     response = client.get("/partials/kpis")
     assert response.status_code == 200
-    assert "Imediato" in response.text
+    assert "immediate" in response.text
 
 
 @pytest.mark.integration
-def test_contas_page(client: TestClient, session: Session) -> None:
+def test_accounts_page(client: TestClient, session: Session) -> None:
     _seed_account(session, "CONTAS-TEST")
-    response = client.get("/contas")
+    response = client.get("/accounts")
     assert response.status_code == 200
     assert "CONTAS-TEST" in response.text
 
 
 @pytest.mark.integration
-def test_conta_detail_page(client: TestClient, session: Session) -> None:
+def test_account_detail_page(client: TestClient, session: Session) -> None:
     _seed_account(session, "DETAIL-ACC")
-    response = client.get("/contas/DETAIL-ACC")
+    response = client.get("/accounts/DETAIL-ACC")
     assert response.status_code == 200
     assert "DETAIL-ACC" in response.text
 
 
 @pytest.mark.integration
-def test_conta_detail_not_found(client: TestClient) -> None:
-    response = client.get("/contas/DOESNOTEXIST")
+def test_account_detail_not_found(client: TestClient) -> None:
+    response = client.get("/accounts/DOESNOTEXIST")
     assert response.status_code == 404
 
 
 @pytest.mark.integration
-def test_divisao_page(client: TestClient, session: Session) -> None:
-    response = client.get("/divisao")
+def test_division_page(client: TestClient, session: Session) -> None:
+    response = client.get("/division")
     assert response.status_code == 200
 
 
 @pytest.mark.integration
-def test_divisao_with_people(client: TestClient, session: Session) -> None:
+def test_division_with_people(client: TestClient, session: Session) -> None:
     p = Person(
         name="Daniel",
         gross_cents=400000,
         net_before_taxes_cents=320000,
-        net_imposable_cents=320000,
-        net_imposable_avg_cents=320000,
-        ir_rate=0.2,
+        net_taxable_cents=320000,
+        net_taxable_avg_cents=320000,
+        withholding_rate=0.2,
     )
     session.add(p)
     session.commit()
-    response = client.get("/divisao")
+    response = client.get("/division")
     assert response.status_code == 200
     assert "Daniel" in response.text
 
 
 @pytest.mark.integration
-def test_divisao_date_range_params(client: TestClient) -> None:
-    response = client.get("/divisao", params={"start": "2024-03-20", "end": "2024-04-05"})
+def test_division_date_range_params(client: TestClient) -> None:
+    response = client.get("/division", params={"start": "2024-03-20", "end": "2024-04-05"})
     assert response.status_code == 200
     assert 'value="2024-03-20"' in response.text
     assert 'value="2024-04-05"' in response.text
 
 
 @pytest.mark.integration
-def test_divisao_invalid_dates_fall_back_to_month(client: TestClient) -> None:
+def test_division_invalid_dates_fall_back_to_month(client: TestClient) -> None:
     from app.services.division import month_range
 
-    response = client.get("/divisao", params={"start": "garbage", "end": ""})
+    response = client.get("/division", params={"start": "garbage", "end": ""})
     assert response.status_code == 200
     assert f'value="{month_range()[0].isoformat()}"' in response.text
 
 
 @pytest.mark.integration
-def test_acoes_page(client: TestClient) -> None:
-    response = client.get("/acoes")
+def test_stocks_page(client: TestClient) -> None:
+    response = client.get("/stocks")
     assert response.status_code == 200
 
 
 @pytest.mark.integration
-def test_acoes_us_page(client: TestClient) -> None:
-    response = client.get("/acoes-us")
+def test_stocks_usd_page(client: TestClient) -> None:
+    response = client.get("/stocks-usd")
     assert response.status_code == 200
 
 
 @pytest.mark.integration
 def test_config_page(client: TestClient) -> None:
-    response = client.get("/config")
+    response = client.get("/settings")
     assert response.status_code == 200
     assert "PFU" in response.text
 
@@ -137,14 +137,14 @@ def test_config_page(client: TestClient) -> None:
 @pytest.mark.integration
 def test_create_person_via_config(client: TestClient) -> None:
     response = client.post(
-        "/config/pessoas",
+        "/settings/people",
         data={
             "name": "Sofia",
             "gross_str": "3000.00",
             "net_before_taxes_str": "2400.00",
-            "net_imposable_str": "2400.00",
-            "net_imposable_avg_str": "2400.00",
-            "ir_str": "16,67",
+            "net_taxable_str": "2400.00",
+            "net_taxable_avg_str": "2400.00",
+            "withholding_str": "16,67",
         },
     )
     assert response.status_code == 200
@@ -152,10 +152,10 @@ def test_create_person_via_config(client: TestClient) -> None:
 
 
 @pytest.mark.integration
-def test_rename_account_via_contas(client: TestClient, session: Session) -> None:
+def test_rename_account_via_accounts(client: TestClient, session: Session) -> None:
     acc = _seed_account(session, "RENAME-ACC")
     response = client.patch(
-        f"/contas/{acc.id}/field/name",
+        f"/accounts/{acc.id}/field/name",
         data={"value": "Renamed Account"},
     )
     assert response.status_code == 200
@@ -163,33 +163,33 @@ def test_rename_account_via_contas(client: TestClient, session: Session) -> None
 
 
 @pytest.mark.integration
-def test_delete_lancamento_from_extrato(client: TestClient, session: Session) -> None:
+def test_delete_transaction_from_statement(client: TestClient, session: Session) -> None:
     acc = _seed_account(session, "DEL-EXT")
     txn = create_txn(
-        TxnCreate(date="2024-01-01", to_account=acc.id, amount_cents=1000, comment="Remover-me"),
+        TxnCreate(date="2024-01-01", to_account=acc.id, amount_cents=1000, comment="Remove-me"),
         session,
     )
-    response = client.request("DELETE", f"/contas/{acc.id}/lancamentos/{txn.id}")
+    response = client.request("DELETE", f"/accounts/{acc.id}/transactions/{txn.id}")
     assert response.status_code == 200
-    assert "Remover-me" not in response.text
+    assert "Remove-me" not in response.text
     assert 'hx-swap-oob="true"' in response.text
 
-    detail = client.get(f"/contas/{acc.code}")
-    assert "Remover-me" not in detail.text
+    detail = client.get(f"/accounts/{acc.code}")
+    assert "Remove-me" not in detail.text
 
 
 @pytest.mark.integration
 def test_update_pfu(client: TestClient) -> None:
-    response = client.post("/config/pfu", data={"pfu": "0.28"})
+    response = client.post("/settings/pfu", data={"pfu": "0.28"})
     assert response.status_code == 200
     assert "0.28" in response.text
 
 
 @pytest.mark.integration
 def test_update_fixed_expense_tag(client: TestClient) -> None:
-    response = client.post("/config/fixed-expense-tag", data={"tag": "casa"})
+    response = client.post("/settings/fixed-expense-tag", data={"tag": "home"})
     assert response.status_code == 200
-    assert "casa" in response.text
+    assert "home" in response.text
     assert 'id="fixed-expense-tag-val"' in response.text
 
 
@@ -197,8 +197,8 @@ def test_update_fixed_expense_tag(client: TestClient) -> None:
 def test_config_page_lists_rule_tags(client: TestClient, session: Session) -> None:
     from app.models.tables import RecurringRule
 
-    session.add(RecurringRule(kind="fixed", description="Aluguel", amount_cents=1000, tags="casa"))
+    session.add(RecurringRule(kind="fixed", description="Rent", amount_cents=1000, tags="home"))
     session.commit()
-    response = client.get("/config")
+    response = client.get("/settings")
     assert response.status_code == 200
-    assert "casa" in response.text
+    assert "home" in response.text

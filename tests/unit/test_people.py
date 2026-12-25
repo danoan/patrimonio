@@ -8,17 +8,17 @@ def _add_person(
     session: Session,
     name: str = "Daniel",
     gross: int = 400000,
-    ir_rate: float = 0.2,
+    withholding_rate: float = 0.2,
     net_before_taxes: int = 320000,
-    net_imposable: int = 320000,
+    net_taxable: int = 320000,
 ) -> Person:
     p = Person(
         name=name,
         gross_cents=gross,
         net_before_taxes_cents=net_before_taxes,
-        net_imposable_cents=net_imposable,
-        net_imposable_avg_cents=net_imposable,
-        ir_rate=ir_rate,
+        net_taxable_cents=net_taxable,
+        net_taxable_avg_cents=net_taxable,
+        withholding_rate=withholding_rate,
     )
     session.add(p)
     session.commit()
@@ -48,24 +48,24 @@ def test_update_field_net_before_taxes_cents(session: Session) -> None:
 
 
 @pytest.mark.unit
-def test_update_field_net_imposable_cents(session: Session) -> None:
+def test_update_field_net_taxable_cents(session: Session) -> None:
     p = _add_person(session)
-    updated = update_field(p.id, "net_imposable_cents", "3300,00", session)  # type: ignore[arg-type]
-    assert updated.net_imposable_cents == 330000
+    updated = update_field(p.id, "net_taxable_cents", "3300,00", session)  # type: ignore[arg-type]
+    assert updated.net_taxable_cents == 330000
 
 
 @pytest.mark.unit
-def test_update_field_net_imposable_avg_cents(session: Session) -> None:
+def test_update_field_net_taxable_avg_cents(session: Session) -> None:
     p = _add_person(session)
-    updated = update_field(p.id, "net_imposable_avg_cents", "3100,00", session)  # type: ignore[arg-type]
-    assert updated.net_imposable_avg_cents == 310000
+    updated = update_field(p.id, "net_taxable_avg_cents", "3100,00", session)  # type: ignore[arg-type]
+    assert updated.net_taxable_avg_cents == 310000
 
 
 @pytest.mark.unit
-def test_update_field_ir_rate(session: Session) -> None:
+def test_update_field_withholding_rate(session: Session) -> None:
     p = _add_person(session)
-    updated = update_field(p.id, "ir_rate", "22,4", session)  # type: ignore[arg-type]
-    assert updated.ir_rate == pytest.approx(0.224)
+    updated = update_field(p.id, "withholding_rate", "22,4", session)  # type: ignore[arg-type]
+    assert updated.withholding_rate == pytest.approx(0.224)
 
 
 @pytest.mark.unit
@@ -86,7 +86,7 @@ def test_update_field_invalid_gross_raises(session: Session) -> None:
 def test_update_field_invalid_rate_raises(session: Session) -> None:
     p = _add_person(session)
     with pytest.raises(ValueError, match="invalid rate"):
-        update_field(p.id, "ir_rate", "abc", session)  # type: ignore[arg-type]
+        update_field(p.id, "withholding_rate", "abc", session)  # type: ignore[arg-type]
 
 
 @pytest.mark.unit

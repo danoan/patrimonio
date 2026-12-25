@@ -1,6 +1,6 @@
 {% from "partials/_editable_cell.html" import editable_cell %}
 {% macro rule_edit_url(rule_id, field) -%}
-/recorrentes/{{ rule_id }}/field/{{ field }}/edit
+/recurring/{{ rule_id }}/field/{{ field }}/edit
 {%- endmacro %}
 {% macro description_cell(rule) -%}
 {% set tags_list = (rule.tags or "").split(",") | map("trim") | list %}
@@ -16,8 +16,8 @@
         <th>{{ t('common.table.from') }}</th>
         <th>{{ t('common.table.to') }}</th>
         <th class="num">{{ t('common.table.amount') }}</th>
-        <th>{{ t('recorrentes.day_label') }}</th>
-        <th>{{ t('projecao.col_period') }}</th>
+        <th>{{ t('recurring.day_label') }}</th>
+        <th>{{ t('projection.col_period') }}</th>
         <th>{{ t('recurring_list.col_progress') }}</th>
         <th>{{ t('recurring_list.col_status') }}</th>
         <th></th>
@@ -45,7 +45,7 @@
         </td>
         <td>
           {% if rule.id in pending_ids %}
-          <span style="color:var(--tier-diferido);font-size:0.8rem">{{ t('recurring_list.status_pending') }}</span>
+          <span style="color:var(--tier-deferred);font-size:0.8rem">{{ t('recurring_list.status_pending') }}</span>
           {% else %}
           <span style="color:var(--pos);font-size:0.8rem">{{ t('recurring_list.status_ok') }}</span>
           {% endif %}
@@ -53,11 +53,11 @@
         <td>
           <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:nowrap">
           {% if rule.id in pending_ids %}
-          <form hx-post="/recorrentes/{{ rule.id }}/post" hx-target="#recurring-list" hx-swap="outerHTML">
+          <form hx-post="/recurring/{{ rule.id }}/post" hx-target="#recurring-list" hx-swap="outerHTML">
             <input type="hidden" name="period" value="{{ period }}">
             <button type="submit" class="btn btn--primary" style="font-size:0.75rem;padding:0.25rem 0.6rem">{{ t('common.actions.post') }}</button>
           </form>
-          <form hx-post="/recorrentes/{{ rule.id }}/skip" hx-target="#recurring-list" hx-swap="outerHTML">
+          <form hx-post="/recurring/{{ rule.id }}/skip" hx-target="#recurring-list" hx-swap="outerHTML">
             <input type="hidden" name="period" value="{{ period }}">
             <button type="submit" class="btn btn--secondary" style="font-size:0.75rem;padding:0.25rem 0.6rem">{{ t('common.actions.skip') }}</button>
           </form>
@@ -68,7 +68,7 @@
             style="{% if rule.notes or rule.tags %}color:var(--accent){% endif %}"
             title="{{ t('recurring_list.config_tooltip') }}"
             aria-label="{{ t('recurring_list.config_tooltip') }}"
-            hx-get="/recorrentes/{{ rule.id }}/config/edit"
+            hx-get="/recurring/{{ rule.id }}/config/edit"
             hx-target="#config-modal-container"
             hx-swap="innerHTML"
           >⚙️</button>
@@ -79,8 +79,10 @@
             title="{{ t('common.remove_rule') }}"
             aria-label="{{ t('common.remove_rule') }}"
             data-delete-rule
-            data-delete-url="/recorrentes/{{ rule.id }}"
-            hx-delete="/recorrentes/{{ rule.id }}?delete_txns=false"
+            data-confirm-rule="{{ t('common.confirm_remove_rule') }}"
+            data-confirm-txns="{{ t('common.confirm_remove_rule_txns') }}"
+            data-delete-url="/recurring/{{ rule.id }}"
+            hx-delete="/recurring/{{ rule.id }}?delete_txns=false"
             hx-target="#recurring-list"
             hx-swap="outerHTML"
           >🗑</button>

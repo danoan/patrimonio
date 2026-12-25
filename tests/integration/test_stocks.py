@@ -31,14 +31,14 @@ def _seed_trade(session: Session, instrument_id: int, qty: int = 10, price_cents
 @pytest.mark.integration
 def test_price_field_edit_widget_get(client: TestClient, session: Session) -> None:
     inst = _seed_instrument(session, "ACP1")
-    response = client.get(f"/acoes/instruments/{inst.id}/price/edit")
+    response = client.get(f"/stocks/instruments/{inst.id}/price/edit")
     assert response.status_code == 200
     assert 'name="value"' in response.text
 
 
 @pytest.mark.integration
 def test_price_field_edit_widget_unknown_instrument(client: TestClient) -> None:
-    response = client.get("/acoes/instruments/9999/price/edit")
+    response = client.get("/stocks/instruments/9999/price/edit")
     assert response.status_code == 404
 
 
@@ -46,7 +46,7 @@ def test_price_field_edit_widget_unknown_instrument(client: TestClient) -> None:
 def test_price_field_patch_valid(client: TestClient, session: Session) -> None:
     inst = _seed_instrument(session, "ACP2")
     _seed_trade(session, inst.id)  # type: ignore[arg-type]
-    response = client.patch(f"/acoes/instruments/{inst.id}/price", data={"value": "45,50"})
+    response = client.patch(f"/stocks/instruments/{inst.id}/price", data={"value": "45,50"})
     assert response.status_code == 200
     assert 'id="positions"' in response.text
     assert "45,50" in response.text
@@ -55,24 +55,24 @@ def test_price_field_patch_valid(client: TestClient, session: Session) -> None:
 @pytest.mark.integration
 def test_price_field_patch_invalid(client: TestClient, session: Session) -> None:
     inst = _seed_instrument(session, "ACP3")
-    response = client.patch(f"/acoes/instruments/{inst.id}/price", data={"value": "abc"})
+    response = client.patch(f"/stocks/instruments/{inst.id}/price", data={"value": "abc"})
     assert response.status_code == 200
     assert response.headers["HX-Retarget"] == "closest td"
 
 
 @pytest.mark.integration
-def test_acoes_detail_page(client: TestClient, session: Session) -> None:
+def test_stock_detail_page(client: TestClient, session: Session) -> None:
     inst = _seed_instrument(session, "ACP4")
     _seed_trade(session, inst.id)  # type: ignore[arg-type]
-    response = client.get(f"/acoes/{inst.ticker}")
+    response = client.get(f"/stocks/{inst.ticker}")
     assert response.status_code == 200
     assert "ACP4" in response.text
     assert "2024-01-10" in response.text
 
 
 @pytest.mark.integration
-def test_acoes_detail_page_unknown_ticker(client: TestClient) -> None:
-    response = client.get("/acoes/UNKNOWN")
+def test_stock_detail_page_unknown_ticker(client: TestClient) -> None:
+    response = client.get("/stocks/UNKNOWN")
     assert response.status_code == 404
 
 
@@ -80,7 +80,7 @@ def test_acoes_detail_page_unknown_ticker(client: TestClient) -> None:
 def test_delete_trade(client: TestClient, session: Session) -> None:
     inst = _seed_instrument(session, "ACP5")
     trade = _seed_trade(session, inst.id)  # type: ignore[arg-type]
-    response = client.delete(f"/acoes/{inst.ticker}/trades/{trade.id}")
+    response = client.delete(f"/stocks/{inst.ticker}/trades/{trade.id}")
     assert response.status_code == 200
     assert 'id="instrument-detail"' in response.text
     assert "2024-01-10" not in response.text
@@ -88,5 +88,5 @@ def test_delete_trade(client: TestClient, session: Session) -> None:
 
 @pytest.mark.integration
 def test_delete_trade_unknown_ticker(client: TestClient) -> None:
-    response = client.delete("/acoes/UNKNOWN/trades/1")
+    response = client.delete("/stocks/UNKNOWN/trades/1")
     assert response.status_code == 404

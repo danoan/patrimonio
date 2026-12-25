@@ -21,14 +21,14 @@
               autocomplete="off"
               value="{{ current_pair_label or '' }}"
               placeholder="{{ t('resolution.pair_placeholder') }}"
-              hx-get="/movimentos/{{ txn.id }}/resolve/candidates"
+              hx-get="/transactions/{{ txn.id }}/resolve/candidates"
               hx-trigger="keyup changed delay:300ms, focus"
-              hx-target="[data-pair-results]"
+              hx-target="[data-paincome-tax-results]"
               hx-swap="innerHTML"
               hx-include="this"
             >
             <button type="button" data-pair-clear class="btn btn--ghost" title="{{ t('common.actions.clear') }}">&times;</button>
-            <div data-pair-results class="pair-picker__results"></div>
+            <div data-paincome-tax-results class="pair-picker__results"></div>
           </div>
         </div>
         <div class="field field--span2">

@@ -27,7 +27,7 @@ from sqlmodel import Session
 
 
 def _make_account(session: Session, code: str = "ACC") -> Account:
-    a = Account(code=code, name=code, tier="Imediato", opening_cents=0, opening_date="2024-01-01")
+    a = Account(code=code, name=code, tier="immediate", opening_cents=0, opening_date="2024-01-01")
     session.add(a)
     session.commit()
     session.refresh(a)
@@ -79,13 +79,13 @@ def test_post_rule_copies_tags_to_txn(session: Session) -> None:
         description="Test rule",
         to_account=acc.id,  # type: ignore[arg-type]
         amount_cents=10000,
-        tags="casa, fixo",
+        tags="home, fixed",
     )
     rule = create_rule(data, session)
     event = post_rule(rule.id, "2024-01", session)  # type: ignore[arg-type]
     txn = session.get(Txn, event.txn_id)
     assert txn is not None
-    assert txn.tags == "casa, fixo"
+    assert txn.tags == "home, fixed"
 
 
 @pytest.mark.unit
@@ -157,8 +157,8 @@ def test_update_field_description_category_day(session: Session) -> None:
     rule = _make_rule(session, acc.id)  # type: ignore[arg-type]
     updated = update_field(rule.id, "description", "New desc", session)  # type: ignore[union-attr]
     assert updated.description == "New desc"
-    updated = update_field(rule.id, "category", "Despesa fixa", session)  # type: ignore[union-attr]
-    assert updated.category == "Despesa fixa"
+    updated = update_field(rule.id, "category", "Fixed expense", session)  # type: ignore[union-attr]
+    assert updated.category == "Fixed expense"
     updated = update_field(rule.id, "day_of_month", "15", session)  # type: ignore[union-attr]
     assert updated.day_of_month == 15
 
@@ -586,7 +586,7 @@ def test_list_rules_orders_by_kind_then_category(session: Session) -> None:
             description="A fixed",
             to_account=acc.id,  # type: ignore[arg-type]
             amount_cents=1000,
-            category="Alfa",
+            category="Alpha",
         ),
         session,
     )
@@ -594,7 +594,7 @@ def test_list_rules_orders_by_kind_then_category(session: Session) -> None:
     rules = list_rules(session)
     ordering = [(r.kind, r.category) for r in rules]
     assert ordering == [
-        ("fixed", "Alfa"),
+        ("fixed", "Alpha"),
         ("fixed", "Beta"),
         ("installment", "Zeta"),
     ]
@@ -746,13 +746,13 @@ def test_create_rule_with_notes(session: Session) -> None:
     acc = _make_account(session, "N1")
     data = RecurringRuleCreate(
         kind="fixed",
-        description="Aluguel",
+        description="Rent",
         to_account=acc.id,  # type: ignore[arg-type]
         amount_cents=1000,
-        notes="Reajuste de 3% ao ano",
+        notes="3% yearly adjustment",
     )
     rule = create_rule(data, session)
-    assert rule.notes == "Reajuste de 3% ao ano"
+    assert rule.notes == "3% yearly adjustment"
 
 
 @pytest.mark.unit
@@ -767,8 +767,8 @@ def test_update_notes_sets_and_clears(session: Session) -> None:
     acc = _make_account(session, "N3")
     rule = _make_rule(session, acc.id)  # type: ignore[arg-type]
 
-    updated = update_notes(rule.id, "Pago via transferência", session)  # type: ignore[union-attr]
-    assert updated.notes == "Pago via transferência"
+    updated = update_notes(rule.id, "Paid by transfer", session)  # type: ignore[union-attr]
+    assert updated.notes == "Paid by transfer"
 
     cleared = update_notes(rule.id, "", session)  # type: ignore[union-attr]
     assert cleared.notes is None
@@ -792,8 +792,8 @@ def test_update_tags_sets_and_clears(session: Session) -> None:
     acc = _make_account(session, "TG2")
     rule = _make_rule(session, acc.id)  # type: ignore[arg-type]
 
-    updated = update_tags(rule.id, "casa, fixo", session)  # type: ignore[union-attr]
-    assert updated.tags == "casa, fixo"
+    updated = update_tags(rule.id, "home, fixed", session)  # type: ignore[union-attr]
+    assert updated.tags == "home, fixed"
 
     cleared = update_tags(rule.id, "", session)  # type: ignore[union-attr]
     assert cleared.tags is None

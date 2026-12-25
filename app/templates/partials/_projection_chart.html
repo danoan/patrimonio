@@ -5,7 +5,7 @@
 {% set PAD_X = 10 %}
 {% set PAD_Y = 12 %}
 
-<svg viewBox="0 0 {{ W }} {{ H }}" width="100%" aria-label="{{ t('projecao.chart_aria') }}" role="img"
+<svg viewBox="0 0 {{ W }} {{ H }}" width="100%" aria-label="{{ t('projection.chart_aria') }}" role="img"
      style="display:block;overflow:visible">
 
   {# Grid lines #}
@@ -49,5 +49,5 @@
   <span>{{ chart_points[-1].grand_total | eur }}</span>
 </div>
 {% else %}
-<p style="color:var(--ink-muted);font-size:0.875rem">{{ t('projecao.no_chart_data') }}</p>
+<p style="color:var(--ink-muted);font-size:0.875rem">{{ t('projection.no_chart_data') }}</p>
 {% endif %}

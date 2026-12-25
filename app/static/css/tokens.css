@@ -10,9 +10,9 @@
   --link: #1d4ed8;
   --link-hover: #1e40af;
 
-  --tier-imediato: #10b981;
-  --tier-diferido: #f59e0b;
-  --tier-alocado: #8b5cf6;
+  --tier-immediate: #10b981;
+  --tier-deferred: #f59e0b;
+  --tier-allocated: #8b5cf6;
 
   --pos: #10b981;
   --neg: #ef4444;

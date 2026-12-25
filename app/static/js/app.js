@@ -34,16 +34,16 @@ document.addEventListener("blur", (e) => {
 }, true);
 
 // Recurring rule delete: confirm, then ask separately whether to also
-// remove the lançamentos it already created. Runs in the capture phase so
+// remove the transactions it already created. Runs in the capture phase so
 // it settles before htmx's own (bubble-phase) click handler reads hx-delete.
 document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-delete-rule]");
   if (!btn) return;
-  if (!confirm("Remover esta regra recorrente?")) {
+  if (!confirm(btn.dataset.confirmRule)) {
     e.stopImmediatePropagation();
     return;
   }
-  const alsoTxns = confirm("Remover também os lançamentos já criados por esta regra?");
+  const alsoTxns = confirm(btn.dataset.confirmTxns);
   btn.setAttribute("hx-delete", `${btn.dataset.deleteUrl}?delete_txns=${alsoTxns}`);
 }, true);
 
@@ -136,7 +136,7 @@ document.addEventListener("click", (e) => {
     const picker = item.closest(".pair-picker");
     picker.querySelector("[data-pair-hidden]").value = item.dataset.pairId;
     picker.querySelector("[data-pair-search]").value = item.dataset.pairLabel;
-    picker.querySelector("[data-pair-results]").innerHTML = "";
+    picker.querySelector("[data-paincome-tax-results]").innerHTML = "";
     return;
   }
   const clear = e.target.closest("[data-pair-clear]");
@@ -144,7 +144,7 @@ document.addEventListener("click", (e) => {
     const picker = clear.closest(".pair-picker");
     picker.querySelector("[data-pair-hidden]").value = "";
     picker.querySelector("[data-pair-search]").value = "";
-    picker.querySelector("[data-pair-results]").innerHTML = "";
+    picker.querySelector("[data-paincome-tax-results]").innerHTML = "";
   }
 });
 

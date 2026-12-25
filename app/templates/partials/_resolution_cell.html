@@ -3,7 +3,7 @@
   <button
     type="button"
     class="btn btn--ghost"
-    style="{% if txn.needs_resolution %}color:var(--tier-diferido){% endif %}"
+    style="{% if txn.needs_resolution %}color:var(--tier-deferred){% endif %}"
     title="{{ t('resolution.flag_tooltip') }}"
     aria-label="{{ t('resolution.flag_tooltip') }}"
     hx-patch="{{ toggle_url }}"

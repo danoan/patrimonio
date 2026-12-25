@@ -35,7 +35,7 @@ def test_monthly_history_empty_when_no_txns(session: Session) -> None:
 def test_monthly_history_spans_from_first_txn_to_current_month(session: Session) -> None:
     from datetime import date
 
-    a = _make_account(session, "MH1", "Imediato", opening=1_000)
+    a = _make_account(session, "MH1", "immediate", opening=1_000)
     _txn(session, "2024-01-15", a.id, 500)  # type: ignore[arg-type]
 
     history = monthly_history(session)
@@ -48,19 +48,19 @@ def test_monthly_history_spans_from_first_txn_to_current_month(session: Session)
 
 @pytest.mark.unit
 def test_monthly_history_totals_grow_only_after_txn_month(session: Session) -> None:
-    a = _make_account(session, "MH2", "Imediato", opening=1_000)
+    a = _make_account(session, "MH2", "immediate", opening=1_000)
     _txn(session, "2024-03-10", a.id, 2_000)  # type: ignore[arg-type]
 
     history = {h.period: h for h in monthly_history(session)}
-    assert history["2024-01"].tier_totals["Imediato"] == 1_000
-    assert history["2024-02"].tier_totals["Imediato"] == 1_000
-    assert history["2024-03"].tier_totals["Imediato"] == 3_000
+    assert history["2024-01"].tier_totals["immediate"] == 1_000
+    assert history["2024-02"].tier_totals["immediate"] == 1_000
+    assert history["2024-03"].tier_totals["immediate"] == 3_000
     assert history["2024-03"].grand_total == 3_000
 
 
 @pytest.mark.unit
 def test_monthly_history_caches_closed_months(session: Session) -> None:
-    a = _make_account(session, "MH3", "Imediato", opening=1_000)
+    a = _make_account(session, "MH3", "immediate", opening=1_000)
     _txn(session, "2024-01-10", a.id, 2_000)  # type: ignore[arg-type]
 
     history = monthly_history(session)
@@ -77,7 +77,7 @@ def test_monthly_history_caches_closed_months(session: Session) -> None:
 def test_monthly_history_current_month_not_cached(session: Session) -> None:
     from datetime import date
 
-    a = _make_account(session, "MH4", "Imediato", opening=1_000)
+    a = _make_account(session, "MH4", "immediate", opening=1_000)
     _txn(session, "2024-01-10", a.id, 2_000)  # type: ignore[arg-type]
 
     monthly_history(session)
@@ -90,7 +90,7 @@ def test_monthly_history_current_month_not_cached(session: Session) -> None:
 
 @pytest.mark.unit
 def test_monthly_history_uses_cache_over_recompute(session: Session) -> None:
-    a = _make_account(session, "MH5", "Imediato", opening=1_000)
+    a = _make_account(session, "MH5", "immediate", opening=1_000)
     _txn(session, "2024-01-10", a.id, 2_000)  # type: ignore[arg-type]
 
     monthly_history(session)  # populates cache for 2024-01
@@ -99,13 +99,13 @@ def test_monthly_history_uses_cache_over_recompute(session: Session) -> None:
     for row in session.exec(
         select(NetworthSnapshot).where(NetworthSnapshot.period == "2024-01")
     ).all():
-        if row.tier == "Imediato":
+        if row.tier == "immediate":
             row.total_cents = 999_999
             session.add(row)
     session.commit()
 
     history = {h.period: h for h in monthly_history(session)}
-    assert history["2024-01"].tier_totals["Imediato"] == 999_999
+    assert history["2024-01"].tier_totals["immediate"] == 999_999
 
 
 @pytest.mark.unit
@@ -115,7 +115,7 @@ def test_to_chart_points_empty() -> None:
 
 @pytest.mark.unit
 def test_to_chart_points_normalizes_range(session: Session) -> None:
-    a = _make_account(session, "MH6", "Imediato", opening=1_000)
+    a = _make_account(session, "MH6", "immediate", opening=1_000)
     _txn(session, "2024-02-10", a.id, 4_000)  # type: ignore[arg-type]
 
     history = monthly_history(session)
@@ -133,7 +133,7 @@ def test_to_chart_points_single_point_centers_x() -> None:
     from app.services.networth import MonthlyNetworth
 
     points = to_chart_points(
-        [MonthlyNetworth(period="2024-01", tier_totals={"Imediato": 100}, grand_total=100)]
+        [MonthlyNetworth(period="2024-01", tier_totals={"immediate": 100}, grand_total=100)]
     )
     assert points[0].x_pct == 50.0
     assert points[0].y_pct == 100.0  # single value: min==max, no variation to normalize

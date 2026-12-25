@@ -5,7 +5,7 @@ from sqlmodel import Session
 
 
 def _seed_account(session: Session, code: str) -> Account:
-    a = Account(code=code, name=code, tier="Imediato", opening_cents=0, opening_date="2024-01-01")
+    a = Account(code=code, name=code, tier="immediate", opening_cents=0, opening_date="2024-01-01")
     session.add(a)
     session.commit()
     session.refresh(a)
@@ -13,8 +13,8 @@ def _seed_account(session: Session, code: str) -> Account:
 
 
 @pytest.mark.integration
-def test_get_recorrentes_page(client: TestClient) -> None:
-    response = client.get("/recorrentes")
+def test_get_recurring_page(client: TestClient) -> None:
+    response = client.get("/recurring")
     assert response.status_code == 200
     assert "Recorrentes" in response.text
 
@@ -23,17 +23,17 @@ def test_get_recorrentes_page(client: TestClient) -> None:
 def test_create_recurring_rule(client: TestClient, session: Session) -> None:
     acc = _seed_account(session, "R1")
     response = client.post(
-        "/recorrentes",
+        "/recurring",
         data={
             "kind": "fixed",
-            "description": "Renda",
+            "description": "Income",
             "to_account": str(acc.id),
             "amount_str": "800.00",
             "day_of_month": "1",
         },
     )
     assert response.status_code == 200
-    assert "Renda" in response.text
+    assert "Income" in response.text
 
 
 @pytest.mark.integration
@@ -45,7 +45,7 @@ def test_post_pending_rule(client: TestClient, session: Session) -> None:
     rule = create_rule(
         RecurringRuleCreate(
             kind="fixed",
-            description="Seguro",
+            description="Insurance",
             to_account=acc.id,  # type: ignore[arg-type]
             amount_cents=5000,
         ),
@@ -56,7 +56,7 @@ def test_post_pending_rule(client: TestClient, session: Session) -> None:
     assert any(r.id == rule.id for r in pending_for_period(period, session))
 
     response = client.post(
-        f"/recorrentes/{rule.id}/post",
+        f"/recurring/{rule.id}/post",
         data={"period": period},
     )
     assert response.status_code == 200
@@ -72,7 +72,7 @@ def test_post_all_pending_rules(client: TestClient, session: Session) -> None:
     acc = _seed_account(session, "R3")
     rule1 = create_rule(
         RecurringRuleCreate(
-            kind="fixed", description="Aluguel", to_account=acc.id, amount_cents=50000
+            kind="fixed", description="Rent", to_account=acc.id, amount_cents=50000
         ),
         session,
     )
@@ -84,44 +84,44 @@ def test_post_all_pending_rules(client: TestClient, session: Session) -> None:
     )
 
     period = "2024-06"
-    response = client.post("/recorrentes/post-all", data={"period": period})
+    response = client.post("/recurring/post-all", data={"period": period})
     assert response.status_code == 200
-    assert "Aluguel" in response.text
+    assert "Rent" in response.text
     assert not any(r.id in {rule1.id, rule2.id} for r in pending_for_period(period, session))
 
 
 @pytest.mark.integration
-def test_get_recorrentes_preselects_account(client: TestClient, session: Session) -> None:
+def test_get_recurring_preselects_account(client: TestClient, session: Session) -> None:
     acc = _seed_account(session, "R4")
-    response = client.get("/recorrentes", params={"to_account": acc.id})
+    response = client.get("/recurring", params={"to_account": acc.id})
     assert response.status_code == 200
     assert f'value="{acc.id}" selected' in response.text
 
 
 @pytest.mark.integration
-def test_get_recorrentes_preselect_opens_modal(client: TestClient, session: Session) -> None:
+def test_get_recurring_preselect_opens_modal(client: TestClient, session: Session) -> None:
     acc = _seed_account(session, "R4B")
-    response = client.get("/recorrentes", params={"to_account": acc.id})
+    response = client.get("/recurring", params={"to_account": acc.id})
     assert response.status_code == 200
     assert '<dialog id="new-rule-modal" class="modal" open>' in response.text
 
 
 @pytest.mark.integration
-def test_get_recorrentes_without_preselect_modal_closed(client: TestClient) -> None:
-    response = client.get("/recorrentes")
+def test_get_recurring_without_preselect_modal_closed(client: TestClient) -> None:
+    response = client.get("/recurring")
     assert response.status_code == 200
     assert '<dialog id="new-rule-modal" class="modal" >' in response.text
 
 
 @pytest.mark.integration
-def test_recorrentes_page_has_new_rule_button(client: TestClient) -> None:
-    response = client.get("/recorrentes")
+def test_recurring_page_has_new_rule_button(client: TestClient) -> None:
+    response = client.get("/recurring")
     assert response.status_code == 200
     assert 'data-modal-open="new-rule-modal"' in response.text
 
 
 @pytest.mark.integration
-def test_recorrentes_page_renders_category_chips(client: TestClient, session: Session) -> None:
+def test_recurring_page_renders_category_chips(client: TestClient, session: Session) -> None:
     from app.schemas.forms import RecurringRuleCreate
     from app.services.recurring import create_rule
 
@@ -129,22 +129,22 @@ def test_recorrentes_page_renders_category_chips(client: TestClient, session: Se
     create_rule(
         RecurringRuleCreate(
             kind="fixed",
-            description="Aluguel",
+            description="Rent",
             to_account=acc.id,  # type: ignore[arg-type]
             amount_cents=1000,
-            category="Despesa fixa",
+            category="Fixed expense",
         ),
         session,
     )
-    response = client.get("/recorrentes")
+    response = client.get("/recurring")
     assert response.status_code == 200
     assert "data-category-filter-bar" in response.text
-    assert 'data-category-chip="Despesa fixa"' in response.text
+    assert 'data-category-chip="Fixed expense"' in response.text
 
 
 @pytest.mark.integration
-def test_recorrentes_page_no_chips_without_categories(client: TestClient) -> None:
-    response = client.get("/recorrentes")
+def test_recurring_page_no_chips_without_categories(client: TestClient) -> None:
+    response = client.get("/recurring")
     assert response.status_code == 200
     assert "data-category-filter-bar" not in response.text
 
@@ -161,13 +161,13 @@ def test_recurring_rows_carry_data_category(client: TestClient, session: Session
             description="Internet",
             to_account=acc.id,  # type: ignore[arg-type]
             amount_cents=1000,
-            category="Despesa fixa",
+            category="Fixed expense",
         ),
         session,
     )
-    response = client.get("/recorrentes")
+    response = client.get("/recurring")
     assert response.status_code == 200
-    assert 'data-category="Despesa fixa"' in response.text
+    assert 'data-category="Fixed expense"' in response.text
 
 
 @pytest.mark.integration
@@ -182,10 +182,10 @@ def test_create_rule_with_past_start_backfills_txns(client: TestClient, session:
     start_period = f"{total // 12}-{total % 12 + 1:02d}"
 
     response = client.post(
-        "/recorrentes",
+        "/recurring",
         data={
             "kind": "fixed",
-            "description": "Depósito retroativo",
+            "description": "Backdated deposit",
             "to_account": str(acc.id),
             "amount_str": "100,00",
             "day_of_month": "5",
@@ -198,8 +198,8 @@ def test_create_rule_with_past_start_backfills_txns(client: TestClient, session:
 
 
 @pytest.mark.integration
-def test_recorrentes_page_shows_ativos_and_terminados_sections(client: TestClient) -> None:
-    response = client.get("/recorrentes")
+def test_recurring_page_shows_active_and_finished_sections(client: TestClient) -> None:
+    response = client.get("/recurring")
     assert response.status_code == 200
     assert "Ativos" in response.text
     assert "Terminados" in response.text
@@ -215,7 +215,7 @@ def test_finished_rule_appears_under_terminados(client: TestClient, session: Ses
     rule = create_rule(
         RecurringRuleCreate(
             kind="fixed",
-            description="Regra Encerrada",
+            description="Finished Rule",
             to_account=acc.id,  # type: ignore[arg-type]
             amount_cents=1000,
             start_period=_shift_period(this_period, -3),
@@ -223,11 +223,11 @@ def test_finished_rule_appears_under_terminados(client: TestClient, session: Ses
         ),
         session,
     )
-    response = client.get("/recorrentes")
+    response = client.get("/recurring")
     assert response.status_code == 200
     terminados_idx = response.text.index("Terminados")
     ativos_idx = response.text.index("Ativos")
-    rule_idx = response.text.index("Regra Encerrada")
+    rule_idx = response.text.index("Finished Rule")
     assert ativos_idx < terminados_idx < rule_idx
     assert rule.id is not None
 
@@ -242,7 +242,7 @@ def test_delete_rule_keeps_txns(client: TestClient, session: Session) -> None:
     rule = create_rule(
         RecurringRuleCreate(
             kind="fixed",
-            description="Para remover",
+            description="To remove",
             to_account=acc.id,  # type: ignore[arg-type]
             amount_cents=2000,
         ),
@@ -250,9 +250,9 @@ def test_delete_rule_keeps_txns(client: TestClient, session: Session) -> None:
     )
     post_rule(rule.id, "2024-01", session)  # type: ignore[union-attr]
 
-    response = client.request("DELETE", f"/recorrentes/{rule.id}")
+    response = client.request("DELETE", f"/recurring/{rule.id}")
     assert response.status_code == 200
-    assert "Para remover" not in response.text
+    assert "To remove" not in response.text
     assert balance(acc.id, session) == 2000  # type: ignore[arg-type]
 
 
@@ -266,7 +266,7 @@ def test_delete_rule_with_delete_txns_removes_txns(client: TestClient, session: 
     rule = create_rule(
         RecurringRuleCreate(
             kind="fixed",
-            description="Para remover com lançamentos",
+            description="To remove with transactions",
             to_account=acc.id,  # type: ignore[arg-type]
             amount_cents=2000,
         ),
@@ -274,7 +274,7 @@ def test_delete_rule_with_delete_txns_removes_txns(client: TestClient, session: 
     )
     post_rule(rule.id, "2024-01", session)  # type: ignore[union-attr]
 
-    response = client.request("DELETE", f"/recorrentes/{rule.id}", params={"delete_txns": "true"})
+    response = client.request("DELETE", f"/recurring/{rule.id}", params={"delete_txns": "true"})
     assert response.status_code == 200
     assert balance(acc.id, session) == 0  # type: ignore[arg-type]
 
@@ -288,7 +288,7 @@ def test_skip_rule(client: TestClient, session: Session) -> None:
     rule = create_rule(
         RecurringRuleCreate(
             kind="fixed",
-            description="Ginásio",
+            description="Gym",
             to_account=acc.id,  # type: ignore[arg-type]
             amount_cents=3000,
         ),
@@ -297,7 +297,7 @@ def test_skip_rule(client: TestClient, session: Session) -> None:
 
     period = "2024-07"
     response = client.post(
-        f"/recorrentes/{rule.id}/skip",
+        f"/recurring/{rule.id}/skip",
         data={"period": period},
     )
     assert response.status_code == 200
@@ -307,8 +307,8 @@ def test_skip_rule(client: TestClient, session: Session) -> None:
 
 
 @pytest.mark.integration
-def test_recorrentes_page_has_tab_bar(client: TestClient) -> None:
-    response = client.get("/recorrentes")
+def test_recurring_page_has_tab_bar(client: TestClient) -> None:
+    response = client.get("/recurring")
     assert response.status_code == 200
     assert "data-tab-group" in response.text
     assert 'data-tab="list"' in response.text
@@ -316,7 +316,7 @@ def test_recorrentes_page_has_tab_bar(client: TestClient) -> None:
 
 
 @pytest.mark.integration
-def test_recorrentes_page_shows_grouped_by_account(client: TestClient, session: Session) -> None:
+def test_recurring_page_shows_grouped_by_account(client: TestClient, session: Session) -> None:
     from app.schemas.forms import RecurringRuleCreate
     from app.services.recurring import create_rule
 
@@ -324,7 +324,7 @@ def test_recorrentes_page_shows_grouped_by_account(client: TestClient, session: 
     create_rule(
         RecurringRuleCreate(
             kind="fixed",
-            description="Poupança",
+            description="Savings",
             to_account=acc.id,  # type: ignore[arg-type]
             amount_cents=15000,
         ),
@@ -333,14 +333,14 @@ def test_recorrentes_page_shows_grouped_by_account(client: TestClient, session: 
     create_rule(
         RecurringRuleCreate(
             kind="fixed",
-            description="Poupança extra",
+            description="Extra savings",
             to_account=acc.id,  # type: ignore[arg-type]
             amount_cents=5000,
         ),
         session,
     )
 
-    response = client.get("/recorrentes")
+    response = client.get("/recurring")
     assert response.status_code == 200
     assert 'data-panel="by-account"' in response.text
     assert "R11" in response.text
@@ -352,14 +352,14 @@ def test_recorrentes_page_shows_grouped_by_account(client: TestClient, session: 
 def test_create_recurring_rule_with_notes(client: TestClient, session: Session) -> None:
     acc = _seed_account(session, "R12")
     response = client.post(
-        "/recorrentes",
+        "/recurring",
         data={
             "kind": "fixed",
-            "description": "Seguro carro",
+            "description": "Car insurance",
             "to_account": str(acc.id),
             "amount_str": "50.00",
             "day_of_month": "1",
-            "notes": "Renovar em janeiro",
+            "notes": "Renew in January",
         },
     )
     assert response.status_code == 200
@@ -367,24 +367,24 @@ def test_create_recurring_rule_with_notes(client: TestClient, session: Session) 
     from sqlmodel import select
 
     rule = session.exec(
-        select(RecurringRule).where(RecurringRule.description == "Seguro carro")
+        select(RecurringRule).where(RecurringRule.description == "Car insurance")
     ).first()
     assert rule is not None
-    assert rule.notes == "Renovar em janeiro"
+    assert rule.notes == "Renew in January"
 
 
 @pytest.mark.integration
 def test_create_recurring_rule_with_tags(client: TestClient, session: Session) -> None:
     acc = _seed_account(session, "R12B")
     response = client.post(
-        "/recorrentes",
+        "/recurring",
         data={
             "kind": "fixed",
-            "description": "Seguro casa",
+            "description": "Home insurance",
             "to_account": str(acc.id),
             "amount_str": "50.00",
             "day_of_month": "1",
-            "tags": "casa, seguro",
+            "tags": "home, insurance",
         },
     )
     assert response.status_code == 200
@@ -392,10 +392,10 @@ def test_create_recurring_rule_with_tags(client: TestClient, session: Session) -
     from sqlmodel import select
 
     rule = session.exec(
-        select(RecurringRule).where(RecurringRule.description == "Seguro casa")
+        select(RecurringRule).where(RecurringRule.description == "Home insurance")
     ).first()
     assert rule is not None
-    assert rule.tags == "casa, seguro"
+    assert rule.tags == "home, insurance"
 
 
 @pytest.mark.integration
@@ -414,26 +414,26 @@ def test_config_modal_edit_and_save(client: TestClient, session: Session) -> Non
         session,
     )
 
-    edit_response = client.get(f"/recorrentes/{rule.id}/config/edit")  # type: ignore[arg-type]
+    edit_response = client.get(f"/recurring/{rule.id}/config/edit")  # type: ignore[arg-type]
     assert edit_response.status_code == 200
     assert 'id="config-modal"' in edit_response.text
     assert "Internet" in edit_response.text
 
     save_response = client.post(
-        f"/recorrentes/{rule.id}/config",  # type: ignore[arg-type]
-        data={"notes": "Plano de 500Mb", "tags": "casa, internet"},
+        f"/recurring/{rule.id}/config",  # type: ignore[arg-type]
+        data={"notes": "500Mb plan", "tags": "home, internet"},
     )
     assert save_response.status_code == 200
     assert "⚙️" in save_response.text
 
     session.refresh(rule)  # type: ignore[arg-type]
-    assert rule.notes == "Plano de 500Mb"  # type: ignore[union-attr]
-    assert rule.tags == "casa, internet"  # type: ignore[union-attr]
+    assert rule.notes == "500Mb plan"  # type: ignore[union-attr]
+    assert rule.tags == "home, internet"  # type: ignore[union-attr]
 
 
 @pytest.mark.integration
 def test_config_modal_edit_missing_rule_404(client: TestClient) -> None:
-    response = client.get("/recorrentes/9999/config/edit")
+    response = client.get("/recurring/9999/config/edit")
     assert response.status_code == 404
 
 
@@ -447,14 +447,14 @@ def test_apply_modal_lists_three_months_and_marks_applied(
     acc = _seed_account(session, "APPLY")
     create_rule(
         RecurringRuleCreate(
-            kind="fixed", description="Renda", to_account=acc.id, amount_cents=80000
+            kind="fixed", description="Income", to_account=acc.id, amount_cents=80000
         ),
         session,
     )
     this_period = current_period()
     post_all_pending(this_period, session)
 
-    text = client.get("/recorrentes/apply/modal").text
+    text = client.get("/recurring/apply/modal").text
     assert text.count('name="period"') == 3
     assert text.count("disabled") == 1  # only the already-applied current month
     assert f'value="{this_period}"' in text
@@ -471,7 +471,7 @@ def test_apply_next_month_posts_only_that_month(client: TestClient, session: Ses
     rule = create_rule(
         RecurringRuleCreate(
             kind="fixed",
-            description="Renda adiantada",
+            description="Income in advance",
             to_account=acc.id,
             amount_cents=80000,
             day_of_month=5,
@@ -480,7 +480,7 @@ def test_apply_next_month_posts_only_that_month(client: TestClient, session: Ses
     )
     upcoming = next_period(current_period())
 
-    response = client.post("/recorrentes/post-all", data={"period": upcoming})
+    response = client.post("/recurring/post-all", data={"period": upcoming})
     assert response.status_code == 200
     txn = session.exec(select(Txn).where(Txn.recurring_id == rule.id)).one()
     assert txn.date.startswith(upcoming)

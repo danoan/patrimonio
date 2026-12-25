@@ -31,7 +31,7 @@
         <th>{{ t('split.col_person') }}</th>
         <th class="num">{{ t('split.col_gross') }}</th>
         <th class="num">{{ t('split.col_net_before_taxes') }}</th>
-        <th class="num">{{ t('split.col_ir') }}</th>
+        <th class="num">{{ t('split.col_withholding') }}</th>
         <th class="num">{{ t('split.col_net') }}</th>
         <th class="num">{{ t('split.col_contribution') }}</th>
         <th class="num">{{ t('split.col_personal') }}</th>
@@ -44,7 +44,7 @@
         <td>{{ ps.person.name }}</td>
         <td class="num">{{ ps.person.gross_cents | eur }}</td>
         <td class="num">{{ ps.person.net_before_taxes_cents | eur }}</td>
-        <td class="num neg">{{ ps.person.ir_rate | pct }} ({{ ps.ir_cents | eur }})</td>
+        <td class="num neg">{{ ps.person.withholding_rate | pct }} ({{ ps.withholding_cents | eur }})</td>
         <td class="num pos">{{ ps.net_income_cents | eur }}</td>
         <td class="num neg">{{ ps.contribution_cents | eur }}</td>
         <td class="num pos">{{ ps.personal_cents | eur }}</td>

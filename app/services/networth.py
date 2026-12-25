@@ -6,7 +6,7 @@ from sqlmodel import Session, col, select
 from app.models.tables import Account, NetworthSnapshot, Txn
 from app.services import balances
 
-_TIERS = ("Imediato", "Diferido", "Alocado")
+_TIERS = ("immediate", "deferred", "allocated")
 
 
 @dataclass

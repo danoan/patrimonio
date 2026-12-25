@@ -18,7 +18,7 @@ from sqlmodel import Session
 def _seed_account(session: Session, code: str = "AV1", opening: int = 0) -> Account:
     return create_account(
         AccountCreate(
-            code=code, name=code, tier="Diferido", opening_date="2024-01-01", opening_cents=opening
+            code=code, name=code, tier="deferred", opening_date="2024-01-01", opening_cents=opening
         ),
         session,
     )

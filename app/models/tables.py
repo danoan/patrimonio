@@ -7,7 +7,7 @@ class Account(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     code: str = Field(unique=True)
     name: str
-    tier: str  # 'Imediato' | 'Diferido' | 'Alocado'
+    tier: str  # 'immediate' | 'deferred' | 'allocated'
     account_type: str = Field(default="checking")  # 'checking' | 'savings' | 'variable'
     currency: str = Field(default="EUR")
     opening_cents: int = Field(default=0)
@@ -127,12 +127,12 @@ class Person(SQLModel, table=True):
     name: str
     gross_cents: int
     net_before_taxes_cents: int  # actual monthly take-home pay before PAS is withheld
-    net_imposable_cents: int  # net imposable — base for the prélèvement à la source
-    net_imposable_avg_cents: int  # 12-month average net imposable — base for the IR estimate
-    ir_rate: float  # taux de prélèvement à la source, e.g. 0.224 for 22.4%
+    net_taxable_cents: int  # net taxable income — base for the withholding tax (PAS)
+    net_taxable_avg_cents: int  # 12-month average — base for the income tax estimate
+    withholding_rate: float  # withholding tax rate (PAS), e.g. 0.224 for 22.4%
 
 
-class IrBracket(SQLModel, table=True):
+class TaxBracket(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     lower_cents: int
     upper_cents: int

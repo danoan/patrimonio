@@ -5,23 +5,23 @@ from fastapi.responses import HTMLResponse
 from sqlmodel import Session, select
 
 from app.db import get_session
-from app.i18n import DEFAULT_LOCALE, translate
+from app.i18n import resolve_locale, translate
 from app.models.tables import Instrument
 from app.money import fmt_eur
 from app.schemas.forms import TradeCreate
 from app.services import stocks
 from app.templates_env import templates
 
-router = APIRouter(prefix="/acoes")
+router = APIRouter(prefix="/stocks")
 
 
 @router.get("", response_class=HTMLResponse)
-def list_acoes(request: Request, session: Session = Depends(get_session)) -> HTMLResponse:
+def list_stocks(request: Request, session: Session = Depends(get_session)) -> HTMLResponse:
     pos = stocks.positions(session)
     instruments = session.exec(select(Instrument).where(Instrument.currency == "EUR")).all()
     return templates.TemplateResponse(
         request,
-        "pages/acoes.html",
+        "pages/stocks.html",
         {"positions": pos, "instruments": instruments},
     )
 
@@ -72,7 +72,7 @@ def edit_instrument_price(
         "kind": "money",
         "value": f"{price_cents / 100:.2f}".replace(".", ","),
         "options": options,
-        "patch_url": f"/acoes/instruments/{instrument_id}/price",
+        "patch_url": f"/stocks/instruments/{instrument_id}/price",
         "target": "#positions",
         "original": fmt_eur(price_cents),
         "error": None,
@@ -87,7 +87,7 @@ def patch_instrument_price(
     value: Annotated[str, Form()] = "",
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
-    locale = request.cookies.get("locale", DEFAULT_LOCALE)
+    locale = resolve_locale(request.cookies.get("locale"))
     try:
         price_cents = int(float(value.replace(",", ".")) * 100)
         stocks.update_price(instrument_id, price_cents, session)
@@ -98,7 +98,7 @@ def patch_instrument_price(
             "kind": "money",
             "value": value,
             "options": options,
-            "patch_url": f"/acoes/instruments/{instrument_id}/price",
+            "patch_url": f"/stocks/instruments/{instrument_id}/price",
             "target": "#positions",
             "original": fmt_eur(current_cents),
             "error": translate(locale, "common.invalid_value"),
@@ -113,19 +113,20 @@ def patch_instrument_price(
 
 
 @router.get("/{ticker}", response_class=HTMLResponse)
-def acoes_detail(
+def stock_detail(
     ticker: str,
     request: Request,
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
     inst = stocks.get_instrument_by_ticker(ticker, session)
     if inst is None:
-        return HTMLResponse("Instrumento não encontrado", status_code=404)
+        locale = resolve_locale(request.cookies.get("locale"))
+        return HTMLResponse(translate(locale, "common.instrument_not_found"), status_code=404)
     position = stocks.position_for_instrument(inst.id, session)  # type: ignore[arg-type]
     trades = stocks.list_trades(inst.id, session)  # type: ignore[arg-type]
     return templates.TemplateResponse(
         request,
-        "pages/acoes_detail.html",
+        "pages/stock_detail.html",
         {"instrument": inst, "position": position, "trades": trades},
     )
 

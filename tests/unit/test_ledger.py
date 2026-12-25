@@ -25,7 +25,7 @@ from sqlmodel import Session
 
 def _make_account(session: Session, code: str, opening: int = 0) -> Account:
     a = Account(
-        code=code, name=code, tier="Imediato", opening_cents=opening, opening_date="2024-01-01"
+        code=code, name=code, tier="immediate", opening_cents=opening, opening_date="2024-01-01"
     )
     session.add(a)
     session.commit()
@@ -231,8 +231,8 @@ def test_update_txn_field_amount(session: Session) -> None:
 def test_update_txn_field_category_and_comment(session: Session) -> None:
     acc = _make_account(session, "U3")
     txn = create_txn(TxnCreate(date="2024-01-01", to_account=acc.id, amount_cents=100), session)
-    updated = update_txn_field(txn.id, "category", "Despesa fixa", session)  # type: ignore[arg-type]
-    assert updated.category == "Despesa fixa"
+    updated = update_txn_field(txn.id, "category", "Fixed expense", session)  # type: ignore[arg-type]
+    assert updated.category == "Fixed expense"
     updated = update_txn_field(txn.id, "comment", "", session)  # type: ignore[arg-type]
     assert updated.comment is None
 
@@ -241,8 +241,8 @@ def test_update_txn_field_category_and_comment(session: Session) -> None:
 def test_update_txn_field_tags(session: Session) -> None:
     acc = _make_account(session, "U3B")
     txn = create_txn(TxnCreate(date="2024-01-01", to_account=acc.id, amount_cents=100), session)
-    updated = update_txn_field(txn.id, "tags", "casa, mercado", session)  # type: ignore[arg-type]
-    assert updated.tags == "casa, mercado"
+    updated = update_txn_field(txn.id, "tags", "home, groceries", session)  # type: ignore[arg-type]
+    assert updated.tags == "home, groceries"
     updated = update_txn_field(txn.id, "tags", "", session)  # type: ignore[arg-type]
     assert updated.tags is None
 
@@ -412,14 +412,14 @@ def test_delete_txn_clears_dangling_resolved_txn_id(session: Session) -> None:
 def test_search_txns_matches_comment_category_date(session: Session) -> None:
     acc = _make_account(session, "R12")
     a = create_txn(
-        TxnCreate(date="2024-01-01", to_account=acc.id, amount_cents=100, comment="Aluguel"),
+        TxnCreate(date="2024-01-01", to_account=acc.id, amount_cents=100, comment="Rent"),
         session,
     )
     create_txn(
-        TxnCreate(date="2024-02-01", to_account=acc.id, amount_cents=200, comment="Mercado"),
+        TxnCreate(date="2024-02-01", to_account=acc.id, amount_cents=200, comment="Groceries"),
         session,
     )
-    results = search_txns("Aluguel", 9999, session)
+    results = search_txns("Rent", 9999, session)
     assert [t.id for t in results] == [a.id]
 
 
@@ -427,10 +427,10 @@ def test_search_txns_matches_comment_category_date(session: Session) -> None:
 def test_search_txns_excludes_self(session: Session) -> None:
     acc = _make_account(session, "R13")
     a = create_txn(
-        TxnCreate(date="2024-01-01", to_account=acc.id, amount_cents=100, comment="Aluguel"),
+        TxnCreate(date="2024-01-01", to_account=acc.id, amount_cents=100, comment="Rent"),
         session,
     )
-    results = search_txns("Aluguel", a.id, session)  # type: ignore[arg-type]
+    results = search_txns("Rent", a.id, session)  # type: ignore[arg-type]
     assert results == []
 
 
@@ -449,12 +449,12 @@ def test_search_txns_blank_query_returns_recent(session: Session) -> None:
 def test_add_txn_note_and_list(session: Session) -> None:
     acc = _make_account(session, "N1")
     txn = create_txn(TxnCreate(date="2024-01-01", to_account=acc.id, amount_cents=100), session)
-    note = add_txn_note(txn.id, "Primeira nota", session)  # type: ignore[arg-type]
+    note = add_txn_note(txn.id, "First note", session)  # type: ignore[arg-type]
     assert note.id is not None
-    assert note.text == "Primeira nota"
+    assert note.text == "First note"
 
     notes = list_txn_notes(txn.id, session)  # type: ignore[arg-type]
-    assert [n.text for n in notes] == ["Primeira nota"]
+    assert [n.text for n in notes] == ["First note"]
 
 
 @pytest.mark.unit
@@ -486,7 +486,7 @@ def test_add_txn_note_missing_txn_raises(session: Session) -> None:
 def test_delete_txn_note_removes_it(session: Session) -> None:
     acc = _make_account(session, "N4")
     txn = create_txn(TxnCreate(date="2024-01-01", to_account=acc.id, amount_cents=100), session)
-    note = add_txn_note(txn.id, "Para remover", session)  # type: ignore[arg-type]
+    note = add_txn_note(txn.id, "To remove", session)  # type: ignore[arg-type]
 
     delete_txn_note(note.id, session)  # type: ignore[arg-type]
 

@@ -17,7 +17,7 @@
               style="color:var(--neg)"
               title="{{ t('common.remove_txn') }}"
               aria-label="{{ t('common.remove_txn') }}"
-              hx-delete="/movimentos/{{ txn_id }}/notes/{{ note.id }}{{ qs }}"
+              hx-delete="/transactions/{{ txn_id }}/notes/{{ note.id }}{{ qs }}"
               hx-target="#notes-modal-container"
               hx-swap="innerHTML"
               hx-confirm="{{ t('txn_notes.delete_confirm') }}"
@@ -29,7 +29,7 @@
         <li style="color:var(--ink-muted);text-align:center;padding:1rem 0">{{ t('txn_notes.empty') }}</li>
         {% endfor %}
       </ul>
-      <form hx-post="/movimentos/{{ txn_id }}/notes{{ qs }}" hx-target="#notes-modal-container" hx-swap="innerHTML" class="form-row" style="margin-top:1rem;align-items:flex-end">
+      <form hx-post="/transactions/{{ txn_id }}/notes{{ qs }}" hx-target="#notes-modal-container" hx-swap="innerHTML" class="form-row" style="margin-top:1rem;align-items:flex-end">
         <div class="field" style="flex:1">
           <label for="tn-text">{{ t('txn_notes.add_label') }}</label>
           <textarea id="tn-text" name="text" rows="2" placeholder="{{ t('txn_notes.add_placeholder') }}" required></textarea>
@@ -42,4 +42,4 @@
     </div>
   </div>
 </dialog>
-{{ notes_badge(txn_id, notes|length, "/movimentos/" ~ txn_id ~ "/notes" ~ qs, oob=True) }}
+{{ notes_badge(txn_id, notes|length, "/transactions/" ~ txn_id ~ "/notes" ~ qs, oob=True) }}

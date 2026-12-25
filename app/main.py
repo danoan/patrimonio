@@ -10,17 +10,17 @@ from pydantic import ValidationError
 
 from app.db import create_db_and_tables
 from app.routers import (
-    acoes,
-    acoes_us,
-    configuracoes,
-    contas,
-    divisao,
-    ir,
+    accounts,
+    division,
+    income_tax,
     locale,
-    movimentos,
     overview,
-    projecao,
-    recorrentes,
+    projection,
+    recurring,
+    settings,
+    stocks,
+    stocks_usd,
+    transactions,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
@@ -50,13 +50,13 @@ app.mount("/static", StaticFiles(directory=str(static_path)), name="static")
 
 # Register routers
 app.include_router(overview.router)
-app.include_router(movimentos.router)
-app.include_router(recorrentes.router)
-app.include_router(contas.router)
-app.include_router(acoes.router)
-app.include_router(acoes_us.router)
-app.include_router(divisao.router)
-app.include_router(projecao.router)
-app.include_router(ir.router)
-app.include_router(configuracoes.router)
+app.include_router(transactions.router)
+app.include_router(recurring.router)
+app.include_router(accounts.router)
+app.include_router(stocks.router)
+app.include_router(stocks_usd.router)
+app.include_router(division.router)
+app.include_router(projection.router)
+app.include_router(income_tax.router)
+app.include_router(settings.router)
 app.include_router(locale.router)

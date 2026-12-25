@@ -72,12 +72,12 @@ def counts_toward_totals(account: Account) -> bool:
 
 
 def tier_totals(session: Session, as_of_period: str | None = None) -> dict[str, int]:
-    """Return {'Imediato': cents, 'Diferido': cents, 'Alocado': cents}.
+    """Return {'immediate': cents, 'deferred': cents, 'allocated': cents}.
 
     Checking accounts are excluded (see `counts_toward_totals`).
     """
     accounts = session.exec(select(Account).where(Account.active == 1)).all()
-    totals: dict[str, int] = {"Imediato": 0, "Diferido": 0, "Alocado": 0}
+    totals: dict[str, int] = {"immediate": 0, "deferred": 0, "allocated": 0}
     for account in accounts:
         if account.id is None or not counts_toward_totals(account):
             continue

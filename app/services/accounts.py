@@ -51,7 +51,7 @@ def rename_account(account_id: int, name: str, session: Session) -> Account:
 
 
 def retier_account(account_id: int, tier: str, session: Session) -> Account:
-    allowed = {"Imediato", "Diferido", "Alocado"}
+    allowed = {"immediate", "deferred", "allocated"}
     if tier not in allowed:
         raise ValueError(f"tier must be one of {allowed}")
     account = session.get(Account, account_id)

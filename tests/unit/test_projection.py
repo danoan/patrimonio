@@ -8,7 +8,7 @@ from app.services.recurring import create_rule, post_rule
 from sqlmodel import Session
 
 
-def _make_account(session: Session, code: str, opening: int, tier: str = "Imediato") -> Account:
+def _make_account(session: Session, code: str, opening: int, tier: str = "immediate") -> Account:
     return create_account(
         AccountCreate(
             code=code,
@@ -127,11 +127,11 @@ def test_yield_compounds_monthly(session: Session) -> None:
 
 @pytest.mark.unit
 def test_tier_totals_in_projection(session: Session) -> None:
-    _make_account(session, "PI", opening=100_000, tier="Imediato")
-    _make_account(session, "PD", opening=200_000, tier="Diferido")
+    _make_account(session, "PI", opening=100_000, tier="immediate")
+    _make_account(session, "PD", opening=200_000, tier="deferred")
     result = project(session, months=1)
-    assert result[0].tier_totals["Imediato"] == 100_000
-    assert result[0].tier_totals["Diferido"] == 200_000
+    assert result[0].tier_totals["immediate"] == 100_000
+    assert result[0].tier_totals["deferred"] == 200_000
 
 
 @pytest.mark.unit

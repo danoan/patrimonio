@@ -1,14 +1,14 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
 
-from app.i18n import DEFAULT_LOCALE, SUPPORTED_LOCALES
+from app.i18n import resolve_locale
 
 router = APIRouter(prefix="/locale")
 
 
 @router.get("/{lang}")
 def set_locale(lang: str, request: Request) -> RedirectResponse:
-    locale = lang if lang in SUPPORTED_LOCALES else DEFAULT_LOCALE
+    locale = resolve_locale(lang)
     redirect_to = request.headers.get("referer", "/")
     response = RedirectResponse(url=redirect_to, status_code=303)
     response.set_cookie(

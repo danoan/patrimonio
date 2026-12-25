@@ -6,27 +6,27 @@ from fastapi.responses import HTMLResponse
 from sqlmodel import Session
 
 from app.db import get_session
-from app.i18n import DEFAULT_LOCALE, translate
+from app.i18n import resolve_locale, translate
 from app.models.tables import Person, Setting
 from app.money import fmt_eur, fmt_pct
 from app.services import division, people
 from app.templates_env import templates
 
-router = APIRouter(prefix="/config")
+router = APIRouter(prefix="/settings")
 
 _FIELD_KINDS: dict[str, str] = {
     "name": "text",
     "gross_cents": "money",
     "net_before_taxes_cents": "money",
-    "net_imposable_cents": "money",
-    "net_imposable_avg_cents": "money",
-    "ir_rate": "percent",
+    "net_taxable_cents": "money",
+    "net_taxable_avg_cents": "money",
+    "withholding_rate": "percent",
 }
 _NO_OPTIONS: list[tuple[str, str]] = []
 
 
-def _person_ir_cents(person: Person) -> int:
-    return int(Decimal(person.net_imposable_cents) * Decimal(str(person.ir_rate)))
+def _person_withholding_cents(person: Person) -> int:
+    return int(Decimal(person.net_taxable_cents) * Decimal(str(person.withholding_rate)))
 
 
 def _person_display(person: Person, field: str) -> str:
@@ -36,11 +36,11 @@ def _person_display(person: Person, field: str) -> str:
         return fmt_eur(person.gross_cents)
     if field == "net_before_taxes_cents":
         return fmt_eur(person.net_before_taxes_cents)
-    if field == "net_imposable_cents":
-        return fmt_eur(person.net_imposable_cents)
-    if field == "net_imposable_avg_cents":
-        return fmt_eur(person.net_imposable_avg_cents)
-    return f"{fmt_pct(person.ir_rate)} ({fmt_eur(_person_ir_cents(person))})"
+    if field == "net_taxable_cents":
+        return fmt_eur(person.net_taxable_cents)
+    if field == "net_taxable_avg_cents":
+        return fmt_eur(person.net_taxable_avg_cents)
+    return f"{fmt_pct(person.withholding_rate)} ({fmt_eur(_person_withholding_cents(person))})"
 
 
 def _person_edit_value(person: Person, field: str, override: str | None = None) -> str:
@@ -50,12 +50,12 @@ def _person_edit_value(person: Person, field: str, override: str | None = None) 
         return f"{person.gross_cents / 100:.2f}".replace(".", ",")
     if field == "net_before_taxes_cents":
         return f"{person.net_before_taxes_cents / 100:.2f}".replace(".", ",")
-    if field == "net_imposable_cents":
-        return f"{person.net_imposable_cents / 100:.2f}".replace(".", ",")
-    if field == "net_imposable_avg_cents":
-        return f"{person.net_imposable_avg_cents / 100:.2f}".replace(".", ",")
-    if field == "ir_rate":
-        return f"{person.ir_rate * 100:.2f}".replace(".", ",")
+    if field == "net_taxable_cents":
+        return f"{person.net_taxable_cents / 100:.2f}".replace(".", ",")
+    if field == "net_taxable_avg_cents":
+        return f"{person.net_taxable_avg_cents / 100:.2f}".replace(".", ",")
+    if field == "withholding_rate":
+        return f"{person.withholding_rate * 100:.2f}".replace(".", ",")
     return person.name
 
 
@@ -66,7 +66,7 @@ def show_config(request: Request, session: Session = Depends(get_session)) -> HT
     pfu = pfu_setting.value if pfu_setting else "0.30"
     return templates.TemplateResponse(
         request,
-        "pages/configuracoes.html",
+        "pages/settings.html",
         {
             "people": people,
             "pfu": pfu,
@@ -105,30 +105,31 @@ def update_fixed_expense_tag(
         setting.value = tag
     session.add(setting)
     session.commit()
-    locale = request.cookies.get("locale", DEFAULT_LOCALE)
-    label = tag or translate(locale, "configuracoes.no_tag_selected")
+    locale = resolve_locale(request.cookies.get("locale"))
+    label = tag or translate(locale, "settings.no_tag_selected")
     return HTMLResponse(f'<span id="fixed-expense-tag-val">{label}</span>')
 
 
-@router.post("/pessoas/{person_id}", response_class=HTMLResponse)
+@router.post("/people/{person_id}", response_class=HTMLResponse)
 def update_person(
     person_id: int,
     request: Request,
     gross_str: Annotated[str, Form()],
     net_before_taxes_str: Annotated[str, Form()],
-    net_imposable_str: Annotated[str, Form()],
-    net_imposable_avg_str: Annotated[str, Form()],
-    ir_str: Annotated[str, Form()],
+    net_taxable_str: Annotated[str, Form()],
+    net_taxable_avg_str: Annotated[str, Form()],
+    withholding_str: Annotated[str, Form()],
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
     person = session.get(Person, person_id)
     if person is None:
-        return HTMLResponse("Pessoa não encontrada", status_code=404)
+        locale = resolve_locale(request.cookies.get("locale"))
+        return HTMLResponse(translate(locale, "common.person_not_found"), status_code=404)
     person.gross_cents = int(float(gross_str.replace(",", ".")) * 100)
     person.net_before_taxes_cents = int(float(net_before_taxes_str.replace(",", ".")) * 100)
-    person.net_imposable_cents = int(float(net_imposable_str.replace(",", ".")) * 100)
-    person.net_imposable_avg_cents = int(float(net_imposable_avg_str.replace(",", ".")) * 100)
-    person.ir_rate = float(ir_str.replace(",", ".")) / 100
+    person.net_taxable_cents = int(float(net_taxable_str.replace(",", ".")) * 100)
+    person.net_taxable_avg_cents = int(float(net_taxable_avg_str.replace(",", ".")) * 100)
+    person.withholding_rate = float(withholding_str.replace(",", ".")) / 100
     session.add(person)
     session.commit()
     people = division.person_net_incomes(session)
@@ -139,24 +140,24 @@ def update_person(
     )
 
 
-@router.post("/pessoas", response_class=HTMLResponse)
+@router.post("/people", response_class=HTMLResponse)
 def create_person(
     request: Request,
     name: Annotated[str, Form()],
     gross_str: Annotated[str, Form()],
     net_before_taxes_str: Annotated[str, Form()],
-    net_imposable_str: Annotated[str, Form()],
-    net_imposable_avg_str: Annotated[str, Form()],
-    ir_str: Annotated[str, Form()],
+    net_taxable_str: Annotated[str, Form()],
+    net_taxable_avg_str: Annotated[str, Form()],
+    withholding_str: Annotated[str, Form()],
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
     person = Person(
         name=name,
         gross_cents=int(float(gross_str.replace(",", ".")) * 100),
         net_before_taxes_cents=int(float(net_before_taxes_str.replace(",", ".")) * 100),
-        net_imposable_cents=int(float(net_imposable_str.replace(",", ".")) * 100),
-        net_imposable_avg_cents=int(float(net_imposable_avg_str.replace(",", ".")) * 100),
-        ir_rate=float(ir_str.replace(",", ".")) / 100,
+        net_taxable_cents=int(float(net_taxable_str.replace(",", ".")) * 100),
+        net_taxable_avg_cents=int(float(net_taxable_avg_str.replace(",", ".")) * 100),
+        withholding_rate=float(withholding_str.replace(",", ".")) / 100,
     )
     session.add(person)
     session.commit()
@@ -168,7 +169,7 @@ def create_person(
     )
 
 
-@router.get("/pessoas/{person_id}/field/{field}/edit", response_class=HTMLResponse)
+@router.get("/people/{person_id}/field/{field}/edit", response_class=HTMLResponse)
 def edit_person_field(
     person_id: int,
     field: str,
@@ -183,7 +184,7 @@ def edit_person_field(
         "kind": _FIELD_KINDS[field],
         "value": _person_edit_value(person, field),
         "options": _NO_OPTIONS,
-        "patch_url": f"/config/pessoas/{person_id}/field/{field}",
+        "patch_url": f"/settings/people/{person_id}/field/{field}",
         "target": "#salaries",
         "original": _person_display(person, field),
         "error": None,
@@ -191,7 +192,7 @@ def edit_person_field(
     return templates.TemplateResponse(request, "partials/_editable_input.html", context)
 
 
-@router.patch("/pessoas/{person_id}/field/{field}", response_class=HTMLResponse)
+@router.patch("/people/{person_id}/field/{field}", response_class=HTMLResponse)
 def patch_person_field(
     person_id: int,
     field: str,
@@ -203,12 +204,12 @@ def patch_person_field(
         people.update_field(person_id, field, value, session)
     except ValueError:
         person = session.get(Person, person_id)
-        locale = request.cookies.get("locale", DEFAULT_LOCALE)
+        locale = resolve_locale(request.cookies.get("locale"))
         context = {
             "kind": _FIELD_KINDS.get(field, "text"),
             "value": _person_edit_value(person, field, override=value) if person else value,
             "options": _NO_OPTIONS,
-            "patch_url": f"/config/pessoas/{person_id}/field/{field}",
+            "patch_url": f"/settings/people/{person_id}/field/{field}",
             "target": "#salaries",
             "original": _person_display(person, field) if person else "",
             "error": translate(locale, "common.invalid_value"),

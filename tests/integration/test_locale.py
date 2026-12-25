@@ -13,7 +13,7 @@ def test_set_locale_sets_cookie_and_redirects(client: TestClient) -> None:
 def test_set_locale_rejects_unknown_language(client: TestClient) -> None:
     response = client.get("/locale/fr", follow_redirects=False)
     assert response.status_code == 303
-    assert response.cookies["locale"] == "pt"
+    assert response.cookies["locale"] == "pt-BR"
 
 
 @pytest.mark.integration

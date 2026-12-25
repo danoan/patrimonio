@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}{{ t('divisao.page_title') }}{% endblock %}
+{% block title %}{{ t('division.page_title') }}{% endblock %}
 {% block content %}
-<h1 class="page-title">{{ t('divisao.heading') }}</h1>
+<h1 class="page-title">{{ t('division.heading') }}</h1>
 
-<form method="get" action="/divisao" class="field-grid" style="align-items:end;margin-bottom:1.25rem;max-width:36rem">
+<form method="get" action="/division" class="field-grid" style="align-items:end;margin-bottom:1.25rem;max-width:36rem">
   <div class="field">
     <label for="split-start">{{ t('split.start_label') }}</label>
     <input id="split-start" type="date" name="start" value="{{ split.start_date.isoformat() }}" required>
@@ -14,7 +14,7 @@
   </div>
   <div style="display:flex;gap:0.5rem">
     <button type="submit" class="btn btn--primary">{{ t('split.apply') }}</button>
-    <a href="/divisao" class="btn btn--secondary">{{ t('split.reset') }}</a>
+    <a href="/division" class="btn btn--secondary">{{ t('split.reset') }}</a>
   </div>
 </form>
 

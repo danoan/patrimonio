@@ -5,7 +5,7 @@ from fastapi.responses import HTMLResponse
 from sqlmodel import Session
 
 from app.db import get_session
-from app.i18n import DEFAULT_LOCALE, translate
+from app.i18n import resolve_locale, translate
 from app.models.tables import Account
 from app.money import fmt_eur
 from app.schemas.forms import AccountCreate, AccountValuationCreate, TxnCreate
@@ -13,7 +13,7 @@ from app.services import accounts, balances, ledger, valuations
 from app.services.recurring import current_period
 from app.templates_env import templates
 
-router = APIRouter(prefix="/contas")
+router = APIRouter(prefix="/accounts")
 
 _FIELD_KINDS: dict[str, str] = {
     "name": "text",
@@ -26,7 +26,7 @@ _FIELD_KINDS: dict[str, str] = {
 
 
 def _tier_badge(tier: str, locale: str) -> str:
-    label = translate(locale, f"tier.{tier.lower()}") if tier else ""
+    label = translate(locale, f"tier.{tier}") if tier else ""
     return f'<span class="tier tier--{tier}">{label}</span>'
 
 
@@ -66,8 +66,8 @@ def _account_edit_value(account: Account, field: str, override: str | None = Non
 
 def _account_field_options(field: str, locale: str) -> list[tuple[str, str]]:
     if field == "tier":
-        tiers = ("Imediato", "Diferido", "Alocado")
-        return [(tier, translate(locale, f"tier.{tier.lower()}")) for tier in tiers]
+        tiers = ("immediate", "deferred", "allocated")
+        return [(tier, translate(locale, f"tier.{tier}")) for tier in tiers]
     if field == "account_type":
         types = ("checking", "savings", "variable")
         return [(t, _account_type_label(t, locale)) for t in types]
@@ -77,12 +77,12 @@ def _account_field_options(field: str, locale: str) -> list[tuple[str, str]]:
 
 
 @router.get("", response_class=HTMLResponse)
-def list_contas(request: Request, session: Session = Depends(get_session)) -> HTMLResponse:
+def list_accounts(request: Request, session: Session = Depends(get_session)) -> HTMLResponse:
     account_list = accounts.list_accounts(session)
     account_balances = {a.id: balances.balance(a.id, session) for a in account_list if a.id}
     return templates.TemplateResponse(
         request,
-        "pages/contas.html",
+        "pages/accounts.html",
         {"account_list": account_list, "balances": account_balances},
     )
 
@@ -98,19 +98,20 @@ def _valuation_section_context(account_id: int, session: Session) -> dict[str, o
 
 
 @router.get("/{code}", response_class=HTMLResponse)
-def conta_detail(
+def account_detail(
     code: str,
     request: Request,
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
     account = accounts.get_account(code, session)
     if account is None:
-        return HTMLResponse("Conta não encontrada", status_code=404)
+        locale = resolve_locale(request.cookies.get("locale"))
+        return HTMLResponse(translate(locale, "common.account_not_found"), status_code=404)
     statement = ledger.account_statement(account.id, session)  # type: ignore[arg-type]
     current_balance = balances.balance(account.id, session)  # type: ignore[arg-type]
     return templates.TemplateResponse(
         request,
-        "pages/conta_detail.html",
+        "pages/account_detail.html",
         {
             "account": account,
             "account_id": account.id,
@@ -124,14 +125,14 @@ def conta_detail(
 
 
 @router.post("/{account_id}/valuations", response_class=HTMLResponse)
-def record_conta_valuation(
+def record_account_valuation(
     account_id: int,
     request: Request,
     period: Annotated[str, Form()],
     balance_str: Annotated[str, Form()],
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
-    locale = request.cookies.get("locale", DEFAULT_LOCALE)
+    locale = resolve_locale(request.cookies.get("locale"))
     error: str | None = None
     try:
         balance_cents = int(float(balance_str.replace(",", ".")) * 100)
@@ -148,7 +149,7 @@ def record_conta_valuation(
 
 
 @router.delete("/{account_id}/valuations/{period}", response_class=HTMLResponse)
-def delete_conta_valuation(
+def delete_account_valuation(
     account_id: int,
     period: str,
     request: Request,
@@ -161,8 +162,8 @@ def delete_conta_valuation(
     return templates.TemplateResponse(request, "partials/_account_valuations.html", context)
 
 
-@router.post("/{account_id}/lancamentos", response_class=HTMLResponse)
-def post_lancamento_conta(
+@router.post("/{account_id}/transactions", response_class=HTMLResponse)
+def post_account_transaction(
     account_id: int,
     request: Request,
     date: Annotated[str, Form()],
@@ -203,8 +204,8 @@ def post_lancamento_conta(
     )
 
 
-@router.delete("/{account_id}/lancamentos/{txn_id}", response_class=HTMLResponse)
-def delete_lancamento_conta(
+@router.delete("/{account_id}/transactions/{txn_id}", response_class=HTMLResponse)
+def delete_account_transaction(
     account_id: int,
     txn_id: int,
     request: Request,
@@ -227,7 +228,7 @@ def delete_lancamento_conta(
 
 
 @router.post("", response_class=HTMLResponse)
-def create_conta(
+def create_account(
     request: Request,
     code: Annotated[str, Form()],
     name: Annotated[str, Form()],
@@ -259,7 +260,7 @@ def create_conta(
 
 
 @router.get("/{account_id}/field/{field}/edit", response_class=HTMLResponse)
-def edit_conta_field(
+def edit_account_field(
     account_id: int,
     field: str,
     request: Request,
@@ -269,12 +270,12 @@ def edit_conta_field(
     if account is None or field not in _FIELD_KINDS:
         return HTMLResponse("Not found", status_code=404)
 
-    locale = request.cookies.get("locale", DEFAULT_LOCALE)
+    locale = resolve_locale(request.cookies.get("locale"))
     context = {
         "kind": _FIELD_KINDS[field],
         "value": _account_edit_value(account, field),
         "options": _account_field_options(field, locale),
-        "patch_url": f"/contas/{account_id}/field/{field}",
+        "patch_url": f"/accounts/{account_id}/field/{field}",
         "target": "#account-list",
         "original": _account_display(account, field, locale),
         "error": None,
@@ -283,14 +284,14 @@ def edit_conta_field(
 
 
 @router.patch("/{account_id}/field/{field}", response_class=HTMLResponse)
-def patch_conta_field(
+def patch_account_field(
     account_id: int,
     field: str,
     request: Request,
     value: Annotated[str, Form()] = "",
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
-    locale = request.cookies.get("locale", DEFAULT_LOCALE)
+    locale = resolve_locale(request.cookies.get("locale"))
     try:
         accounts.update_field(account_id, field, value, session)
     except ValueError:
@@ -299,7 +300,7 @@ def patch_conta_field(
             "kind": _FIELD_KINDS.get(field, "text"),
             "value": _account_edit_value(account, field, override=value) if account else value,
             "options": _account_field_options(field, locale),
-            "patch_url": f"/contas/{account_id}/field/{field}",
+            "patch_url": f"/accounts/{account_id}/field/{field}",
             "target": "#account-list",
             "original": _account_display(account, field, locale) if account else "",
             "error": translate(locale, "common.invalid_value"),

@@ -104,7 +104,7 @@ def project(session: Session, months: int = 24) -> list[MonthProjection]:
                 remaining[rule.id] = rem - 1
 
         # Snapshot tier totals
-        tier_totals: dict[str, int] = {"Imediato": 0, "Diferido": 0, "Alocado": 0}
+        tier_totals: dict[str, int] = {"immediate": 0, "deferred": 0, "allocated": 0}
         for account_id, bal in current.items():
             tier = tier_map.get(account_id)
             if tier:

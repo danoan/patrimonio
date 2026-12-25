@@ -15,7 +15,7 @@ class AccountCreate(BaseModel):
     @field_validator("tier")
     @classmethod
     def validate_tier(cls, v: str) -> str:
-        allowed = {"Imediato", "Diferido", "Alocado"}
+        allowed = {"immediate", "deferred", "allocated"}
         if v not in allowed:
             raise ValueError(f"tier must be one of {allowed}")
         return v
@@ -55,8 +55,8 @@ class AccountUpdate(BaseModel):
     @field_validator("tier")
     @classmethod
     def validate_tier(cls, v: str | None) -> str | None:
-        if v is not None and v not in {"Imediato", "Diferido", "Alocado"}:
-            raise ValueError("tier must be one of Imediato, Diferido, Alocado")
+        if v is not None and v not in {"immediate", "deferred", "allocated"}:
+            raise ValueError("tier must be one of immediate, deferred, allocated")
         return v
 
 

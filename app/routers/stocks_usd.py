@@ -5,14 +5,14 @@ from fastapi.responses import HTMLResponse
 from sqlmodel import Session, select
 
 from app.db import get_session
-from app.i18n import DEFAULT_LOCALE, translate
+from app.i18n import resolve_locale, translate
 from app.models.tables import Instrument, UsdEvent
 from app.money import fmt_usd
 from app.schemas.forms import UsdEventCreate
 from app.services import usd
 from app.templates_env import templates
 
-router = APIRouter(prefix="/acoes-us")
+router = APIRouter(prefix="/stocks-usd")
 
 _FIELD_KINDS: dict[str, str] = {
     "date": "date",
@@ -59,13 +59,13 @@ def _event_field_options(field: str, locale: str) -> list[tuple[str, str]]:
 
 
 @router.get("", response_class=HTMLResponse)
-def list_acoes_us(request: Request, session: Session = Depends(get_session)) -> HTMLResponse:
+def list_stocks_usd(request: Request, session: Session = Depends(get_session)) -> HTMLResponse:
     events = usd.list_events(session)
     totals = usd.usd_totals(session)
     instruments = session.exec(select(Instrument).where(Instrument.currency == "USD")).all()
     return templates.TemplateResponse(
         request,
-        "pages/acoes_us.html",
+        "pages/stocks_usd.html",
         {"events": events, "totals": totals, "instruments": instruments},
     )
 
@@ -113,12 +113,12 @@ def edit_event_field(
     if event is None or field not in _FIELD_KINDS:
         return HTMLResponse("Not found", status_code=404)
 
-    locale = request.cookies.get("locale", DEFAULT_LOCALE)
+    locale = resolve_locale(request.cookies.get("locale"))
     context = {
         "kind": _FIELD_KINDS[field],
         "value": _event_edit_value(event, field),
         "options": _event_field_options(field, locale),
-        "patch_url": f"/acoes-us/events/{event_id}/field/{field}",
+        "patch_url": f"/stocks-usd/events/{event_id}/field/{field}",
         "target": "#usd-section",
         "original": _event_display(event, field, locale),
         "error": None,
@@ -134,7 +134,7 @@ def patch_event_field(
     value: Annotated[str, Form()] = "",
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
-    locale = request.cookies.get("locale", DEFAULT_LOCALE)
+    locale = resolve_locale(request.cookies.get("locale"))
     try:
         usd.update_field(event_id, field, value, session)
     except ValueError:
@@ -143,7 +143,7 @@ def patch_event_field(
             "kind": _FIELD_KINDS.get(field, "text"),
             "value": _event_edit_value(event, field, override=value) if event else value,
             "options": _event_field_options(field, locale),
-            "patch_url": f"/acoes-us/events/{event_id}/field/{field}",
+            "patch_url": f"/stocks-usd/events/{event_id}/field/{field}",
             "target": "#usd-section",
             "original": _event_display(event, field, locale) if event else "",
             "error": translate(locale, "common.invalid_value"),

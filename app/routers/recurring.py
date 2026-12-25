@@ -5,14 +5,14 @@ from fastapi.responses import HTMLResponse
 from sqlmodel import Session
 
 from app.db import get_session
-from app.i18n import DEFAULT_LOCALE, translate
+from app.i18n import resolve_locale, translate
 from app.models.tables import RecurringRule
 from app.money import fmt_eur
 from app.schemas.forms import RecurringRuleCreate
 from app.services import accounts, balances, division, ledger, recurring
 from app.templates_env import templates
 
-router = APIRouter(prefix="/recorrentes")
+router = APIRouter(prefix="/recurring")
 
 _FIELD_KINDS: dict[str, str] = {
     "description": "text",
@@ -93,7 +93,7 @@ def _recurring_list_context(session: Session, period: str) -> dict[str, object]:
 
 
 @router.get("", response_class=HTMLResponse)
-def list_recorrentes(
+def list_recurring(
     request: Request,
     to_account: Annotated[int | None, Query()] = None,
     session: Session = Depends(get_session),
@@ -104,7 +104,7 @@ def list_recorrentes(
     categories = sorted({r.category for r in active_rules + finished_rules if r.category})
     return templates.TemplateResponse(
         request,
-        "pages/recorrentes.html",
+        "pages/recurring.html",
         {
             **context,
             "account_list": account_list,
@@ -204,7 +204,7 @@ def apply_modal(request: Request, session: Session = Depends(get_session)) -> HT
 
 
 @router.post("/post-all", response_class=HTMLResponse)
-def post_all_recorrentes(
+def post_all_recurring(
     request: Request,
     period: Annotated[str, Form()],
     session: Session = Depends(get_session),
@@ -237,13 +237,13 @@ def edit_recorrente_field(
     if rule is None or field not in _FIELD_KINDS:
         return HTMLResponse("Not found", status_code=404)
 
-    locale = request.cookies.get("locale", DEFAULT_LOCALE)
+    locale = resolve_locale(request.cookies.get("locale"))
     account_codes = {a.id: a.code for a in accounts.list_accounts(session, active_only=False)}
     context = {
         "kind": _FIELD_KINDS[field],
         "value": _rule_edit_value(rule, field),
         "options": _field_options(field, session, locale),
-        "patch_url": f"/recorrentes/{rule_id}/field/{field}",
+        "patch_url": f"/recurring/{rule_id}/field/{field}",
         "target": "#recurring-list",
         "original": _rule_display(rule, field, account_codes),
         "error": None,
@@ -263,13 +263,13 @@ def patch_recorrente_field(
         recurring.update_field(rule_id, field, value, session)
     except ValueError:
         rule = session.get(RecurringRule, rule_id)
-        locale = request.cookies.get("locale", DEFAULT_LOCALE)
+        locale = resolve_locale(request.cookies.get("locale"))
         account_codes = {a.id: a.code for a in accounts.list_accounts(session, active_only=False)}
         context = {
             "kind": _FIELD_KINDS.get(field, "text"),
             "value": _rule_edit_value(rule, field, override=value) if rule else value,
             "options": _field_options(field, session, locale),
-            "patch_url": f"/recorrentes/{rule_id}/field/{field}",
+            "patch_url": f"/recurring/{rule_id}/field/{field}",
             "target": "#recurring-list",
             "original": _rule_display(rule, field, account_codes) if rule else "",
             "error": translate(locale, "common.invalid_value"),
@@ -296,7 +296,7 @@ def edit_rule_config(
     return templates.TemplateResponse(
         request,
         "partials/_rule_config_modal.html",
-        {"rule": rule, "config_url": f"/recorrentes/{rule_id}/config"},
+        {"rule": rule, "config_url": f"/recurring/{rule_id}/config"},
     )
 
 

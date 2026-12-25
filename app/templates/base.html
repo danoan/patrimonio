@@ -13,19 +13,20 @@
     <div class="sidebar__logo">{{ t('common.app_name') }}</div>
     <ul class="sidebar__nav">
       <li><a href="/" {% if request.url.path == "/" %}class="active"{% endif %}>{{ t('nav.overview') }}</a></li>
-      <li><a href="/movimentos" {% if request.url.path.startswith("/movimentos") %}class="active"{% endif %}>{{ t('nav.launch') }}</a></li>
-      <li><a href="/recorrentes" {% if request.url.path.startswith("/recorrentes") %}class="active"{% endif %}>{{ t('nav.recurring') }}</a></li>
-      <li><a href="/divisao" {% if request.url.path.startswith("/divisao") %}class="active"{% endif %}>{{ t('nav.division') }}</a></li>
-      <li><a href="/contas" {% if request.url.path.startswith("/contas") %}class="active"{% endif %}>{{ t('nav.accounts') }}</a></li>
-      <li><a href="/acoes" {% if request.url.path == "/acoes" %}class="active"{% endif %}>{{ t('nav.stocks_eur') }}</a></li>
-      <li><a href="/acoes-us" {% if request.url.path.startswith("/acoes-us") %}class="active"{% endif %}>{{ t('nav.stocks_usd') }}</a></li>
-      <li><a href="/projecao" {% if request.url.path.startswith("/projecao") %}class="active"{% endif %}>{{ t('nav.projection') }}</a></li>
-      <li><a href="/ir" {% if request.url.path.startswith("/ir") %}class="active"{% endif %}>{{ t('nav.ir') }}</a></li>
-      <li><a href="/config" {% if request.url.path.startswith("/config") %}class="active"{% endif %}>{{ t('nav.settings') }}</a></li>
+      <li><a href="/transactions" {% if request.url.path.startswith("/transactions") %}class="active"{% endif %}>{{ t('nav.transactions') }}</a></li>
+      <li><a href="/recurring" {% if request.url.path.startswith("/recurring") %}class="active"{% endif %}>{{ t('nav.recurring') }}</a></li>
+      <li><a href="/division" {% if request.url.path.startswith("/division") %}class="active"{% endif %}>{{ t('nav.division') }}</a></li>
+      <li><a href="/accounts" {% if request.url.path.startswith("/accounts") %}class="active"{% endif %}>{{ t('nav.accounts') }}</a></li>
+      <li><a href="/stocks" {% if request.url.path == "/stocks" %}class="active"{% endif %}>{{ t('nav.stocks_eur') }}</a></li>
+      <li><a href="/stocks-usd" {% if request.url.path.startswith("/stocks-usd") %}class="active"{% endif %}>{{ t('nav.stocks_usd') }}</a></li>
+      <li><a href="/projection" {% if request.url.path.startswith("/projection") %}class="active"{% endif %}>{{ t('nav.projection') }}</a></li>
+      <li><a href="/income-tax" {% if request.url.path.startswith("/income-tax") %}class="active"{% endif %}>{{ t('nav.income_tax') }}</a></li>
+      <li><a href="/settings" {% if request.url.path.startswith("/settings") %}class="active"{% endif %}>{{ t('nav.settings') }}</a></li>
     </ul>
     <div class="sidebar__locale">
-      <a href="/locale/pt" title="{{ t('locale.pt_label') }}" {% if current_locale() == "pt" %}class="active"{% endif %}>PT</a>
-      <a href="/locale/en" title="{{ t('locale.en_label') }}" {% if current_locale() == "en" %}class="active"{% endif %}>EN</a>
+      {% for code in supported_locales %}
+      <a href="/locale/{{ code }}" title="{{ translate(code, 'locale.name') }}" {% if current_locale() == code %}class="active"{% endif %}>{{ translate(code, 'locale.short_name') }}</a>
+      {% endfor %}
     </div>
   </nav>
   <main class="main">

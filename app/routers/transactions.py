@@ -5,14 +5,14 @@ from fastapi.responses import HTMLResponse
 from sqlmodel import Session
 
 from app.db import get_session
-from app.i18n import DEFAULT_LOCALE, translate
+from app.i18n import resolve_locale, translate
 from app.models.tables import Txn
 from app.money import fmt_eur
 from app.schemas.forms import TxnCreate
 from app.services import accounts, balances, ledger
 from app.templates_env import templates
 
-router = APIRouter(prefix="/movimentos")
+router = APIRouter(prefix="/transactions")
 
 _FIELD_KINDS: dict[str, str] = {
     "date": "date",
@@ -121,7 +121,7 @@ def _render_txn_view(
 
 
 @router.get("", response_class=HTMLResponse)
-def list_movimentos(
+def list_transactions(
     request: Request,
     date_from: Annotated[str | None, Query()] = None,
     date_to: Annotated[str | None, Query()] = None,
@@ -145,7 +145,7 @@ def list_movimentos(
     account_list = accounts.list_accounts(session)
     return templates.TemplateResponse(
         request,
-        "pages/movimentos.html",
+        "pages/transactions.html",
         {**context, "account_list": account_list},
     )
 
@@ -241,7 +241,7 @@ def edit_txn_field(
         "kind": _FIELD_KINDS[field],
         "value": _txn_edit_value(txn, field),
         "options": _NO_OPTIONS,
-        "patch_url": f"/movimentos/{txn_id}/field/{field}{qs}",
+        "patch_url": f"/transactions/{txn_id}/field/{field}{qs}",
         "target": "#ledger" if view == "ledger" else "#account-statement",
         "original": _txn_display(txn, field),
         "error": None,
@@ -267,12 +267,12 @@ def patch_txn_field(
     except ValueError:
         txn = session.get(Txn, txn_id)
         qs = _txn_field_qs(view, page, date_from, date_to, account_id)
-        locale = request.cookies.get("locale", DEFAULT_LOCALE)
+        locale = resolve_locale(request.cookies.get("locale"))
         context = {
             "kind": _FIELD_KINDS.get(field, "text"),
             "value": _txn_edit_value(txn, field, override=value) if txn else value,
             "options": _NO_OPTIONS,
-            "patch_url": f"/movimentos/{txn_id}/field/{field}{qs}",
+            "patch_url": f"/transactions/{txn_id}/field/{field}{qs}",
             "target": "#ledger" if view == "ledger" else "#account-statement",
             "original": _txn_display(txn, field) if txn else "",
             "error": translate(locale, "common.invalid_value"),
@@ -321,7 +321,7 @@ def edit_resolve_txn(
     context = {
         "txn": txn,
         "current_pair_label": _pair_label(current_pair) if current_pair else None,
-        "resolve_url": f"/movimentos/{txn_id}/resolve{qs}",
+        "resolve_url": f"/transactions/{txn_id}/resolve{qs}",
         "target": "#ledger" if view == "ledger" else "#account-statement",
         "error": None,
     }
@@ -365,13 +365,13 @@ def post_resolve_txn(
         )
     except ValueError:
         txn = session.get(Txn, txn_id)
-        locale = request.cookies.get("locale", DEFAULT_LOCALE)
+        locale = resolve_locale(request.cookies.get("locale"))
         qs = _txn_field_qs(view, page, date_from, date_to, account_id)
         current_pair = session.get(Txn, int(resolved_txn_id)) if resolved_txn_id else None
         context = {
             "txn": txn,
             "current_pair_label": _pair_label(current_pair) if current_pair else None,
-            "resolve_url": f"/movimentos/{txn_id}/resolve{qs}",
+            "resolve_url": f"/transactions/{txn_id}/resolve{qs}",
             "target": "#ledger" if view == "ledger" else "#account-statement",
             "error": translate(locale, "resolution.error_required"),
         }
@@ -449,7 +449,7 @@ def post_txn_note(
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
     qs = _txn_field_qs(view, page, date_from, date_to, account_id)
-    locale = request.cookies.get("locale", DEFAULT_LOCALE)
+    locale = resolve_locale(request.cookies.get("locale"))
     try:
         ledger.add_txn_note(txn_id, text, session)
     except ValueError:

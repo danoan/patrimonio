@@ -39,32 +39,37 @@
     "remove_rule": "Remove rule",
     "remove_valuation": "Remove valuation",
     "confirm_remove_valuation": "Remove this valuation?",
-    "configure_people_first": "Set up people in <a href=\"/config\">Settings</a> first.",
-    "invalid_value": "Invalid value"
+    "configure_people_first": "Set up people in <a href=\"/settings\">Settings</a> first.",
+    "invalid_value": "Invalid value",
+    "confirm_remove_rule": "Remove this recurring rule?",
+    "confirm_remove_rule_txns": "Also remove the entries already created by this rule?",
+    "account_not_found": "Account not found",
+    "person_not_found": "Person not found",
+    "instrument_not_found": "Instrument not found"
   },
   "locale": {
-    "pt_label": "Portuguese",
-    "en_label": "English"
+    "name": "English",
+    "short_name": "EN"
   },
   "nav": {
     "overview": "Overview",
-    "launch": "Post",
+    "transactions": "Post",
     "recurring": "Recurring",
     "division": "Split",
     "accounts": "Accounts",
     "stocks_eur": "Stocks €",
     "stocks_usd": "Stocks US$",
     "projection": "Projection",
-    "ir": "Tax",
+    "income_tax": "Tax",
     "settings": "Settings"
   },
   "tier": {
-    "imediato": "Immediate",
-    "diferido": "Deferred",
-    "alocado": "Allocated",
-    "imediato_hint": "Money available immediately: checking accounts and easy-access savings.",
-    "diferido_hint": "Medium/long-term investments without immediate access (life insurance, REITs, etc.).",
-    "alocado_hint": "Money set aside for a specific purpose (taxes, travel, projects)."
+    "immediate": "Immediate",
+    "deferred": "Deferred",
+    "allocated": "Allocated",
+    "immediate_hint": "Money available immediately: checking accounts and easy-access savings.",
+    "deferred_hint": "Medium/long-term investments without immediate access (life insurance, REITs, etc.).",
+    "allocated_hint": "Money set aside for a specific purpose (taxes, travel, projects)."
   },
   "account_type": {
     "checking": "Checking Account",
@@ -96,7 +101,7 @@
     "no_txns_yet": "No entries yet.",
     "chart_aria": "Wealth evolution"
   },
-  "movimentos": {
+  "transactions": {
     "page_title": "Post — Patrimônio",
     "heading": "Post a transaction",
     "from_account_label": "From (account)",
@@ -105,7 +110,7 @@
     "until_label": "To",
     "needs_resolution_label": "Track until resolved"
   },
-  "recorrentes": {
+  "recurring": {
     "page_title": "Recurring — Patrimônio",
     "heading": "Recurring rules",
     "pending_banner": "⏳ {count} pending rule(s) for {period}.",
@@ -125,14 +130,14 @@
     "apply_already_applied": "Already applied",
     "apply_pending_count": "{count} pending"
   },
-  "contas": {
+  "accounts": {
     "page_title": "Accounts — Patrimônio",
     "heading": "Accounts",
     "code_placeholder": "e.g. CC-BNP",
     "opening_balance_label": "Opening balance",
     "opening_date_label": "Opening date"
   },
-  "conta_detail": {
+  "account_detail": {
     "page_title": "{code} — Patrimônio",
     "current_balance": "Current balance",
     "opening_balance": "Opening balance",
@@ -153,7 +158,7 @@
     "col_gain_pct": "Gain/loss %",
     "valuation_chart_aria": "Balance evolution chart"
   },
-  "acoes": {
+  "stocks": {
     "page_title": "Stocks € — Patrimônio",
     "heading": "EUR Stocks",
     "instrument_label": "Instrument",
@@ -162,13 +167,13 @@
     "price_label": "Price (€)",
     "cost_label": "Costs (€)"
   },
-  "acoes_detail": {
+  "stock_detail": {
     "page_title": "{ticker} — Patrimônio",
     "trades_section": "Trades",
     "no_trades": "No trades recorded.",
     "col_realized": "Realized"
   },
-  "acoes_us": {
+  "stocks_usd": {
     "page_title": "Stocks US$ — Patrimônio",
     "heading": "USD Stocks (SOUN)",
     "total_gross_usd": "Total gross (USD)",
@@ -180,7 +185,7 @@
     "fx_label": "EUR/USD rate",
     "fx_placeholder": "e.g. 1.08"
   },
-  "divisao": {
+  "division": {
     "page_title": "Split — Patrimônio",
     "heading": "Couple's split"
   },
@@ -193,7 +198,7 @@
     "col_person": "Person",
     "col_gross": "Gross",
     "col_net_before_taxes": "Net before taxes",
-    "col_ir": "Tax",
+    "col_withholding": "Tax",
     "col_net": "Net",
     "col_contribution": "Contribution",
     "col_personal": "Personal",
@@ -205,7 +210,7 @@
     "reset": "Current month",
     "fixed_costs_period": "Fixed costs (range)"
   },
-  "projecao": {
+  "projection": {
     "page_title": "Projection — Patrimônio",
     "heading": "Projection",
     "next_months": "next {months} months",
@@ -213,9 +218,9 @@
     "months_24": "24 m",
     "months_36": "36 m",
     "add_accounts_hint": "Add accounts with balances to see the projection.",
-    "imediato_at": "Immediate at {period}",
-    "diferido_at": "Deferred at {period}",
-    "alocado_at": "Allocated at {period}",
+    "immediate_at": "Immediate at {period}",
+    "deferred_at": "Deferred at {period}",
+    "allocated_at": "Allocated at {period}",
     "total_at": "Total at {period}",
     "projected_evolution": "Projected evolution",
     "monthly_detail": "Monthly detail",
@@ -224,10 +229,10 @@
     "chart_aria": "Wealth projection",
     "no_chart_data": "No data for the chart."
   },
-  "ir": {
+  "income_tax": {
     "page_title": "Tax — Patrimônio",
     "heading": "Income Tax",
-    "description": "Simplified calculation (marginal bracket, no family quotient). Taxable income is estimated from the 12-month average net imposable.",
+    "description": "Simplified calculation (marginal bracket, no family quotient). Taxable income is estimated from the 12-month average net taxable income.",
     "brackets_section": "Brackets",
     "reset_defaults_button": "Reset to 2024 values",
     "from_eur": "From (€)",
@@ -235,11 +240,11 @@
     "rate": "Rate",
     "no_brackets": "No brackets.",
     "load_defaults_button": "Load 2024 defaults",
-    "annual_ir_label": "Annual tax — {name}",
-    "annual_ir_hint": "Tax applying the progressive brackets to taxable income (12-month average net imposable, annualized).",
+    "annual_tax_label": "Annual tax — {name}",
+    "annual_tax_hint": "Tax applying the progressive brackets to taxable income (12-month average net taxable income, annualized).",
     "effective_rate": "{pct} effective",
-    "monthly_ir_label": "Monthly tax — {name}",
-    "monthly_ir_hint": "Annual tax ÷ 12.",
+    "monthly_tax_label": "Monthly tax — {name}",
+    "monthly_tax_hint": "Annual tax ÷ 12.",
     "delta_vs_declared": "Δ {amount} vs. declared rate",
     "delta_equal": "Same as declared rate",
     "col_person": "Person",
@@ -247,14 +252,14 @@
     "col_deduction": "Deduction (estimate)",
     "col_deduction_hint": "Annual gross − taxable income. A display-only estimate of the professional expenses/contributions already netted out on the payslip, not an input to the tax calculation.",
     "col_taxable": "Taxable income",
-    "col_taxable_hint": "12-month average net imposable, annualized.",
-    "col_annual_ir": "Annual tax",
+    "col_taxable_hint": "12-month average net taxable income, annualized.",
+    "col_annual_tax": "Annual tax",
     "col_monthly_calc": "Monthly tax (calc.)",
     "col_monthly_declared": "Monthly tax (declared rate)",
-    "col_monthly_declared_hint": "Net imposable (current month) × withholding rate declared in Settings.",
+    "col_monthly_declared_hint": "Net taxable income (current month) × withholding rate declared in Settings.",
     "col_diff": "Difference"
   },
-  "configuracoes": {
+  "settings": {
     "page_title": "Settings — Patrimônio",
     "heading": "Settings",
     "pfu_section": "PFU (capital gains rate)",
@@ -266,19 +271,19 @@
     "people_section": "People",
     "gross_label": "Gross/month (€)",
     "net_before_taxes_label": "Net before taxes/month (€)",
-    "net_imposable_label": "Net imposable/month (€)",
-    "net_imposable_avg_label": "Net imposable (12-month avg) (€)",
-    "ir_rate_label": "Withholding rate (%)",
+    "net_taxable_label": "Net taxable/month (€)",
+    "net_taxable_avg_label": "Net taxable (12-month avg) (€)",
+    "withholding_rate_label": "Withholding rate (%)",
     "add_person_button": "Add person"
   },
   "cfg_salaries": {
     "col_person": "Person",
     "col_gross": "Gross/month",
     "col_net_before_taxes": "Net before taxes/month",
-    "col_net_imposable": "Net imposable/month",
-    "col_net_imposable_avg": "Net imposable (12-mo avg)",
-    "col_net_imposable_avg_hint": "Average of the last 12 months; used to estimate taxable income in the Tax section.",
-    "col_ir": "Tax/month",
+    "col_net_taxable": "Net taxable/month",
+    "col_net_taxable_avg": "Net taxable (12-mo avg)",
+    "col_net_taxable_avg_hint": "Average of the last 12 months; used to estimate taxable income in the Tax section.",
+    "col_withholding": "Tax/month",
     "col_net": "Net",
     "no_people": "No people configured."
   },

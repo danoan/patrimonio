@@ -1,9 +1,9 @@
 {% from "partials/_editable_cell.html" import editable_cell %}
 {% macro account_edit_url(account_id, field) -%}
-/contas/{{ account_id }}/field/{{ field }}/edit
+/accounts/{{ account_id }}/field/{{ field }}/edit
 {%- endmacro %}
 {% macro tier_badge(tier) -%}
-<span class="tier tier--{{ tier }}">{{ t('tier.' ~ tier|lower) if tier else "" }}</span>
+<span class="tier tier--{{ tier }}">{{ t('tier.' ~ tier) if tier else "" }}</span>
 {%- endmacro %}
 {% macro account_table(accounts_for_type, balances) %}
 <div class="table-wrap">
@@ -22,7 +22,7 @@
     <tbody>
       {% for account in accounts_for_type %}
       <tr>
-        <td><a href="/contas/{{ account.code }}">{{ account.code }}</a></td>
+        <td><a href="/accounts/{{ account.code }}">{{ account.code }}</a></td>
         {{ editable_cell(account_edit_url(account.id, "name"), account.name) }}
         {{ editable_cell(account_edit_url(account.id, "tier"), tier_badge(account.tier), safe=True) }}
         {{ editable_cell(account_edit_url(account.id, "account_type"), t('account_type.' ~ account.account_type)) }}

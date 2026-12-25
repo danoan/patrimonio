@@ -23,7 +23,7 @@
   {% endif %}
 
   <div class="section-header">
-    <span class="section-title">{{ t('acoes_detail.trades_section') }}</span>
+    <span class="section-title">{{ t('stock_detail.trades_section') }}</span>
   </div>
   <div class="table-wrap">
     <table>
@@ -31,10 +31,10 @@
         <tr>
           <th>{{ t('common.table.date') }}</th>
           <th>{{ t('common.table.type') }}</th>
-          <th class="num">{{ t('acoes.qty_label') }}</th>
-          <th class="num">{{ t('acoes.price_label') }}</th>
-          <th class="num">{{ t('acoes.cost_label') }}</th>
-          <th class="num">{{ t('acoes_detail.col_realized') }}</th>
+          <th class="num">{{ t('stocks.qty_label') }}</th>
+          <th class="num">{{ t('stocks.price_label') }}</th>
+          <th class="num">{{ t('stocks.cost_label') }}</th>
+          <th class="num">{{ t('stock_detail.col_realized') }}</th>
           <th></th>
         </tr>
       </thead>
@@ -56,7 +56,7 @@
               style="color:var(--neg)"
               title="{{ t('common.remove_txn') }}"
               aria-label="{{ t('common.remove_txn') }}"
-              hx-delete="/acoes/{{ instrument.ticker }}/trades/{{ trade.id }}"
+              hx-delete="/stocks/{{ instrument.ticker }}/trades/{{ trade.id }}"
               hx-target="#instrument-detail"
               hx-swap="outerHTML"
               hx-confirm="{{ t('common.confirm_remove_txn') }}"
@@ -66,7 +66,7 @@
         {% else %}
         <tr>
           <td colspan="7" style="color:var(--ink-muted);text-align:center;padding:2rem">
-            {{ t('acoes_detail.no_trades') }}
+            {{ t('stock_detail.no_trades') }}
           </td>
         </tr>
         {% endfor %}

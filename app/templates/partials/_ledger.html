@@ -2,16 +2,16 @@
 {% from "partials/_resolution_cell.html" import resolution_cell with context %}
 {% from "partials/_notes_badge.html" import notes_badge with context %}
 {% macro txn_edit_url(txn_id, field) -%}
-/movimentos/{{ txn_id }}/field/{{ field }}/edit?view=ledger&page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}
+/transactions/{{ txn_id }}/field/{{ field }}/edit?view=ledger&page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}
 {%- endmacro %}
 {% macro toggle_url(txn_id, needs_resolution) -%}
-/movimentos/{{ txn_id }}/needs-resolution?needs_resolution={{ needs_resolution }}&view=ledger&page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}
+/transactions/{{ txn_id }}/needs-resolution?needs_resolution={{ needs_resolution }}&view=ledger&page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}
 {%- endmacro %}
 {% macro resolve_edit_url(txn_id) -%}
-/movimentos/{{ txn_id }}/resolve/edit?view=ledger&page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}
+/transactions/{{ txn_id }}/resolve/edit?view=ledger&page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}
 {%- endmacro %}
 {% macro notes_open_url(txn_id) -%}
-/movimentos/{{ txn_id }}/notes?view=ledger&page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}
+/transactions/{{ txn_id }}/notes?view=ledger&page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}
 {%- endmacro %}
 {% macro txn_row(txn) %}
 <tr>
@@ -31,7 +31,7 @@
       style="color:var(--neg)"
       title="{{ t('common.remove_txn') }}"
       aria-label="{{ t('common.remove_txn') }}"
-      hx-delete="/movimentos/{{ txn.id }}?page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}"
+      hx-delete="/transactions/{{ txn.id }}?page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}"
       hx-target="#ledger"
       hx-swap="outerHTML"
       hx-confirm="{{ t('common.confirm_remove_txn') }}"
@@ -100,7 +100,7 @@
         type="button"
         class="btn btn--secondary"
         {% if txn_page.page <= 1 %}disabled{% endif %}
-        hx-get="/movimentos?page={{ txn_page.page - 1 }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}"
+        hx-get="/transactions?page={{ txn_page.page - 1 }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}"
         hx-target="#ledger"
         hx-swap="outerHTML"
         hx-push-url="true"
@@ -109,7 +109,7 @@
         type="button"
         class="btn btn--secondary"
         {% if txn_page.page >= txn_page.total_pages %}disabled{% endif %}
-        hx-get="/movimentos?page={{ txn_page.page + 1 }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}"
+        hx-get="/transactions?page={{ txn_page.page + 1 }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}"
         hx-target="#ledger"
         hx-swap="outerHTML"
         hx-push-url="true"

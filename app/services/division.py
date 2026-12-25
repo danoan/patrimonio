@@ -8,14 +8,14 @@ from sqlmodel import Session, col, select
 from app.models.tables import Person, RecurringRule, Setting, Txn
 
 
-def _ir_cents(person: Person) -> int:
-    return int(Decimal(person.net_imposable_cents) * Decimal(str(person.ir_rate)))
+def _withholding_cents(person: Person) -> int:
+    return int(Decimal(person.net_taxable_cents) * Decimal(str(person.withholding_rate)))
 
 
 @dataclass
 class PersonNetIncome:
     person: Person
-    ir_cents: int
+    withholding_cents: int
     net_income_cents: int
 
 
@@ -23,12 +23,12 @@ def person_net_incomes(session: Session) -> list[PersonNetIncome]:
     people = session.exec(select(Person)).all()
     result: list[PersonNetIncome] = []
     for person in people:
-        ir_cents = _ir_cents(person)
+        withholding_cents = _withholding_cents(person)
         result.append(
             PersonNetIncome(
                 person=person,
-                ir_cents=ir_cents,
-                net_income_cents=person.net_before_taxes_cents - ir_cents,
+                withholding_cents=withholding_cents,
+                net_income_cents=person.net_before_taxes_cents - withholding_cents,
             )
         )
     return result
@@ -37,7 +37,7 @@ def person_net_incomes(session: Session) -> list[PersonNetIncome]:
 @dataclass
 class PersonSplit:
     person: Person
-    ir_cents: int
+    withholding_cents: int
     net_income_cents: int
     proportion: Decimal
     contribution_cents: int
@@ -135,7 +135,7 @@ def compute_split(
         result.append(
             PersonSplit(
                 person=ni.person,
-                ir_cents=ni.ir_cents,
+                withholding_cents=ni.withholding_cents,
                 net_income_cents=ni.net_income_cents,
                 proportion=proportion,
                 contribution_cents=contribution_cents,

@@ -6,11 +6,11 @@ from app.db import get_session
 from app.services import projection as proj_svc
 from app.templates_env import templates
 
-router = APIRouter(prefix="/projecao")
+router = APIRouter(prefix="/projection")
 
 
 @router.get("", response_class=HTMLResponse)
-def show_projecao(
+def show_projection(
     request: Request,
     months: int = 24,
     session: Session = Depends(get_session),
@@ -19,7 +19,7 @@ def show_projecao(
     chart_points = proj_svc.to_chart_points(projections)
     return templates.TemplateResponse(
         request,
-        "pages/projecao.html",
+        "pages/projection.html",
         {
             "projections": projections,
             "chart_points": chart_points,
