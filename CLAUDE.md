@@ -14,7 +14,7 @@ cp .env.example .env && patrimonio db upgrade    # creates patrimonio.db (SQLite
 uvicorn patrimonio_web_api.main:create_app --factory --reload --port 8001
 uvicorn patrimonio_web_client.main:create_app --factory --reload --port 8000
 # and a third one, only for agents (Settings → Agents)
-uvicorn patrimonio_mcp_server.main:create_app --factory --reload --port 8002
+uvicorn patrimonio_mcp_server.main:create_app --factory --reload --timeout-graceful-shutdown 2 --port 8002
 
 # Check (all must pass before committing)
 ruff check . && ruff format --check . && pyright && pytest --cov

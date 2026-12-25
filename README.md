@@ -75,7 +75,7 @@ patrimonio db upgrade      # creates patrimonio.db
 # in separate terminals
 uvicorn patrimonio_web_api.main:create_app --factory --reload --port 8001
 uvicorn patrimonio_web_client.main:create_app --factory --reload --port 8000
-uvicorn patrimonio_mcp_server.main:create_app --factory --reload --port 8002  # only for agents
+uvicorn patrimonio_mcp_server.main:create_app --factory --reload --timeout-graceful-shutdown 2 --port 8002  # only for agents
 ```
 
 To try the application without entering anything, create a separate database with two years of an
