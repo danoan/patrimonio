@@ -112,7 +112,7 @@
 {{ rules_table(rules | selectattr("kind", "equalto", "installment") | list, empty_message) }}
 {% endmacro %}
 
-{% include "partials/_pending_banner.html" %}
+{% if oob_banner %}{% include "partials/_pending_banner.html" %}{% endif %}
 <div id="recurring-list">
   <div data-panel="list">
     <div class="section-header">

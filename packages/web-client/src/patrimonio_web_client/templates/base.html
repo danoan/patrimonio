@@ -14,7 +14,6 @@
     <ul class="sidebar__nav">
       <li><a href="/" {% if request.url.path == "/" %}class="active"{% endif %}>{{ t('nav.overview') }}</a></li>
       <li><a href="/transactions" {% if request.url.path.startswith("/transactions") %}class="active"{% endif %}>{{ t('nav.transactions') }}</a></li>
-      <li><a href="/recurring" {% if request.url.path.startswith("/recurring") %}class="active"{% endif %}>{{ t('nav.recurring') }}</a></li>
       <li><a href="/division" {% if request.url.path.startswith("/division") %}class="active"{% endif %}>{{ t('nav.division') }}</a></li>
       <li><a href="/accounts" {% if request.url.path.startswith("/accounts") %}class="active"{% endif %}>{{ t('nav.accounts') }}</a></li>
       <li><a href="/stocks" {% if request.url.path.startswith("/stocks") %}class="active"{% endif %}>{{ t('nav.stocks') }}</a></li>

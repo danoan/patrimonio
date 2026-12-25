@@ -56,8 +56,7 @@
   },
   "nav": {
     "overview": "Overview",
-    "transactions": "Post",
-    "recurring": "Recurring",
+    "transactions": "Transactions",
     "division": "Split",
     "accounts": "Accounts",
     "stocks": "Stocks",
@@ -106,17 +105,18 @@
     "chart_aria": "Wealth evolution"
   },
   "transactions": {
-    "page_title": "Post — Patrimônio",
-    "heading": "Post a transaction",
+    "page_title": "Transactions — Patrimônio",
+    "heading": "Transactions",
     "from_account_label": "From (account)",
     "to_account_label": "To (account)",
     "amount_label": "Amount (€)",
     "until_label": "To",
-    "needs_resolution_label": "Track until resolved"
+    "needs_resolution_label": "Track until resolved",
+    "tab_entries": "Entries",
+    "tab_recurring": "Recurring",
+    "add_button": "Add entry"
   },
   "recurring": {
-    "page_title": "Recurring — Patrimônio",
-    "heading": "Recurring rules",
     "pending_banner": "⏳ {count} pending rule(s) for {period}.",
     "post_all_button": "Post all",
     "type_label": "Type",
@@ -361,14 +361,15 @@
     "no_finished_rules": "No finished rules.",
     "active_section": "Active",
     "finished_section": "Finished",
-    "tab_list": "List",
-    "tab_by_account": "By account",
     "rule_count": "{count} rule(s)",
     "config_modal_title": "Rule settings",
     "notes_label": "Note",
     "config_tooltip": "Notes and tags",
     "tags_placeholder": "e.g. home, fixed",
-    "fixed_expense_marker_tooltip": "Counts toward the couple's fixed expenses total"
+    "fixed_expense_marker_tooltip": "Counts toward the couple's fixed expenses total",
+    "group_by_label": "Group by:",
+    "group_by_none": "None",
+    "group_by_account": "Account"
   },
   "usd_events": {
     "col_fx": "Rate",

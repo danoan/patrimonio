@@ -90,29 +90,6 @@ def test_post_all_pending_rules(client: TestClient, storage: Storage) -> None:
 
 
 @pytest.mark.integration
-def test_get_recurring_preselects_account(client: TestClient, storage: Storage) -> None:
-    acc = _seed_account(storage, "R4")
-    response = client.get("/recurring", params={"to_account": acc.id})
-    assert response.status_code == 200
-    assert f'value="{acc.id}" selected' in response.text
-
-
-@pytest.mark.integration
-def test_get_recurring_preselect_opens_modal(client: TestClient, storage: Storage) -> None:
-    acc = _seed_account(storage, "R4B")
-    response = client.get("/recurring", params={"to_account": acc.id})
-    assert response.status_code == 200
-    assert '<dialog id="new-rule-modal" class="modal" open>' in response.text
-
-
-@pytest.mark.integration
-def test_get_recurring_without_preselect_modal_closed(client: TestClient) -> None:
-    response = client.get("/recurring")
-    assert response.status_code == 200
-    assert '<dialog id="new-rule-modal" class="modal" >' in response.text
-
-
-@pytest.mark.integration
 def test_recurring_page_has_new_rule_button(client: TestClient) -> None:
     response = client.get("/recurring")
     assert response.status_code == 200
@@ -480,3 +457,32 @@ def test_apply_next_month_posts_only_that_month(client: TestClient, storage: Sto
     assert response.status_code == 200
     txn = next(x for x in storage.txns.all() if x.recurring_id == rule.id)
     assert txn.date.startswith(upcoming)
+
+
+@pytest.mark.integration
+def test_the_former_recurring_page_opens_the_tab(client: TestClient) -> None:
+    response = client.get("/recurring", follow_redirects=False)
+    assert response.headers["location"] == "/transactions#recurring"
+
+
+@pytest.mark.integration
+def test_applying_rules_updates_the_notice_and_the_entries(
+    client: TestClient, storage: Storage
+) -> None:
+    from patrimonio_core.periods import current_period
+
+    acc = _seed_account(storage, "NOTICE")
+    rule = {"kind": "fixed", "description": "Rent", "to_account": acc.id, "amount_str": "10"}
+    created = client.post("/recurring", data=rule)
+    assert "1 regra(s) pendente(s)" in created.text
+    assert "HX-Trigger" not in created.headers
+
+    page = client.get("/transactions").text
+    notice, tabs = page.split('data-tab="entries"')
+    assert "1 regra(s) pendente(s)" in notice
+    assert tabs.count('id="pending-banner"') == 0
+    assert 'hx-trigger="entries-changed from:body"' in tabs
+
+    applied = client.post("/recurring/post-all", data={"period": current_period()})
+    assert 'id="pending-banner" hx-swap-oob="true"></div>' in applied.text
+    assert applied.headers["HX-Trigger"] == "entries-changed"

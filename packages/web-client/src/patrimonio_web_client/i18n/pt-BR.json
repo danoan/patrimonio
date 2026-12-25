@@ -56,8 +56,7 @@
   },
   "nav": {
     "overview": "Visão geral",
-    "transactions": "Lançar",
-    "recurring": "Recorrentes",
+    "transactions": "Lançamentos",
     "division": "Divisão",
     "accounts": "Contas",
     "stocks": "Ações",
@@ -106,17 +105,18 @@
     "chart_aria": "Evolução do patrimônio"
   },
   "transactions": {
-    "page_title": "Lançar — Patrimônio",
-    "heading": "Lançar movimento",
+    "page_title": "Lançamentos — Patrimônio",
+    "heading": "Lançamentos",
     "from_account_label": "De (conta)",
     "to_account_label": "Para (conta)",
     "amount_label": "Valor (€)",
     "until_label": "Até",
-    "needs_resolution_label": "Acompanhar até resolver"
+    "needs_resolution_label": "Acompanhar até resolver",
+    "tab_entries": "Movimentos",
+    "tab_recurring": "Recorrentes",
+    "add_button": "Adicionar movimento"
   },
   "recurring": {
-    "page_title": "Recorrentes — Patrimônio",
-    "heading": "Regras recorrentes",
     "pending_banner": "⏳ {count} regra(s) pendente(s) para {period}.",
     "post_all_button": "Lançar todas",
     "type_label": "Tipo",
@@ -361,14 +361,15 @@
     "no_finished_rules": "Nenhuma regra terminada.",
     "active_section": "Ativos",
     "finished_section": "Terminados",
-    "tab_list": "Lista",
-    "tab_by_account": "Por conta",
     "rule_count": "{count} regra(s)",
     "config_modal_title": "Configurações da regra",
     "notes_label": "Nota",
     "config_tooltip": "Notas e tags",
     "tags_placeholder": "ex: casa, fixo",
-    "fixed_expense_marker_tooltip": "Conta para o total de despesas fixas do casal"
+    "fixed_expense_marker_tooltip": "Conta para o total de despesas fixas do casal",
+    "group_by_label": "Agrupar por:",
+    "group_by_none": "Nada",
+    "group_by_account": "Conta"
   },
   "usd_events": {
     "col_fx": "Taxa",

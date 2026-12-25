@@ -1,6 +1,7 @@
 {% from "partials/_editable_cell.html" import editable_cell %}
 {% from "partials/_resolution_cell.html" import resolution_cell with context %}
 {% from "partials/_notes_badge.html" import notes_badge with context %}
+{% from "partials/_new_row.html" import new_row_actions, open_row with context %}
 {% macro txn_edit_url(txn_id, field) -%}
 /transactions/{{ txn_id }}/field/{{ field }}/edit?view=ledger&page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}
 {%- endmacro %}
@@ -55,7 +56,23 @@
   </tr>
 </thead>
 {% endmacro %}
+{% macro new_text(name, label) -%}
+<td><input form="new-entry" type="text" name="{{ name }}" class="editable-input" placeholder="{{ t('common.placeholder.optional') }}" aria-label="{{ label }}" title="{{ label }}" autocomplete="off"></td>
+{%- endmacro %}
+{% macro new_account(name, label) -%}
+<td>
+  <select form="new-entry" name="{{ name }}" class="editable-input" aria-label="{{ label }}" title="{{ label }}">
+    <option value="">{{ t('common.placeholder.external') }}</option>
+    {% for a in account_list %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}
+  </select>
+</td>
+{%- endmacro %}
+{% macro created_entries_url() -%}
+/transactions?view=ledger{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}
+{%- endmacro %}
 <div id="ledger" class="table-wrap">
+  {# Loads the same page again when recurring rules create or delete entries. #}
+  <div hidden hx-get="/transactions?page={{ txn_page.page }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}" hx-trigger="entries-changed from:body" hx-target="#ledger" hx-swap="outerHTML"></div>
   <div class="section-header">
     <span class="section-title">{{ t('ledger.pending_heading') }}</span>
   </div>
@@ -80,6 +97,20 @@
   <table>
     {{ txn_thead() }}
     <tbody>
+      {{ open_row(t('transactions.add_button'), 10) }}
+      <tr data-new-row hidden>
+        <td><input form="new-entry" type="date" name="date" class="editable-input" aria-label="{{ t('common.table.date') }}" required></td>
+        {{ new_text("comment", t('common.table.description')) }}
+        {{ new_text("category", t('common.table.category')) }}
+        {{ new_text("tags", t('common.table.tags')) }}
+        {{ new_account("from_account", t('transactions.from_account_label')) }}
+        {{ new_account("to_account", t('transactions.to_account_label')) }}
+        <td><input form="new-entry" type="text" name="amount_str" class="editable-input num-input" placeholder="0,00" aria-label="{{ t('common.table.amount') }}" autocomplete="off" required></td>
+        <td><label title="{{ t('transactions.needs_resolution_label') }}" style="white-space:nowrap">🚩 <input form="new-entry" type="checkbox" name="needs_resolution" aria-label="{{ t('transactions.needs_resolution_label') }}"></label></td>
+        <td colspan="2">
+          {{ new_row_actions("new-entry", created_entries_url(), "#ledger") }}
+        </td>
+      </tr>
       {% for txn in txn_page.txns %}
       {{ txn_row(txn) }}
       {% else %}

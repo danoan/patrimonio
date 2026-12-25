@@ -9,8 +9,7 @@
       hx-get="/partials/projection?months={{ option }}"
       hx-target="#projection"
       hx-swap="outerHTML"
-      class="btn btn--secondary {% if months == option %}active{% endif %}"
-      style="font-size:0.8rem;padding:0.3rem 0.7rem"
+      class="btn btn--secondary btn--small {% if months == option %}active{% endif %}"
     >{{ t('projection.months_' ~ option) }}</a>
     {% endfor %}
   </div>

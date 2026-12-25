@@ -1,3 +1,6 @@
+import html
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -49,7 +52,10 @@ def test_post_movement_updates_balance(client: TestClient, storage: Storage) -> 
 def test_get_transactions_page(client: TestClient, storage: Storage) -> None:
     response = client.get("/transactions")
     assert response.status_code == 200
-    assert "Lançar" in response.text
+    assert '<h1 class="page-title">Lançamentos</h1>' in response.text
+    tabs = re.findall(r'data-tab="([\w-]+)"', response.text)
+    assert tabs == ["entries", "recurring", "list", "by-account"]
+    assert 'href="/recurring"' not in response.text
 
 
 @pytest.mark.integration
@@ -392,7 +398,8 @@ def test_resolved_txn_moves_from_pending_to_regular_table(
     assert txn is not None
 
     before = client.get("/transactions")
-    assert before.text.index("Lent money") < before.text.index("Movimentos")
+    ledger = before.text.split('id="ledger"')[1]
+    assert ledger.index("Lent money") < ledger.index("Movimentos")
 
     response = client.post(f"/transactions/{txn.id}/resolve", data={"resolution_note": "Paid"})
     assert response.status_code == 200
@@ -501,3 +508,30 @@ def test_notes_badge_appears_in_ledger_and_statement(client: TestClient, storage
 
     statement_response = client.get("/accounts/CC23")
     assert f'id="txn-notes-badge-{txn.id}"' in statement_response.text
+
+
+@pytest.mark.integration
+def test_an_entry_is_added_in_the_first_row(client: TestClient, storage: Storage) -> None:
+    acc = _seed_account(storage, "ROW", opening=0)
+    page = client.get("/transactions", params={"date_from": "2024-06-01"}).text
+    row = page.split("<tr data-new-row hidden>")[1].split("</tr>")[0]
+    data = {
+        "date": "2024-06-02",
+        "comment": "New entry",
+        "category": "",
+        "tags": "",
+        "from_account": "",
+        "to_account": str(acc.id),
+        "amount_str": "1.234,56",
+        "needs_resolution": "on",
+    }
+    assert set(re.findall(r'name="(\w+)"', row)) == set(data)
+    # The dates chosen in the filter still apply afterwards.
+    url = html.unescape(re.findall(r'hx-post="([^"]+)"', row)[0])
+    client.post(url, data={**data, "date": "2024-05-01", "comment": "Too early"})
+    del data["needs_resolution"]
+    text = client.post(url, data=data).text
+    regular = text.split("<tr data-new-row hidden>")[1]
+    assert "New entry" in regular
+    assert "Too early" not in regular
+    assert [t.amount_cents for t in storage.txns.all()] == [123_456, 123_456]

@@ -3,78 +3,137 @@
 {% block content %}
 <h1 class="page-title">{{ t('transactions.heading') }}</h1>
 
-<form hx-post="/transactions" hx-target="#ledger" hx-swap="outerHTML" class="form-row">
-  <div class="field">
-    <label for="m-date">{{ t('common.table.date') }}</label>
-    <input id="m-date" type="date" name="date" required>
-  </div>
-  <div class="field">
-    <label for="m-from">{{ t('transactions.from_account_label') }}</label>
-    <select id="m-from" name="from_account">
-      <option value="">{{ t('common.placeholder.external') }}</option>
-      {% for a in account_list %}
-      <option value="{{ a.id }}">{{ a.code }} — {{ a.name }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  <div class="field">
-    <label for="m-to">{{ t('transactions.to_account_label') }}</label>
-    <select id="m-to" name="to_account">
-      <option value="">{{ t('common.placeholder.external') }}</option>
-      {% for a in account_list %}
-      <option value="{{ a.id }}">{{ a.code }} — {{ a.name }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  <div class="field">
-    <label for="m-amount">{{ t('transactions.amount_label') }}</label>
-    <input id="m-amount" type="text" name="amount_str" class="num-input" placeholder="0,00" required>
-  </div>
-  <div class="field">
-    <label for="m-cat">{{ t('common.table.category') }}</label>
-    <input id="m-cat" type="text" name="category" placeholder="{{ t('common.placeholder.optional') }}">
-  </div>
-  <div class="field" style="flex:1;min-width:200px">
-    <label for="m-comment">{{ t('common.table.description') }}</label>
-    <input id="m-comment" type="text" name="comment" placeholder="{{ t('common.placeholder.optional') }}">
-  </div>
-  <div class="field">
-    <label for="m-tags">{{ t('common.table.tags') }}</label>
-    <input id="m-tags" type="text" name="tags" placeholder="{{ t('common.placeholder.optional') }}">
-  </div>
-  <div class="field" style="justify-content:flex-end">
-    <label for="m-needs-resolution" style="display:flex;align-items:center;gap:0.35rem;font-size:0.8rem;color:var(--ink-muted);font-weight:normal">
-      <input id="m-needs-resolution" type="checkbox" name="needs_resolution">
-      {{ t('transactions.needs_resolution_label') }}
-    </label>
-  </div>
-  <div class="field" style="justify-content:flex-end">
-    <button type="submit" class="btn btn--primary">{{ t('common.actions.post') }}</button>
-  </div>
-</form>
+{% include "partials/_pending_banner.html" %}
 
-<form hx-get="/transactions" hx-target="#ledger" hx-swap="outerHTML" hx-push-url="true" class="form-row" style="margin:1.5rem 0">
-  <div class="field">
-    <label for="f-from">{{ t('common.table.from') }}</label>
-    <input id="f-from" type="date" name="date_from" value="{{ date_from or '' }}">
+<div data-tab-group data-tab-hash class="tab-bar">
+  <button type="button" class="tab-btn active" data-tab="entries">{{ t('transactions.tab_entries') }}</button>
+  <button type="button" class="tab-btn" data-tab="recurring">{{ t('transactions.tab_recurring') }}</button>
+</div>
+
+<section data-panel="entries">
+  <form hx-get="/transactions" hx-target="#ledger" hx-swap="outerHTML" hx-push-url="true" class="form-row" style="margin-bottom:1.5rem">
+    <div class="field">
+      <label for="f-from">{{ t('common.table.from') }}</label>
+      <input id="f-from" type="date" name="date_from" value="{{ date_from or '' }}">
+    </div>
+    <div class="field">
+      <label for="f-to">{{ t('transactions.until_label') }}</label>
+      <input id="f-to" type="date" name="date_to" value="{{ date_to or '' }}">
+    </div>
+    <div class="field" style="justify-content:flex-end">
+      <button type="submit" class="btn btn--secondary">{{ t('common.actions.filter') }}</button>
+    </div>
+    {% if date_from or date_to %}
+    <div class="field" style="justify-content:flex-end">
+      <a href="/transactions" class="btn btn--ghost">{{ t('common.actions.clear') }}</a>
+    </div>
+    {% endif %}
+  </form>
+
+  {% include "partials/_ledger.html" %}
+</section>
+
+<section data-panel="recurring" hidden>
+  <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:1.25rem;flex-wrap:wrap">
+    <div data-tab-group style="display:flex;align-items:center;gap:0.5rem;margin-right:auto">
+      <span class="chip-bar__label">{{ t('recurring_list.group_by_label') }}</span>
+      <button type="button" class="btn btn--secondary btn--small active" data-tab="list">{{ t('recurring_list.group_by_none') }}</button>
+      <button type="button" class="btn btn--secondary btn--small" data-tab="by-account">{{ t('recurring_list.group_by_account') }}</button>
+    </div>
+    <button type="button" class="btn btn--secondary" hx-get="/recurring/apply/modal" hx-target="#apply-modal-container" hx-swap="innerHTML">{{ t('recurring.apply_button') }}</button>
+    <button type="button" class="btn btn--primary" data-modal-open="new-rule-modal">{{ t('recurring.new_rule_button') }}</button>
   </div>
-  <div class="field">
-    <label for="f-to">{{ t('transactions.until_label') }}</label>
-    <input id="f-to" type="date" name="date_to" value="{{ date_to or '' }}">
-  </div>
-  <div class="field" style="justify-content:flex-end">
-    <button type="submit" class="btn btn--secondary">{{ t('common.actions.filter') }}</button>
-  </div>
-  {% if date_from or date_to %}
-  <div class="field" style="justify-content:flex-end">
-    <a href="/transactions" class="btn btn--ghost">{{ t('common.actions.clear') }}</a>
+
+  {% if categories %}
+  <div class="chip-bar" data-panel="list" data-category-filter-bar>
+    <span class="chip-bar__label">{{ t('recurring.category_filter_label') }}</span>
+    {% for cat in categories %}
+    <button type="button" class="chip" data-category-chip="{{ cat }}">{{ cat }}</button>
+    {% endfor %}
   </div>
   {% endif %}
-</form>
 
-<div id="ledger">
-  {% include "partials/_ledger.html" %}
-</div>
+  {% include "partials/_recurring_list.html" %}
+</section>
+
+{# Outside the tabs: a dialog cannot be shown from a hidden one. #}
+<dialog id="new-rule-modal" class="modal">
+  <div class="modal__panel">
+    <div class="modal__header">
+      <h2 class="modal__title">{{ t('recurring.new_rule_modal_title') }}</h2>
+      <button type="button" class="modal__close" data-modal-close aria-label="{{ t('common.close') }}">&times;</button>
+    </div>
+    <form hx-post="/recurring" hx-target="#recurring-list" hx-swap="outerHTML" data-modal-form class="modal__body">
+      <div class="field-grid">
+        <div class="field">
+          <label for="r-kind">{{ t('recurring.type_label') }}</label>
+          <select id="r-kind" name="kind">
+            <option value="fixed">{{ t('recurring_kind.fixed') }}</option>
+            <option value="installment">{{ t('recurring_kind.installment') }}</option>
+          </select>
+        </div>
+        <div class="field field--span2">
+          <label for="r-desc">{{ t('common.table.description') }}</label>
+          <input id="r-desc" type="text" name="description" required>
+        </div>
+        <div class="field">
+          <label for="r-category">{{ t('common.table.category') }}</label>
+          <input id="r-category" type="text" name="category" placeholder="{{ t('common.placeholder.optional') }}">
+        </div>
+        <div class="field">
+          <label for="r-from">{{ t('common.table.from') }}</label>
+          <select id="r-from" name="from_account">
+            <option value="">{{ t('common.placeholder.external') }}</option>
+            {% for a in account_list %}<option value="{{ a.id }}">{{ a.code }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="r-to">{{ t('common.table.to') }}</label>
+          <select id="r-to" name="to_account">
+            <option value="">{{ t('common.placeholder.external') }}</option>
+            {% for a in account_list %}
+            <option value="{{ a.id }}">{{ a.code }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="r-amount">{{ t('recurring.amount_label') }}</label>
+          <input id="r-amount" type="text" name="amount_str" class="num-input" placeholder="0,00" required>
+        </div>
+        <div class="field">
+          <label for="r-day">{{ t('recurring.day_label') }}</label>
+          <input id="r-day" type="number" name="day_of_month" value="1" min="1" max="28">
+        </div>
+        <div class="field">
+          <label for="r-installments">{{ t('recurring.installments_label') }}</label>
+          <input id="r-installments" type="number" name="installments" placeholder="—" min="1">
+        </div>
+        <div class="field">
+          <label for="r-start">{{ t('recurring.start_label') }}</label>
+          <input id="r-start" type="month" name="start_period">
+        </div>
+        <div class="field">
+          <label for="r-end">{{ t('recurring.end_label') }}</label>
+          <input id="r-end" type="month" name="end_period">
+        </div>
+        <div class="field field--span2">
+          <label for="r-notes">{{ t('recurring_list.notes_label') }}</label>
+          <textarea id="r-notes" name="notes" rows="3" placeholder="{{ t('common.placeholder.optional') }}"></textarea>
+        </div>
+        <div class="field field--span2">
+          <label for="r-tags">{{ t('common.table.tags') }}</label>
+          <input id="r-tags" type="text" name="tags" placeholder="{{ t('recurring_list.tags_placeholder') }}">
+        </div>
+      </div>
+      <div class="modal__actions">
+        <button type="button" class="btn btn--secondary" data-modal-close>{{ t('common.actions.cancel') }}</button>
+        <button type="submit" class="btn btn--primary">{{ t('common.actions.add') }}</button>
+      </div>
+    </form>
+  </div>
+</dialog>
 <div id="resolve-modal-container"></div>
 <div id="notes-modal-container"></div>
+<div id="config-modal-container"></div>
+<div id="apply-modal-container"></div>
 {% endblock %}

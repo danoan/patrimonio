@@ -1,4 +1,4 @@
-{# Last row of a table, to add an entry: open_row, followed by <tr data-new-row hidden> with one
+{# Last row of a table (first, in a long one), to add an entry: open_row, followed by <tr data-new-row hidden> with one
    input per column (each with form="<form_id>"), and new_row_actions in its last cell. #}
 {% macro open_row(label, columns) -%}
 <tr>

@@ -1,12 +1,14 @@
 // Tab / segment toggles. Panels may live outside the [data-tab-group]
 // element (e.g. inside an htmx-swapped container), so panel visibility is
 // applied document-wide and re-run after every swap to survive refreshes.
+// A tab may contain another group: each one only acts on the panels it names.
 function applyActiveTab() {
-  const activeBtn = document.querySelector("[data-tab-group] [data-tab].active");
-  if (!activeBtn) return;
-  const target = activeBtn.dataset.tab;
-  document.querySelectorAll("[data-panel]").forEach((p) => {
-    p.hidden = p.dataset.panel !== target;
+  document.querySelectorAll("[data-tab-group]").forEach((group) => {
+    const names = [...group.querySelectorAll("[data-tab]")].map((b) => b.dataset.tab);
+    const active = group.querySelector("[data-tab].active")?.dataset.tab;
+    document.querySelectorAll("[data-panel]").forEach((p) => {
+      if (names.includes(p.dataset.panel)) p.hidden = p.dataset.panel !== active;
+    });
   });
 }
 

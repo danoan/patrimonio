@@ -1,9 +1,9 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
-from patrimonio_core.models import Account, RecurringOverview, RecurringRule
+from patrimonio_core.models import Account, RecurringRule
 from patrimonio_core.money import cents_to_input, fmt_eur
 from patrimonio_core.schemas import PeriodInput, RecurringRuleCreate, RecurringRuleUpdate
 from patrimonio_web_client.api import ApiClient, ApiDep, ApiRefusedError
@@ -21,6 +21,7 @@ from patrimonio_web_client.forms import (
 )
 from patrimonio_web_client.i18n import translate
 from patrimonio_web_client.routers.transactions import render_statement
+from patrimonio_web_client.rules import rules_context
 from patrimonio_web_client.templates_env import templates
 
 router = APIRouter(prefix="/recurring")
@@ -36,39 +37,22 @@ _FIELDS = {
 }
 
 
-def _list_context(overview: RecurringOverview, api: ApiClient) -> dict[str, object]:
-    return {
-        "active_rules": overview.active_rules,
-        "finished_rules": overview.finished_rules,
-        "pending": overview.pending_ids,
-        "pending_ids": overview.pending_ids,
-        "period": overview.period,
-        "progress": overview.progress,
-        "account_codes": {a.id: a.code for a in api.accounts(active_only=False)},
-        "account_groups": overview.account_groups,
-        "fixed_expense_tag": api.settings().fixed_expense_tag,
-    }
-
-
-def _render_list(request: Request, api: ApiClient) -> HTMLResponse:
-    context = _list_context(api.recurring_overview(), api)
-    return templates.TemplateResponse(request, "partials/_recurring_list.html", context)
-
-
-@router.get("", response_class=HTMLResponse)
-def list_rules(request: Request, api: ApiDep, to_account: int | None = None) -> HTMLResponse:
-    overview = api.recurring_overview()
-    rules = overview.active_rules + overview.finished_rules
+def _render_list(
+    request: Request, api: ApiClient, *, entries_changed: bool = False
+) -> HTMLResponse:
+    """`entries_changed` makes the table of entries, in the other tab, load again."""
     return templates.TemplateResponse(
         request,
-        "pages/recurring.html",
-        {
-            **_list_context(overview, api),
-            "account_list": api.accounts(),
-            "preselect_to_account": to_account,
-            "categories": sorted({r.category for r in rules if r.category}),
-        },
+        "partials/_recurring_list.html",
+        {**rules_context(api), "oob_banner": True},
+        headers={"HX-Trigger": "entries-changed"} if entries_changed else None,
     )
+
+
+@router.get("")
+def show_recurring_tab() -> RedirectResponse:
+    """The address of this page before it became a tab."""
+    return RedirectResponse("/transactions#recurring")
 
 
 @router.post("", response_class=HTMLResponse)
@@ -120,7 +104,7 @@ def apply_modal(request: Request, api: ApiDep) -> HTMLResponse:
 @router.post("/post-all", response_class=HTMLResponse)
 def post_all_rules(request: Request, period: Annotated[str, Form()], api: ApiDep) -> HTMLResponse:
     api.post_pending_rules(PeriodInput(period=period))
-    return _render_list(request, api)
+    return _render_list(request, api, entries_changed=True)
 
 
 @router.delete("/{rule_id}", response_class=HTMLResponse)
@@ -128,7 +112,7 @@ def delete_rule(
     rule_id: int, request: Request, api: ApiDep, delete_txns: bool = False
 ) -> HTMLResponse:
     api.delete_recurring_rule(rule_id, delete_txns)
-    return _render_list(request, api)
+    return _render_list(request, api, entries_changed=True)
 
 
 @router.post("/{rule_id}/post", response_class=HTMLResponse)
@@ -136,7 +120,7 @@ def post_rule(
     rule_id: int, request: Request, period: Annotated[str, Form()], api: ApiDep
 ) -> HTMLResponse:
     api.post_recurring_rule(rule_id, PeriodInput(period=period))
-    return _render_list(request, api)
+    return _render_list(request, api, entries_changed=True)
 
 
 @router.post("/{rule_id}/skip", response_class=HTMLResponse)

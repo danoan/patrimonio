@@ -23,6 +23,7 @@ from patrimonio_web_client.forms import (
     rejected,
 )
 from patrimonio_web_client.i18n import translate
+from patrimonio_web_client.rules import rules_context
 from patrimonio_web_client.templates_env import templates
 
 router = APIRouter(prefix="/transactions")
@@ -115,12 +116,14 @@ def render_statement(request: Request, api: ApiClient, account_id: int) -> HTMLR
 def _ledger_context(
     api: ApiClient, date_from: str | None, date_to: str | None, page: int
 ) -> dict[str, object]:
+    accounts = api.accounts(active_only=False)
     return {
         "txn_page": api.transactions(date_from, date_to, page),
         "pending_txns": api.pending_transactions(),
         "date_from": date_from,
         "date_to": date_to,
-        "account_names": {a.id: a.name for a in api.accounts(active_only=False)},
+        "account_list": [a for a in accounts if a.active],
+        "account_names": {a.id: a.name for a in accounts},
         "note_counts": api.note_counts(),
     }
 
@@ -130,14 +133,14 @@ def list_transactions(request: Request, view: ViewDep, api: ApiDep) -> HTMLRespo
     context = _ledger_context(api, view.date_from, view.date_to, view.page)
     if request.headers.get("HX-Request") == "true":
         return templates.TemplateResponse(request, "partials/_ledger.html", context)
-    context["account_list"] = api.accounts()
+    context |= rules_context(api)
     return templates.TemplateResponse(request, "pages/transactions.html", context)
 
 
 @router.post("", response_class=HTMLResponse)
-def create_transaction(request: Request, form: TxnForm, api: ApiDep) -> HTMLResponse:
+def create_transaction(request: Request, form: TxnForm, view: ViewDep, api: ApiDep) -> HTMLResponse:
     api.create_transaction(form)
-    return TxnView().render(request, api)
+    return view.render(request, api)
 
 
 @router.delete("/{txn_id}", response_class=HTMLResponse)
