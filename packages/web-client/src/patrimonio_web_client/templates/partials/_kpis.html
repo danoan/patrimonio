@@ -1,0 +1,18 @@
+<div class="kpi-grid">
+  <div class="kpi-card kpi-card--immediate">
+    <div class="kpi-card__label" title="{{ t('tier.immediate_hint') }}">{{ t('tier.immediate') }}</div>
+    <div class="kpi-card__value">{{ tier_totals.get("immediate", 0) | eur }}</div>
+  </div>
+  <div class="kpi-card kpi-card--deferred">
+    <div class="kpi-card__label" title="{{ t('tier.deferred_hint') }}">{{ t('tier.deferred') }}</div>
+    <div class="kpi-card__value">{{ tier_totals.get("deferred", 0) | eur }}</div>
+  </div>
+  <div class="kpi-card kpi-card--allocated">
+    <div class="kpi-card__label" title="{{ t('tier.allocated_hint') }}">{{ t('tier.allocated') }}</div>
+    <div class="kpi-card__value">{{ tier_totals.get("allocated", 0) | eur }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-card__label">{{ t('kpis.total') }}</div>
+    <div class="kpi-card__value">{{ grand_total | eur }}</div>
+  </div>
+</div>

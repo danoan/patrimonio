@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ t('stocks.page_title') }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t('stocks.heading') }}</h1>
+
+<div data-tab-group data-tab-hash class="tab-bar">
+  <button type="button" class="tab-btn active" data-tab="eur">{{ t('stocks.tab_eur') }}</button>
+  <button type="button" class="tab-btn" data-tab="usd">{{ t('stocks.tab_usd') }}</button>
+</div>
+
+<section data-panel="eur">
+  {% include "partials/_eur_section.html" %}
+</section>
+
+<section data-panel="usd" hidden>
+  {% include "partials/_usd_section.html" %}
+</section>
+{% endblock %}

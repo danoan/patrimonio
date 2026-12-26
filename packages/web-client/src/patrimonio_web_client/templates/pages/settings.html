@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ t('settings.page_title') }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">{{ t('settings.heading') }}</h1>
+  <button type="submit" form="settings-form" class="btn btn--primary" disabled>{{ t('common.actions.save') }}</button>
+</div>
+
+<div data-tab-group data-tab-hash class="tab-bar">
+  <button type="button" class="tab-btn active" data-tab="taxes">{{ t('settings.tab_taxes') }}</button>
+  <button type="button" class="tab-btn" data-tab="split">{{ t('settings.tab_split') }}</button>
+  <button type="button" class="tab-btn" data-tab="household">{{ t('settings.tab_household') }}</button>
+  <button type="button" class="tab-btn" data-tab="agents">{{ t('settings.tab_agents') }}</button>
+  <button type="button" class="tab-btn" data-tab="history">{{ t('settings.tab_history') }}</button>
+</div>
+
+{% include "partials/_settings_form.html" %}
+
+<section data-panel="taxes">
+  {% include "partials/_tax_brackets.html" %}
+</section>
+
+<section data-panel="household" hidden>
+  <div class="section-header"><span class="section-title">{{ t('settings.people_section') }}</span></div>
+
+  {% include "partials/_cfg_salaries.html" %}
+
+  <div class="section-header" style="margin-top:2rem"><span class="section-title">{{ t('payslip.section') }}</span></div>
+  <p style="color:var(--ink-muted);font-size:0.875rem;margin-bottom:1.25rem">{{ t('payslip.description') }}</p>
+  {% include "partials/_payslips.html" %}
+</section>
+
+<section data-panel="agents" hidden>
+  <p style="color:var(--ink-muted);font-size:0.875rem;margin-bottom:1.25rem">{{ t('agents.description') }}</p>
+  {% include "partials/_agents.html" %}
+</section>
+<div id="new-agent-modal-container"></div>
+<div id="payslip-modal-container"></div>
+
+{# Loaded again when the tab is opened: something may have been changed in the others. #}
+<section data-panel="history" hidden hx-get="/settings/history" hx-trigger="shown" hx-target="#history" hx-swap="outerHTML">
+  <p style="color:var(--ink-muted);font-size:0.875rem;margin-bottom:1.25rem">{{ t('history.description') }}</p>
+  {% include "partials/_history.html" %}
+</section>
+{% endblock %}

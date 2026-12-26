@@ -1,0 +1,18 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "patrimonio-web-api"
+version = "0.1.0"
+description = "JSON API over the Patrimônio core"
+requires-python = ">=3.12"
+dependencies = [
+  "patrimonio-core",
+  "patrimonio-connectors",
+  "fastapi",
+  "uvicorn[standard]",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/patrimonio_web_api"]

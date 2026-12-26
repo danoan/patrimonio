@@ -1,0 +1,32 @@
+<form id="settings-form" hx-post="/settings" hx-swap="outerHTML" data-changes-only{% if oob %} hx-swap-oob="true"{% endif %}>
+  <section data-panel="taxes">
+    <div class="section-header"><span class="section-title">{{ t('settings.pfu_section') }}</span></div>
+    <div class="field">
+      <label for="cfg-pfu">{{ t('settings.pfu_label') }}</label>
+      <input id="cfg-pfu" type="text" name="pfu" value="{{ pfu }}" autocomplete="off" style="width:100px">
+    </div>
+  </section>
+
+  <section data-panel="split" hidden>
+    <div class="section-header"><span class="section-title">{{ t('settings.fixed_expense_tag_section') }}</span></div>
+    <div class="field">
+      <label for="cfg-fixed-tag">{{ t('settings.fixed_expense_tag_label') }}</label>
+      <div class="pair-picker" data-tag-picker style="width:240px">
+        <input
+          id="cfg-fixed-tag"
+          type="text"
+          name="tag"
+          value="{{ fixed_expense_tag }}"
+          placeholder="{{ t('settings.no_tag_selected') }}"
+          autocomplete="off"
+          hx-get="/settings/fixed-expense-tag/options"
+          hx-trigger="input changed delay:150ms, focus"
+          hx-target="next [data-tag-options]"
+          hx-swap="innerHTML"
+          hx-include="this"
+        >
+        <div data-tag-options class="pair-picker__results"></div>
+      </div>
+    </div>
+  </section>
+</form>

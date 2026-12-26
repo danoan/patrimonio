@@ -1,0 +1,169 @@
+{% from "partials/_editable_cell.html" import editable_cell %}
+{% from "partials/_more_row.html" import more_row with context %}
+{% macro rule_edit_url(rule_id, field) -%}
+/recurring/{{ rule_id }}/field/{{ field }}/edit
+{%- endmacro %}
+{% macro description_cell(rule) -%}
+{% set tags_list = (rule.tags or "").split(",") | map("trim") | list %}
+{{ rule.description }}{% if fixed_expense_tag and fixed_expense_tag in tags_list %}<span class="tag-marker" title="{{ t('recurring_list.fixed_expense_marker_tooltip') }}">●</span>{% endif %}
+{%- endmacro %}
+{% macro rules_table(status, kind, rules_of_kind) %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t('common.table.description') }}</th>
+        <th>{{ t('common.table.category') }}</th>
+        <th>{{ t('common.table.from') }}</th>
+        <th>{{ t('common.table.to') }}</th>
+        <th class="num">{{ t('common.table.amount') }}</th>
+        {% if kind == "fixed" %}
+        <th>{{ t('recurring.start_label') }}</th>
+        {% if status == "finished" %}<th>{{ t('recurring_list.col_end') }}</th>{% endif %}
+        {% else %}
+        <th>{{ t('recurring.day_label') }}</th>
+        <th>{{ t('projection.col_period') }}</th>
+        <th>{{ t('recurring_list.col_progress') }}</th>
+        {% endif %}
+        <th>{{ t('recurring_list.col_status') }}</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for rule in rules_of_kind %}
+      <tr data-row data-category="{{ rule.category or '' }}">
+        {{ editable_cell(rule_edit_url(rule.id, "description"), description_cell(rule), safe=True) }}
+        {{ editable_cell(rule_edit_url(rule.id, "category"), rule.category or "—") }}
+        {{ editable_cell(rule_edit_url(rule.id, "from_account"), account_names.get(rule.from_account, "—")) }}
+        {{ editable_cell(rule_edit_url(rule.id, "to_account"), account_names.get(rule.to_account, "—")) }}
+        {{ editable_cell(rule_edit_url(rule.id, "amount_cents"), rule.amount_cents | eur, "num") }}
+        {% if kind == "fixed" %}
+        <td class="nowrap" style="font-size:0.8rem;color:var(--ink-muted)"{% if rule.end_period and status == 'active' %} title="{{ rule.start_period or '—' }} → {{ rule.end_period }}"{% endif %}>{{ rule.start_period or "—" }}</td>
+        {% if status == "finished" %}<td class="nowrap" style="font-size:0.8rem;color:var(--ink-muted)">{{ rule.end_period or "—" }}</td>{% endif %}
+        {% else %}
+        {{ editable_cell(rule_edit_url(rule.id, "day_of_month"), rule.day_of_month) }}
+        <td class="nowrap" style="font-size:0.8rem;color:var(--ink-muted)">
+          {{ rule.start_period or "—" }} &rarr; {{ rule.end_period or t('recurring_list.continuous') }}
+        </td>
+        <td>
+          {% set prog = progress.get(rule.id) %}
+          {% if prog and prog[1] %}
+          {{ t('recurring_list.remaining', count=prog[1] - prog[0]) }}
+          {% else %}
+          —
+          {% endif %}
+        </td>
+        {% endif %}
+        <td>
+          {% set rule_status = statuses[rule.id] %}
+          <span class="rule-status rule-status--{{ rule_status }}">{{ t('recurring_list.status_' ~ rule_status, period=rule.start_period) }}</span>
+        </td>
+        <td>
+          <div class="row-actions">
+          {% if rule.id in pending_ids %}
+          <form hx-post="/recurring/{{ rule.id }}/post" hx-target="#recurring-list" hx-swap="outerHTML">
+            <input type="hidden" name="period" value="{{ period }}">
+            <button type="submit" class="btn btn--primary" style="font-size:0.75rem;padding:0.25rem 0.6rem">{{ t('common.actions.post') }}</button>
+          </form>
+          <form hx-post="/recurring/{{ rule.id }}/skip" hx-target="#recurring-list" hx-swap="outerHTML">
+            <input type="hidden" name="period" value="{{ period }}">
+            <button type="submit" class="btn btn--secondary" style="font-size:0.75rem;padding:0.25rem 0.6rem">{{ t('common.actions.skip') }}</button>
+          </form>
+          {% endif %}
+          <button
+            type="button"
+            class="btn btn--ghost{{ ' in-use' if rule.notes or rule.tags }}"
+            title="{{ t('recurring_list.config_tooltip') }}"
+            aria-label="{{ t('recurring_list.config_tooltip') }}"
+            hx-get="/recurring/{{ rule.id }}/config/edit"
+            hx-target="#config-modal-container"
+            hx-swap="innerHTML"
+          >⚙️</button>
+          {% if status == "active" and kind == "fixed" and (rule.start_period or period) <= period %}
+          <button
+            type="button"
+            class="btn btn--ghost"
+            title="{{ t('recurring_list.finish_tooltip') }}"
+            aria-label="{{ t('recurring_list.finish_tooltip') }}"
+            data-notify="finished"
+            hx-post="/recurring/{{ rule.id }}/finish"
+            hx-confirm="{{ t('recurring_list.confirm_finish_pending' if rule.id in pending_ids else 'recurring_list.confirm_finish', name=rule.description, period=period) }}"
+            hx-target="#recurring-list"
+            hx-swap="outerHTML"
+          >🏁</button>
+          {% endif %}
+          <button
+            type="button"
+            class="btn btn--ghost"
+            style="color:var(--neg)"
+            title="{{ t('common.remove_rule') }}"
+            aria-label="{{ t('common.remove_rule') }}"
+            hx-get="/recurring/{{ rule.id }}/delete"
+            hx-target="#delete-rule-modal-container"
+            hx-swap="innerHTML"
+          >🗑</button>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+      {{ more_row(10 if kind == 'installment' else 9 if status == 'finished' else 8) }}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+{% macro tables_by_kind(status) %}
+{% for kind, rules_of_kind in rules[status].items() %}
+<div id="{{ status }}-{{ kind }}" data-panel="{{ status }}-{{ kind }}" data-few-rows{{ ' hidden' if not loop.first }}>
+  {% if rules_of_kind %}
+  {{ rules_table(status, kind, rules_of_kind) }}
+  {% else %}
+  <p style="color:var(--ink-muted);text-align:center;padding:2rem">{{ t('recurring_list.no_rules_of_kind') }}</p>
+  {% endif %}
+</div>
+{% endfor %}
+{% endmacro %}
+
+{% if oob_banner %}{% include "partials/_pending_banner.html" %}{% endif %}
+<div id="recurring-list">
+  <div data-panel="active">
+    <div data-panel="list">{{ tables_by_kind("active") }}</div>
+
+    <div data-panel="by-account" hidden>
+      {% for group in account_groups %}
+      <details class="account-group">
+        <summary class="account-group__summary">
+          <span class="account-group__name">{{ account_names.get(group.account, t('common.placeholder.external')) }}</span>
+          <span class="account-group__count">{{ t('recurring_list.rule_count', count=group.flows|length) }}</span>
+          <span class="account-group__total num {{ 'pos' if group.total_cents >= 0 else 'neg' }}">{{ group.total_cents | eur }}</span>
+        </summary>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ t('common.table.description') }}</th>
+                <th>{{ t('common.table.category') }}</th>
+                <th class="num">{{ t('common.table.amount') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for flow in group.flows %}
+              <tr>
+                <td>{{ flow.rule.description }}</td>
+                <td>{{ flow.rule.category or "—" }}</td>
+                <td class="num {{ 'pos' if flow.direction == 'in' else 'neg' }}">
+                  {{ '+' if flow.direction == 'in' else '−' }}{{ flow.rule.amount_cents | eur }}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      {% else %}
+      <p style="color:var(--ink-muted);text-align:center;padding:2rem">{{ t('recurring_list.no_active_rules') }}</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div data-panel="finished" hidden>{{ tables_by_kind("finished") }}</div>
+</div>

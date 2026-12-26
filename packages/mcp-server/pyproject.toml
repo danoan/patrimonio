@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "patrimonio-mcp-server"
+version = "0.1.0"
+description = "MCP server of Patrimônio, for agents: a client of patrimonio-web-api"
+requires-python = ">=3.12"
+dependencies = [
+  "patrimonio-core",
+  "httpx2",
+  "mcp>=2.4,<3",
+  "pydantic-settings",
+  "starlette",
+  "uvicorn[standard]",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/patrimonio_mcp_server"]

@@ -1,0 +1,7 @@
+{# `maker` is the agent that created the entry, if one did. #}
+{% macro agent_mark(maker) %}
+{% if maker %}
+{% set label = t('ledger.created_by_agent', name=maker.agent_name) %}
+<span class="agent-mark" role="img" title="{{ label }}" aria-label="{{ label }}">🤖</span>
+{% endif %}
+{% endmacro %}

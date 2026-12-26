@@ -1,0 +1,29 @@
+{% from "partials/_new_row.html" import new_row_actions, open_row with context %}
+{% from "partials/_operations.html" import amount_input, new_operation_inputs, operation_columns, trade_cells with context %}
+<div id="trades" class="table-wrap">
+  <table>
+    <thead><tr>{{ operation_columns() }}</tr></thead>
+    <tbody>
+      {% for row in trades %}
+      <tr>{{ trade_cells(row) }}</tr>
+      {% else %}
+      <tr>
+        <td colspan="9" style="color:var(--ink-muted);text-align:center;padding:2rem">
+          {{ t('stock_detail.no_trades') }}
+        </td>
+      </tr>
+      {% endfor %}
+      {{ open_row(t('stocks.add_trade_button'), 9) }}
+      <tr data-new-row hidden>
+        {{ new_operation_inputs("new-trade", [("buy", t('trade_kind.buy')), ("sell", t('trade_kind.sell'))], eur_tickers) }}
+        {{ amount_input("new-trade", "price_str", "price") }}
+        <td></td>
+        {{ amount_input("new-trade", "order_cost_str", "costs", "0,00") }}
+        <td></td>
+        <td>
+          {{ new_row_actions("new-trade", "/stocks/trades", "#eur-section") }}
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ t('income_tax.page_title') }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t('income_tax.heading') }}</h1>
+<p style="color:var(--ink-muted);font-size:0.875rem;margin-bottom:1.5rem">
+  {{ t('income_tax.description') }}
+  {{ t('income_tax.brackets_link') | safe }}
+</p>
+
+{% include "partials/_income_tax_results.html" %}
+{% endblock %}

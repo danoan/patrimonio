@@ -1,0 +1,69 @@
+{% from "partials/_operations.html" import operation_columns, trade_cells with context %}
+<div id="instrument-detail">
+  {% if position %}
+  <div class="kpi-grid" style="margin-bottom:1.5rem">
+    <div class="kpi-card">
+      <div class="kpi-card__label">{{ t('positions.col_qty') }}</div>
+      <div class="kpi-card__value">{{ position.qty }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card__label">{{ t('positions.col_avg_cost') }}</div>
+      <div class="kpi-card__value">{{ position.avg_cost_cents | eur }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card__label">{{ t('positions.col_current_price') }}</div>
+      <div class="kpi-card__value">{% if position.current_price_cents is none %}—{% else %}{{ position.current_price_cents | eur }}{% endif %}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card__label">{{ t('positions.col_pl') }}</div>
+      {% if position.unrealized_cents is none %}
+      <div class="kpi-card__value" title="{{ t('positions.no_price_hint') }}">—</div>
+      {% else %}
+      <div class="kpi-card__value {% if position.unrealized_cents >= 0 %}pos{% else %}neg{% endif %}">
+        {{ position.unrealized_cents | eur }}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="section-header">
+    <span class="section-title">{{ t('stock_detail.trades_section') }}</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          {{ operation_columns() }}
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in trades %}
+        <tr>
+          {{ trade_cells(row) }}
+          <td>
+            <button
+              type="button"
+              class="btn btn--ghost"
+              style="color:var(--neg)"
+              title="{{ t('common.remove_txn') }}"
+              aria-label="{{ t('common.remove_txn') }}"
+              hx-delete="/stocks/{{ instrument.ticker }}/trades/{{ row.trade.id }}"
+              hx-target="#instrument-detail"
+              hx-swap="outerHTML"
+              hx-confirm="{{ t('common.confirm_remove_txn') }}"
+            >🗑</button>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="10" style="color:var(--ink-muted);text-align:center;padding:2rem">
+            {{ t('stock_detail.no_trades') }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

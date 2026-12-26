@@ -1,0 +1,63 @@
+<dialog id="apply-modal" class="modal">
+  <div class="modal__panel">
+    <div class="modal__header">
+      <h2 class="modal__title">{{ t('posting.title') }}</h2>
+      <button type="button" class="modal__close" data-modal-close aria-label="{{ t('common.close') }}">&times;</button>
+    </div>
+    <form hx-post="/recurring/post-pending" hx-target="#recurring-list" hx-swap="outerHTML" data-modal-form data-posting data-notify="posted" class="modal__body">
+      <input type="hidden" name="period" value="{{ period }}">
+      <div style="display:flex;gap:0.5rem;margin-bottom:1rem">
+        {% for option in options %}
+        <button type="button" class="btn btn--secondary btn--small{{ ' active' if option.period == period }}" title="{{ t('posting.month_tooltip', count=option.pending_count) }}" hx-get="/recurring/apply/modal?period={{ option.period }}" hx-target="#apply-modal-container" hx-swap="innerHTML">{{ option.period }} ({{ option.pending_count }})</button>
+        {% endfor %}
+      </div>
+      {% if rules %}
+      <table>
+        <thead>
+          <tr>
+            <th><input type="checkbox" data-check-all aria-label="{{ t('posting.all') }}" title="{{ t('posting.all') }}" checked></th>
+            <th>{{ t('recurring.day_label') }}</th>
+            <th>{{ t('common.table.description') }}</th>
+            <th>{{ t('common.table.from') }}</th>
+            <th>{{ t('common.table.to') }}</th>
+            <th class="num" title="{{ t('posting.amount_tooltip') }}">{{ t('common.table.amount') }} <span class="info">ⓘ</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rule in rules %}
+          {% set flow = flow_of(rule) %}
+          <tr data-flow="{{ flow }}">
+            <td><input type="checkbox" id="post-{{ rule.id }}" name="rule" value="{{ rule.id }}" checked></td>
+            <td>{{ rule.day_of_month }}</td>
+            <td><label for="post-{{ rule.id }}">{{ rule.description }}</label></td>
+            <td>{{ account_names.get(rule.from_account, "—") }}</td>
+            <td>{{ account_names.get(rule.to_account, "—") }}</td>
+            <td class="num" style="white-space:nowrap">
+              <input type="hidden" name="listed" value="{{ rule.id }}">
+              <span class="{{ {'in': 'pos', 'out': 'neg'}.get(flow, '') }}">{{ {'in': '+', 'out': '−'}.get(flow, '') }}</span>
+              <input type="text" name="amount_str" value="{{ rule.amount_cents | cents_to_input }}" class="editable-input num-input" style="width:6.5rem" aria-label="{{ t('common.table.amount') }}: {{ rule.description }}" autocomplete="off">
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p style="color:var(--ink-muted);text-align:center;padding:2rem">{{ t('posting.nothing', period=period) }}</p>
+      {% endif %}
+      <div class="modal__actions modal__actions--sticky" style="align-items:center">
+        {% if rules %}
+        <div style="margin-right:auto;font-size:0.8rem;color:var(--ink-muted)">
+          {{ t('posting.in') }} <b class="pos" data-sum="in"></b> ·
+          {{ t('posting.out') }} <b class="neg" data-sum="out"></b> ·
+          {{ t('posting.between') }} <b data-sum="between"></b>
+          <div>{{ t('posting.unticked_hint') }}</div>
+        </div>
+        {% endif %}
+        <button type="button" class="btn btn--secondary" data-modal-close>{{ t('common.actions.cancel') }}</button>
+        {% if rules %}
+        <button type="submit" class="btn btn--primary" style="white-space:nowrap">{{ t('common.actions.post') }} (<span data-count>{{ rules | length }}</span>)</button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</dialog>

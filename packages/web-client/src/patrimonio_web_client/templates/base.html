@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="{{ current_locale() }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ t('common.app_title') }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/htmx.min.js"></script>
+  <script defer src="/static/js/app.js"></script>
+</head>
+<body>
+  <nav class="sidebar" aria-label="{{ t('common.nav_aria') }}">
+    <div class="sidebar__logo">{{ t('common.app_name') }}</div>
+    <ul class="sidebar__nav">
+      <li><a href="/" {% if request.url.path == "/" %}class="active"{% endif %}>{{ t('nav.overview') }}</a></li>
+      <li><a href="/transactions" {% if request.url.path.startswith("/transactions") %}class="active"{% endif %}>{{ t('nav.transactions') }}</a></li>
+      <li><a href="/division" {% if request.url.path.startswith("/division") %}class="active"{% endif %}>{{ t('nav.division') }}</a></li>
+      <li><a href="/accounts" {% if request.url.path.startswith("/accounts") %}class="active"{% endif %}>{{ t('nav.accounts') }}</a></li>
+      <li><a href="/stocks" {% if request.url.path.startswith("/stocks") %}class="active"{% endif %}>{{ t('nav.stocks') }}</a></li>
+      <li><a href="/income-tax" {% if request.url.path.startswith("/income-tax") %}class="active"{% endif %}>{{ t('nav.income_tax') }}</a></li>
+      <li><a href="/settings" {% if request.url.path.startswith("/settings") %}class="active"{% endif %}>{{ t('nav.settings') }}</a></li>
+    </ul>
+    <div class="sidebar__locale">
+      {% for code in supported_locales %}
+      <a href="/locale/{{ code }}" title="{{ translate(code, 'locale.name') }}" {% if current_locale() == code %}class="active"{% endif %}>{{ translate(code, 'locale.short_name') }}</a>
+      {% endfor %}
+    </div>
+  </nav>
+  <main class="main">
+    {% block content %}{% endblock %}
+  </main>
+  <div
+    id="notification"
+    class="notification"
+    role="status"
+    popover="manual"
+    data-saved="{{ t('common.saved') }}"
+    data-removed="{{ t('common.removed') }}"
+    data-saved-elsewhere="{{ t('ledger.saved_elsewhere') }}"
+    data-posted="{{ t('common.posted') }}"
+    data-revoked="{{ t('agents.revoked') }}"
+    data-undone="{{ t('history.undone') }}"
+    data-payslip-included="{{ t('payslip.included') }}"
+    data-copied="{{ t('agents.copied') }}"
+    data-finished="{{ t('common.finished') }}"
+    data-error="{{ t('common.error_generic') }}"
+    data-unavailable="{{ t('common.service_unavailable') }}"
+  ></div>
+</body>
+</html>

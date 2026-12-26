@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ t('accounts.page_title') }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t('accounts.heading') }}</h1>
+
+<div data-tab-group data-tab-hash class="tab-bar">
+  {% for account_type in account_types %}
+  <button type="button" class="tab-btn{{ ' active' if loop.first }}" data-tab="{{ account_type }}">{{ t('account_type.' ~ account_type) }}</button>
+  {% endfor %}
+</div>
+
+{% include "partials/_account_list.html" %}
+{% endblock %}

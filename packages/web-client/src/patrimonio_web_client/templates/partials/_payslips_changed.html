@@ -1,0 +1,4 @@
+{# The payslips, and the salaries that follow from them. #}
+{% include "partials/_payslips.html" %}
+{% with oob = true %}{% include "partials/_cfg_salaries.html" %}{% endwith %}
+<div id="payslip-modal-container" hx-swap-oob="true"></div>

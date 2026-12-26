@@ -1,105 +1,47 @@
-# Alembic — dev guide
+# Database migrations
 
-Alembic is the database migration tool for this project. It tracks schema changes as versioned Python scripts so that every change can be reviewed, applied incrementally, and rolled back.
-
-## What it is
-
-Alembic sits between SQLModel (which defines the schema in Python classes) and the live database. Instead of letting SQLModel recreate tables on startup, Alembic generates numbered *revision* files that each describe one schema change (`upgrade`) and how to undo it (`downgrade`). The database keeps a `alembic_version` table with the current revision ID so Alembic knows where it is.
-
-## Project layout
-
-```
-alembic.ini           # connection string, script location
-migrations/
-  env.py              # imports our SQLModel metadata; Alembic calls this
-  script.py.mako      # template for new revision files
-  versions/           # one .py file per revision, in order
-```
-
-`migrations/env.py` imports all SQLModel table classes so their metadata is available when Alembic auto-generates diffs. **If you add a new table, import it there.**
-
-## Initialization
-
-Already done. If you ever need to recreate it from scratch:
+The schema is defined in `packages/connectors/src/patrimonio_connectors/sql/tables.py`
+and versioned with Alembic, in the `migrations/` folder next to it. There is no `alembic.ini`:
+migrations run from code (`sql/schema.py`), through the CLI, on the database named by
+`DATABASE_URL`.
 
 ```bash
-alembic init migrations
+patrimonio db upgrade              # create the schema, or apply pending migrations
+patrimonio db revision "add x"     # write a migration from the changes made to tables.py
 ```
 
-Then edit `migrations/env.py` to point at `SQLModel.metadata` and read `settings.database_url` from `app/config.py` (see the existing file for the pattern).
+The API container runs `patrimonio db upgrade` every time it starts.
 
-## Common workflows
+The same migrations serve Postgres and SQLite.
 
-### Create the first revision from the current models
+## Changing the schema
 
-```bash
-alembic revision --autogenerate -m "initial schema"
-```
+A stored field lives in two places that must agree: the core model
+(`patrimonio_core/models.py`) and the column of the same name in `tables.py`.
 
-Alembic compares `SQLModel.metadata` against the live DB (empty at first) and writes a revision file under `migrations/versions/`. **Always review the generated file before applying** — autogenerate misses some things (e.g. `CHECK` constraints, index names).
+1. Change both.
+2. Have a development database at the current version (`patrimonio db upgrade`).
+3. Run `patrimonio db revision "<what changes>"`. It writes a file under `migrations/versions/`.
+4. **Review that file.** Autogenerate does not see renames (it drops and adds the column, losing
+   the data), check constraints or data that needs converting.
+5. Keep it valid on both databases. SQLite cannot alter most things in place, so changes to an
+   existing table go inside `with op.batch_alter_table(...)`, as autogenerate writes them: on
+   SQLite that rebuilds the table, on Postgres it is a plain `ALTER TABLE`. Raw SQL has to be
+   understood by both. If the table has an `id`, add
+   `table_kwargs={"sqlite_autoincrement": True}` to that call, or the rebuilt table will reuse the
+   ids of deleted rows (a test checks this).
+6. Run `patrimonio db upgrade`, then the connector tests. They check that the migrations produce
+   exactly what `tables.py` defines, and that every migration can be undone.
 
-### Apply all pending migrations
+## Rules
 
-```bash
-alembic upgrade head
-```
+1. Every schema change is a revision; never create tables by hand on a live database.
+2. One revision per logical change, committed together with the code that needs it.
+3. `downgrade()` must work.
+4. Never edit a revision that has been deployed; write a new one.
 
-Runs every revision that hasn't been applied yet, in order.
+## Data from the first versions
 
-### Check current state
-
-```bash
-alembic current      # revision the DB is at
-alembic history      # all revisions, newest first
-alembic heads        # unreachable heads (should be just one)
-```
-
-### Roll back one step
-
-```bash
-alembic downgrade -1
-```
-
-### Roll back to a specific revision
-
-```bash
-alembic downgrade <revision_id>
-```
-
-Use `alembic history` to find the ID (first 12 chars are enough).
-
-### Create a manual revision (for data migrations or complex DDL)
-
-```bash
-alembic revision -m "add sort_order default backfill"
-```
-
-Writes an empty revision; fill in `upgrade()` and `downgrade()` by hand.
-
-## Rules for this project
-
-1. **Every schema change is a revision.** Never call `SQLModel.metadata.create_all()` on a live DB (that's only for the test fixture). In production, `alembic upgrade head` is the only path.
-2. **Review before applying.** Autogenerate is a starting point, not ground truth. Check for missing constraints or wrong column types before committing.
-3. **One revision per logical change.** A migration that adds a table, renames a column, and seeds a row is three separate concerns — split it unless they must be atomic.
-4. **Downgrade must work.** Write `downgrade()` properly; a migration that can't be reversed is a liability.
-5. **Commit the revision file with the code change** that necessitated it — they should be in the same PR so reviewers see schema and code together.
-
-## Batch mode on SQLite
-
-SQLite can't `ALTER COLUMN` or `DROP COLUMN` directly — Alembic works around this with **batch mode**, which recreates the table under the hood (new table, copy rows, drop old, rename):
-
-```python
-def upgrade() -> None:
-    with op.batch_alter_table("person") as batch_op:
-        batch_op.add_column(sa.Column("ir_rate", sa.Float(), nullable=True))
-    op.execute("UPDATE person SET ir_rate = ...")  # data backfill goes between the two batches
-    with op.batch_alter_table("person") as batch_op:
-        batch_op.alter_column("ir_rate", nullable=False)
-        batch_op.drop_column("ir_cents")
-```
-
-Use `op.batch_alter_table(...)` (not plain `op.alter_column`/`op.drop_column`) whenever a revision changes a column's type/nullability or drops a column. See `migrations/versions/c2e5ec2655b5_person_ir_rate_replaces_ir_cents_and_.py` for a full example, including a data backfill sandwiched between the "add" and "finalize" batches.
-
-## Running in tests
-
-Tests use `SQLModel.metadata.create_all()` on a fresh in-memory SQLite database (see `tests/conftest.py`). Alembic is not involved — the test schema is always in sync with the models. This means: if a migration and the model diverge, tests still pass but the live DB breaks. Keep them in sync.
+The first versions kept everything in a SQLite file with other tables, which these migrations
+do not upgrade. `patrimonio db import-sqlite FILE` copies it
+into an empty database of either kind; see [`deploy.md`](deploy.md#moving-from-the-first-version).

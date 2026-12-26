@@ -1,0 +1,80 @@
+{% from "partials/_editable_cell.html" import editable_cell %}
+{% from "partials/_resolution_buttons.html" import resolution_buttons with context %}
+{% from "partials/_agent_mark.html" import agent_mark with context %}
+{% from "partials/_notes_badge.html" import notes_badge with context %}
+{% macro txn_edit_url(txn_id, field) -%}
+/transactions/{{ txn_id }}/field/{{ field }}/edit?view=statement&account_id={{ account_id }}
+{%- endmacro %}
+{% macro toggle_url(txn_id, needs_resolution) -%}
+/transactions/{{ txn_id }}/needs-resolution?needs_resolution={{ needs_resolution }}&view=statement&account_id={{ account_id }}
+{%- endmacro %}
+{% macro resolve_edit_url(txn_id) -%}
+/transactions/{{ txn_id }}/resolve/edit?view=statement&account_id={{ account_id }}
+{%- endmacro %}
+{% macro notes_open_url(txn_id) -%}
+/transactions/{{ txn_id }}/notes?view=statement&account_id={{ account_id }}
+{%- endmacro %}
+{% if oob_balance %}{% include "partials/_current_balance.html" %}{% endif %}
+<div id="account-statement" class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t('common.table.date') }}</th>
+        <th>{{ t('common.table.description') }}</th>
+        <th>{{ t('common.table.category') }}</th>
+        <th>{{ t('common.table.tags') }}</th>
+        <th class="num">{{ t('account_statement.col_in') }}</th>
+        <th class="num">{{ t('account_statement.col_out') }}</th>
+        <th class="num">{{ t('common.table.balance') }}</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in statement %}
+      <tr{% if row.txn.date > today %} class="later" title="{{ t('account_statement.later') }}"{% endif %}>
+        {{ editable_cell(txn_edit_url(row.txn.id, "date"), row.txn.date, "nowrap") }}
+        {{ editable_cell(txn_edit_url(row.txn.id, "comment"), row.txn.comment or "—") }}
+        {{ editable_cell(txn_edit_url(row.txn.id, "category"), row.txn.category or "—") }}
+        {{ editable_cell(txn_edit_url(row.txn.id, "tags"), row.txn.tags or "—") }}
+        {% if row.direction == "in" %}
+        {{ editable_cell(txn_edit_url(row.txn.id, "amount_cents"), row.txn.amount_cents | eur, "num pos") }}
+        {% else %}
+        <td class="num pos"></td>
+        {% endif %}
+        {% if row.direction == "out" %}
+        {{ editable_cell(txn_edit_url(row.txn.id, "amount_cents"), row.txn.amount_cents | eur, "num neg") }}
+        {% else %}
+        <td class="num neg"></td>
+        {% endif %}
+        <td class="num {% if row.running_balance >= 0 %}pos{% else %}neg{% endif %}">
+          {{ row.running_balance | eur }}
+        </td>
+        <td>
+          <div class="row-actions">
+          {{ agent_mark(created_by_agents.get(row.txn.id)) }}
+          {{ resolution_buttons(row.txn, toggle_url(row.txn.id, "false" if row.txn.needs_resolution else "true"), resolve_edit_url(row.txn.id), "#account-statement") }}
+          {{ notes_badge(row.txn.id, note_counts.get(row.txn.id, 0), notes_open_url(row.txn.id)) }}
+          <button
+            type="button"
+            class="btn btn--ghost"
+            style="color:var(--neg)"
+            title="{{ t('common.remove_txn') }}"
+            aria-label="{{ t('common.remove_txn') }}"
+            hx-delete="/accounts/{{ account_id }}/transactions/{{ row.txn.id }}"
+            hx-target="#account-statement"
+            hx-swap="outerHTML"
+            hx-confirm="{{ t('common.confirm_remove_txn') }}"
+          >🗑</button>
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="8" style="color:var(--ink-muted);text-align:center;padding:2rem">
+          {{ t('account_statement.no_movements') }}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

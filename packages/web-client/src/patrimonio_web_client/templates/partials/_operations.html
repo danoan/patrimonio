@@ -1,0 +1,48 @@
+{# What the tables of trades in euros and of events in dollars have in common. #}
+{% macro operation_columns() -%}
+<th>{{ t('common.table.date') }}</th>
+<th>{{ t('common.table.type') }}</th>
+<th>{{ t('positions.col_ticker') }}</th>
+<th class="num">{{ t('positions.col_qty') }}</th>
+{% for column in ("price", "gross", "costs", "net", "realized") %}
+<th class="num" title="{{ t('operations.col_' ~ column ~ '_hint') }}">{{ t('operations.col_' ~ column) }}</th>
+{% endfor %}
+{%- endmacro %}
+
+{% macro trade_cells(row) -%}
+{% set trade = row.trade %}
+<td>{{ trade.date }}</td>
+<td>{{ t('trade_kind.' ~ trade.kind) }}</td>
+<td><a href="/stocks/{{ row.ticker }}">{{ row.ticker }}</a></td>
+<td class="num">{{ trade.qty }}</td>
+<td class="num">{{ trade.price_cents | eur }}</td>
+<td class="num">{{ row.gross_cents | eur }}</td>
+<td class="num">{{ trade.order_cost_cents | eur }}</td>
+<td class="num">{{ row.net_cents | eur }}</td>
+<td class="num {% if trade.realized_cents and trade.realized_cents > 0 %}pos{% elif trade.realized_cents %}neg{% endif %}">
+  {% if trade.realized_cents is not none %}{{ trade.realized_cents | eur }}{% else %}—{% endif %}
+</td>
+{%- endmacro %}
+
+{# Date, type, ticker and quantity of a new entry. `tickers` are suggested; others can be typed. #}
+{% macro new_operation_inputs(form_id, kinds, tickers) -%}
+<td><input form="{{ form_id }}" type="date" name="date" class="editable-input" aria-label="{{ t('common.table.date') }}" required></td>
+<td>
+  <select form="{{ form_id }}" name="kind" class="editable-input" aria-label="{{ t('common.table.type') }}">
+    {% for value, label in kinds %}
+    <option value="{{ value }}">{{ label }}</option>
+    {% endfor %}
+  </select>
+</td>
+<td>
+  <input form="{{ form_id }}" type="text" name="ticker" class="editable-input" list="{{ form_id }}-tickers" placeholder="{{ t('positions.col_ticker') }}" aria-label="{{ t('positions.col_ticker') }}" title="{{ t('operations.ticker_hint') }}" autocomplete="off" required>
+  <datalist id="{{ form_id }}-tickers">
+    {% for ticker in tickers %}<option value="{{ ticker }}"></option>{% endfor %}
+  </datalist>
+</td>
+<td><input form="{{ form_id }}" type="number" min="1" name="qty" class="editable-input plain-number" placeholder="0" aria-label="{{ t('positions.col_qty') }}" title="{{ t('positions.col_qty') }}" autocomplete="off" required></td>
+{%- endmacro %}
+
+{% macro amount_input(form_id, name, column, value="") -%}
+<td><input form="{{ form_id }}" type="text" name="{{ name }}" class="editable-input num-input" value="{{ value }}" placeholder="0,00" aria-label="{{ t('operations.col_' ~ column) }}" title="{{ t('operations.col_' ~ column) }}" autocomplete="off" required></td>
+{%- endmacro %}

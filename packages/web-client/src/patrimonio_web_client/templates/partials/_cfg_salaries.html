@@ -1,0 +1,55 @@
+{% from "partials/_editable_cell.html" import editable_cell %}
+{% from "partials/_new_row.html" import new_row_actions, open_row with context %}
+{% macro person_edit_url(person_id, field) -%}
+/settings/people/{{ person_id }}/field/{{ field }}/edit
+{%- endmacro %}
+<div id="salaries" class="table-wrap"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t('cfg_salaries.col_person') }}</th>
+        <th class="num" title="{{ t('cfg_salaries.col_gross_hint') }}">{{ t('cfg_salaries.col_gross') }}</th>
+        <th class="num" title="{{ t('cfg_salaries.col_net_before_taxes_hint') }}">{{ t('cfg_salaries.col_net_before_taxes') }}</th>
+        <th class="num" title="{{ t('cfg_salaries.col_net_taxable_hint') }}">{{ t('cfg_salaries.col_net_taxable') }}</th>
+        <th class="num" title="{{ t('cfg_salaries.col_net_taxable_avg_hint') }}">{{ t('cfg_salaries.col_net_taxable_avg') }}</th>
+        <th class="num" title="{{ t('cfg_salaries.col_withholding_hint') }}">{{ t('cfg_salaries.col_withholding') }}</th>
+        <th class="num" title="{{ t('cfg_salaries.col_net_hint') }}">{{ t('cfg_salaries.col_net') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ni in people %}
+      <tr>
+        {{ editable_cell(person_edit_url(ni.person.id, "name"), ni.person.name) }}
+        {{ editable_cell(person_edit_url(ni.person.id, "gross_cents"), ni.person.gross_cents | eur, "num") }}
+        {{ editable_cell(person_edit_url(ni.person.id, "net_before_taxes_cents"), ni.person.net_before_taxes_cents | eur, "num") }}
+        {{ editable_cell(person_edit_url(ni.person.id, "net_taxable_cents"), ni.person.net_taxable_cents | eur, "num") }}
+        {% if averaged[ni.person.id] %}
+        <td class="num" title="{{ t('payslip.averaged', count=averaged[ni.person.id]) }}">{{ ni.person.net_taxable_avg_cents | eur }} <small style="color:var(--ink-muted)">({{ averaged[ni.person.id] }}/12)</small></td>
+        {% else %}
+        {{ editable_cell(person_edit_url(ni.person.id, "net_taxable_avg_cents"), ni.person.net_taxable_avg_cents | eur, "num") }}
+        {% endif %}
+        {{ editable_cell(person_edit_url(ni.person.id, "withholding_rate"), (ni.person.withholding_rate | pct) ~ " (" ~ (ni.withholding_cents | eur) ~ ")", "num neg") }}
+        <td class="num pos">{{ ni.net_income_cents | eur }}</td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="7" style="color:var(--ink-muted);text-align:center;padding:1.5rem">
+          {{ t('cfg_salaries.no_people') }}
+        </td>
+      </tr>
+      {% endfor %}
+      {{ open_row(t('settings.add_person_button'), 7) }}
+      <tr data-new-row hidden>
+        <td><input form="new-person" type="text" name="name" class="editable-input" placeholder="{{ t('common.table.name') }}" aria-label="{{ t('common.table.name') }}" autocomplete="off" required></td>
+        <td><input form="new-person" type="text" name="gross_str" class="editable-input num-input" placeholder="0,00" aria-label="{{ t('cfg_salaries.col_gross') }}" title="{{ t('cfg_salaries.col_gross') }}" autocomplete="off" required></td>
+        <td><input form="new-person" type="text" name="net_before_taxes_str" class="editable-input num-input" placeholder="0,00" aria-label="{{ t('cfg_salaries.col_net_before_taxes') }}" title="{{ t('cfg_salaries.col_net_before_taxes') }}" autocomplete="off" required></td>
+        <td><input form="new-person" type="text" name="net_taxable_str" class="editable-input num-input" placeholder="0,00" aria-label="{{ t('cfg_salaries.col_net_taxable') }}" title="{{ t('cfg_salaries.col_net_taxable') }}" autocomplete="off" required></td>
+        <td><input form="new-person" type="text" name="net_taxable_avg_str" class="editable-input num-input" placeholder="0,00" aria-label="{{ t('cfg_salaries.col_net_taxable_avg') }}" title="{{ t('cfg_salaries.col_net_taxable_avg') }}" autocomplete="off" required></td>
+        <td><input form="new-person" type="text" name="withholding_str" class="editable-input plain-number" placeholder="%" aria-label="{{ t('settings.withholding_rate_label') }}" title="{{ t('settings.withholding_rate_label') }}" autocomplete="off" required></td>
+        <td>
+          {{ new_row_actions("new-person", "/settings/people", "#salaries") }}
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>

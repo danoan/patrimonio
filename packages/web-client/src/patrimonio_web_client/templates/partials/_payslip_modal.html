@@ -1,0 +1,43 @@
+{# What was read from a payslip, to be checked before it is included. What is empty was not clear. #}
+{% macro amount(name, label, hint) %}
+<div class="field">
+  <label for="payslip-{{ name }}" title="{{ hint }}">{{ label }}</label>
+  <input id="payslip-{{ name }}" type="text" name="{{ name }}" value="{{ values[name] }}" class="num-input" inputmode="decimal" autocomplete="off" required>
+</div>
+{% endmacro %}
+<dialog id="payslip-modal" class="modal" data-forget-when-closed>
+  <div class="modal__panel">
+    <div class="modal__header">
+      <h2 class="modal__title">{{ t('payslip.check_title') }}</h2>
+      <button type="button" class="modal__close" data-modal-close aria-label="{{ t('common.close') }}">&times;</button>
+    </div>
+    <div class="modal__body">
+      <p style="margin-bottom:1rem">{{ t('payslip.check') if values.values() | select | list | length == values | length else t('payslip.unclear') }}</p>
+      <form hx-post="/settings/payslips/include" hx-target="#payslips" hx-swap="outerHTML" hx-disabled-elt="find [type=submit]">
+        <input type="hidden" name="replaces" value="{{ replaces }}">
+        <div class="form-columns">
+          <div class="field">
+            <label for="payslip-person">{{ t('cfg_salaries.col_person') }}</label>
+            <select id="payslip-person" name="person_id" required>
+              <option value=""></option>
+              {% for id, name in names.items() %}<option value="{{ id }}"{% if id | string == values.person_id %} selected{% endif %}>{{ name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="payslip-period">{{ t('payslip.col_month') }}</label>
+            <input id="payslip-period" type="month" name="period" value="{{ values.period }}" placeholder="YYYY-MM" pattern="\d{4}-\d{2}" required>
+          </div>
+          {{ amount("gross_str", t('cfg_salaries.col_gross'), t('cfg_salaries.col_gross_hint')) }}
+          {{ amount("net_before_taxes_str", t('cfg_salaries.col_net_before_taxes'), t('cfg_salaries.col_net_before_taxes_hint')) }}
+          {{ amount("net_taxable_str", t('cfg_salaries.col_net_taxable'), t('cfg_salaries.col_net_taxable_hint')) }}
+          {{ amount("withholding_str", t('settings.withholding_rate_label'), t('cfg_salaries.col_withholding_hint')) }}
+        </div>
+        {% if replaces %}<p role="status" style="margin-top:1rem"><strong>{{ t('payslip.replaces', name=names[values.person_id | int], period=values.period) }}</strong></p>{% endif %}
+        <div class="modal__actions">
+          <button type="button" class="btn btn--secondary" data-modal-close>{{ t('common.actions.cancel') }}</button>
+          <button type="submit" class="btn btn--primary">{{ t('payslip.replace') if replaces else t('payslip.include') }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</dialog>

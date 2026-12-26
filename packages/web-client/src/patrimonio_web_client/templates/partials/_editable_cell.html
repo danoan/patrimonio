@@ -1,0 +1,12 @@
+{# `label` names the cell where the table has no header: on phones, if its class is "cards". #}
+{% macro editable_cell(edit_url, display, extra_class="", safe=False, label="") %}
+<td
+  class="editable-cell{{ ' ' ~ extra_class if extra_class }}{{ ' empty' if display == '—' }}"
+  {% if label %}data-label="{{ label }}"{% endif %}
+  hx-get="{{ edit_url }}"
+  hx-trigger="click, keyup[key=='Enter'&&target==this]"
+  hx-target="this"
+  hx-swap="innerHTML"
+  tabindex="0"
+>{{ display | safe if safe else display }}</td>
+{% endmacro %}

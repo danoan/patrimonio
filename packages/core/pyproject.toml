@@ -1,0 +1,13 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "patrimonio-core"
+version = "0.1.0"
+description = "Patrimônio domain library: models, schemas and logic, independent of any database"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/patrimonio_core"]

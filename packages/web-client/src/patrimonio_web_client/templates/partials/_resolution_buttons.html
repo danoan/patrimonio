@@ -1,0 +1,20 @@
+{% macro resolution_buttons(txn, toggle_url, resolve_url, target) %}
+{% if txn.needs_resolution %}
+<button
+  type="button"
+  class="badge {{ 'badge--resolved' if is_resolved(txn) else 'badge--pending' }}"
+  hx-get="{{ resolve_url }}"
+  hx-target="#resolve-modal-container"
+  hx-swap="innerHTML"
+>{{ t('resolution.resolved_label') if is_resolved(txn) else t('resolution.pending_label') }}</button>
+{% endif %}
+<button
+  type="button"
+  class="btn btn--ghost{{ ' in-use' if txn.needs_resolution }}"
+  title="{{ t('resolution.flag_tooltip') }}"
+  aria-label="{{ t('resolution.flag_tooltip') }}"
+  hx-patch="{{ toggle_url }}"
+  hx-target="{{ target }}"
+  hx-swap="outerHTML"
+>🚩</button>
+{% endmacro %}

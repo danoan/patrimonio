@@ -1,0 +1,96 @@
+{# The form of a new recurring rule, in three tabs. `prefix` tells apart the forms of a page.
+   Needs `account_list`, `period` (the current month) and `fixed_expense_tag` in the context. #}
+{% macro _field(prefix, name, label, hint, tip="", kind="", hidden=False) %}
+<div class="field"{% if kind %} data-for-kind="{{ kind }}"{% endif %}{{ ' hidden' if hidden }}>
+  <label for="{{ prefix }}-{{ name }}">{{ label }}{% if tip %} <span class="info" title="{{ tip }}">ⓘ</span>{% endif %}</label>
+  {{ caller() }}
+  <p class="field__hint" id="{{ prefix }}-{{ name }}-hint">{{ hint }}</p>
+</div>
+{% endmacro %}
+{% macro _attributes(prefix, name) -%}
+id="{{ prefix }}-{{ name }}" name="{{ name }}" aria-describedby="{{ prefix }}-{{ name }}-hint"
+{%- endmacro %}
+{% macro _accounts(prefix, name, chosen) %}
+<select {{ _attributes(prefix, name) }}>
+  <option value="">{{ t('common.placeholder.external') }}</option>
+  {% for a in account_list %}<option value="{{ a.id }}"{{ ' selected' if a.id == chosen }}>{{ a.name }}</option>{% endfor %}
+</select>
+{% endmacro %}
+{% macro rule_form(prefix, url, target, to_account=None) %}
+<form hx-post="{{ url }}" hx-target="{{ target }}" hx-swap="outerHTML" data-modal-form data-rule-form class="modal__body">
+  <div data-tab-group class="tab-bar">
+    <button type="button" class="tab-btn active" data-tab="{{ prefix }}-payment">{{ t('rule_form.tab_payment') }}</button>
+    <button type="button" class="tab-btn" data-tab="{{ prefix }}-schedule">{{ t('rule_form.tab_schedule') }}</button>
+    <button type="button" class="tab-btn" data-tab="{{ prefix }}-details">{{ t('rule_form.tab_details') }}</button>
+  </div>
+
+  <div class="rule-form__tab" data-panel="{{ prefix }}-payment">
+    <div class="choices" role="radiogroup" aria-label="{{ t('recurring.type_label') }}">
+      {% for kind in ("fixed", "installment") %}
+      <label class="choice">
+        <input type="radio" name="kind" value="{{ kind }}"{{ ' checked' if loop.first }}>
+        <span>
+          <span class="choice__name">{{ t('recurring_kind.' ~ kind) }}</span>
+          <span class="field__hint">{{ t('rule_form.kind_' ~ kind) }}</span>
+        </span>
+      </label>
+      {% endfor %}
+    </div>
+    <div class="form-columns">
+      {% call _field(prefix, "description", t('common.table.description'), t('rule_form.description_hint')) %}
+      <input type="text" {{ _attributes(prefix, "description") }} placeholder="{{ t('rule_form.description_example') }}" autocomplete="off" required autofocus>
+      {% endcall %}
+      {% call _field(prefix, "amount_str", t('recurring.amount_label'), t('rule_form.amount_hint'), t('rule_form.amount_tip')) %}
+      <input type="text" {{ _attributes(prefix, "amount_str") }} class="num-input" placeholder="0,00" autocomplete="off" required>
+      {% endcall %}
+      {% call _field(prefix, "from_account", t('common.table.from'), t('rule_form.from_hint'), t('rule_form.accounts_tip')) %}
+      {{ _accounts(prefix, "from_account", None) }}
+      {% endcall %}
+      {% call _field(prefix, "to_account", t('common.table.to'), t('rule_form.to_hint'), t('rule_form.accounts_tip')) %}
+      {{ _accounts(prefix, "to_account", to_account) }}
+      {% endcall %}
+    </div>
+  </div>
+
+  <div class="rule-form__tab" data-panel="{{ prefix }}-schedule" hidden>
+    <div class="form-columns">
+      {% call _field(prefix, "day_of_month", t('rule_form.day_label'), t('rule_form.day_hint'), t('rule_form.day_tip')) %}
+      <input type="number" {{ _attributes(prefix, "day_of_month") }} value="1" min="1" max="28" required>
+      {% endcall %}
+      {% call _field(prefix, "start_period", t('rule_form.start_label'), t('rule_form.start_hint'), t('rule_form.start_tip')) %}
+      <input type="month" {{ _attributes(prefix, "start_period") }} value="{{ period }}">
+      {% endcall %}
+      {% call _field(prefix, "end_period", t('rule_form.end_label'), t('rule_form.end_hint'), kind="fixed") %}
+      <input type="month" {{ _attributes(prefix, "end_period") }}>
+      {% endcall %}
+      {% call _field(prefix, "installments", t('rule_form.installments_label'), t('rule_form.installments_hint'), t('rule_form.installments_tip'), kind="installment", hidden=True) %}
+      <input type="number" {{ _attributes(prefix, "installments") }} min="1" required disabled>
+      {% endcall %}
+    </div>
+  </div>
+
+  <div class="rule-form__tab" data-panel="{{ prefix }}-details" hidden>
+    <p class="field__hint" style="margin-bottom:1rem">{{ t('rule_form.details_intro') }}</p>
+    <div class="form-columns">
+      {% call _field(prefix, "category", t('common.table.category'), t('rule_form.category_hint')) %}
+      <input type="text" {{ _attributes(prefix, "category") }} placeholder="{{ t('rule_form.category_example') }}" list="known-categories">
+      {% endcall %}
+      {% call _field(prefix, "tags", t('common.table.tags'), t('rule_form.tags_hint_fixed', tag=fixed_expense_tag) if fixed_expense_tag else t('rule_form.tags_hint'), t('rule_form.tags_tip')) %}
+      <input type="text" {{ _attributes(prefix, "tags") }} placeholder="{{ t('recurring_list.tags_placeholder') }}" list="known-tags">
+      {% endcall %}
+      <div style="grid-column:1/-1">
+        {% call _field(prefix, "notes", t('recurring_list.notes_label'), t('rule_form.notes_hint')) %}
+        <textarea {{ _attributes(prefix, "notes") }} rows="3"></textarea>
+        {% endcall %}
+      </div>
+    </div>
+  </div>
+
+  <div class="modal__actions modal__actions--sticky">
+    <button type="button" class="btn btn--secondary" data-modal-close>{{ t('common.actions.cancel') }}</button>
+    <button type="button" class="btn btn--secondary" data-panel="{{ prefix }}-payment" data-open-tab="{{ prefix }}-schedule">{{ t('rule_form.next') }}</button>
+    <button type="button" class="btn btn--secondary" data-panel="{{ prefix }}-schedule" data-open-tab="{{ prefix }}-details" hidden>{{ t('rule_form.next') }}</button>
+    <button type="submit" class="btn btn--primary">{{ t('rule_form.create') }}</button>
+  </div>
+</form>
+{% endmacro %}

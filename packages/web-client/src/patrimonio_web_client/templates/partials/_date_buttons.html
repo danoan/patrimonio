@@ -1,0 +1,45 @@
+{# Last month, current month, or custom dates typed in a dialog. The target has to contain these
+   buttons, so that the ones in use are highlighted, and the dialog closed, when it is loaded again.
+   Needs `date_choice()` in the context. With `all_dates`, the dates are optional. `include` selects
+   other inputs to send along. #}
+{% macro date_buttons(url, start_name, end_name, target, all_dates=False, include="") %}
+{% macro loads_target() -%}
+hx-target="{{ target }}" hx-select="{{ target }}" hx-swap="outerHTML" hx-push-url="true"{% if include %} hx-include="{{ include }}"{% endif %}
+{%- endmacro %}
+<div style="display:flex;gap:0.5rem">
+  {% for name, (first, last) in months.items() %}
+  <button type="button" class="btn btn--secondary btn--small{{ ' active' if chosen_dates == name }}" hx-get="{{ url }}?{{ start_name }}={{ first }}&{{ end_name }}={{ last }}" {{ loads_target() }}>{{ t('dates.' ~ name) }}</button>
+  {% endfor %}
+  {% if all_dates %}
+  <button type="button" class="btn btn--secondary btn--small{{ ' active' if not chosen_dates }}" hx-get="{{ url }}?{{ start_name }}=&{{ end_name }}=" {{ loads_target() }}>{{ t('dates.all') }}</button>
+  {% endif %}
+  <button type="button" class="btn btn--secondary btn--small{{ ' active' if chosen_dates == 'custom' }}" data-modal-open="custom-dates-modal">
+    {{- t('dates.custom') }}{% if chosen_dates == "custom" %}: {{ start or "…" }} &rarr; {{ end or "…" }}{% endif -%}
+  </button>
+</div>
+
+<dialog id="custom-dates-modal" class="modal" style="width:min(420px, 92vw)">
+  <div class="modal__panel">
+    <div class="modal__header">
+      <h2 class="modal__title">{{ t('dates.custom_title') }}</h2>
+      <button type="button" class="modal__close" data-modal-close aria-label="{{ t('common.close') }}">&times;</button>
+    </div>
+    <form hx-get="{{ url }}" {{ loads_target() }} class="modal__body">
+      <div class="field-grid">
+        <div class="field">
+          <label for="custom-dates-start">{{ t('dates.start') }}</label>
+          <input id="custom-dates-start" type="date" name="{{ start_name }}" value="{{ start or '' }}"{{ ' required' if not all_dates }}>
+        </div>
+        <div class="field">
+          <label for="custom-dates-end">{{ t('dates.end') }}</label>
+          <input id="custom-dates-end" type="date" name="{{ end_name }}" value="{{ end or '' }}"{{ ' required' if not all_dates }}>
+        </div>
+      </div>
+      <div class="modal__actions">
+        <button type="button" class="btn btn--secondary" data-modal-close>{{ t('common.actions.cancel') }}</button>
+        <button type="submit" class="btn btn--primary">{{ t('common.actions.filter') }}</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+{% endmacro %}

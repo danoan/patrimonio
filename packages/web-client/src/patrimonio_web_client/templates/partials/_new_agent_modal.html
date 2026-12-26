@@ -1,0 +1,26 @@
+{% macro copy_field(id, label, value) %}
+<div class="field" style="margin-bottom:1rem">
+  <label for="{{ id }}">{{ label }}</label>
+  <div class="copy-field">
+    <input id="{{ id }}" type="text" value="{{ value }}" readonly>
+    <button type="button" class="btn btn--secondary" data-copy="{{ id }}">{{ t('agents.copy') }}</button>
+  </div>
+</div>
+{% endmacro %}
+<div id="new-agent-modal-container">
+  <dialog id="new-agent-modal" class="modal" data-forget-when-closed>
+    <div class="modal__panel">
+      <div class="modal__header">
+        <h2 class="modal__title">{{ t('agents.new_title', name=new.agent.name) }}</h2>
+        <button type="button" class="modal__close" data-modal-close aria-label="{{ t('common.close') }}">&times;</button>
+      </div>
+      <div class="modal__body">
+        <p style="margin-bottom:1rem"><strong>{{ t('agents.shown_once') }}</strong> {{ t('agents.if_lost') }}</p>
+        {{ copy_field("agent-command", t('agents.command_label'), 'claude mcp add --transport http --scope user patrimonio ' ~ mcp_url ~ ' --header "Authorization: Bearer ' ~ new.token ~ '"') }}
+        {{ copy_field("agent-token", t('agents.token_label'), new.token) }}
+        {{ copy_field("agent-address", t('agents.address_label'), mcp_url) }}
+      </div>
+    </div>
+  </dialog>
+</div>
+{% with oob = True %}{% include "partials/_agents.html" %}{% endwith %}

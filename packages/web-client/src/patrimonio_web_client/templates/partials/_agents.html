@@ -1,0 +1,46 @@
+{% from "partials/_new_row.html" import new_row_actions, open_row with context %}
+<div id="agents" class="table-wrap"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t('common.table.name') }}</th>
+        <th title="{{ t('agents.col_client_id_hint') }}">{{ t('agents.col_client_id') }}</th>
+        <th>{{ t('agents.col_added') }}</th>
+        <th title="{{ t('agents.col_last_used_hint') }}">{{ t('agents.col_last_used') }}</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for agent in agents %}
+      <tr>
+        <td>{{ agent.name }}</td>
+        <td><code>{{ agent.client_id }}</code></td>
+        <td class="nowrap">{{ agent.created_at | local_time }}</td>
+        <td class="nowrap">{{ agent.last_used_at | local_time if agent.last_used_at else t('agents.never_used') }}</td>
+        <td>
+          <div class="row-actions">
+            <button
+              type="button"
+              class="btn btn--secondary"
+              data-notify="revoked"
+              hx-delete="/settings/agents/{{ agent.id }}"
+              hx-target="#agents"
+              hx-swap="outerHTML"
+              hx-confirm="{{ t('agents.confirm_revoke', name=agent.name) }}"
+            >{{ t('agents.revoke') }}</button>
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="5" style="color:var(--ink-muted);text-align:center;padding:1.5rem">{{ t('agents.none') }}</td>
+      </tr>
+      {% endfor %}
+      {{ open_row(t('agents.add_button'), 5) }}
+      <tr data-new-row hidden>
+        <td colspan="4"><input form="new-agent" type="text" name="name" class="editable-input" placeholder="{{ t('agents.name_example') }}" aria-label="{{ t('common.table.name') }}" autocomplete="off" required></td>
+        <td>{{ new_row_actions("new-agent", "/settings/agents", "#new-agent-modal-container") }}</td>
+      </tr>
+    </tbody>
+  </table>
+</div>

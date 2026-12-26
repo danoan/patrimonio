@@ -1,0 +1,38 @@
+<div id="tax-brackets" style="margin-top:2rem"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <div class="section-header">
+    <span class="section-title">{{ t('income_tax.brackets_section') }}</span>
+    <form hx-post="/settings/tax-brackets/reset" hx-target="#tax-brackets" hx-swap="outerHTML">
+      <button type="submit" class="btn btn--secondary" style="font-size:0.8rem">
+        {{ t('income_tax.reset_defaults_button') }}
+      </button>
+    </form>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">{{ t('income_tax.from_eur') }}</th>
+          <th class="num">{{ t('income_tax.to_eur') }}</th>
+          <th class="num">{{ t('income_tax.rate') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in brackets %}
+        <tr>
+          <td class="num">{{ (b.lower_cents / 100) | int }} €</td>
+          <td class="num">{% if b.upper_cents >= 999_999_999 %}∞{% else %}{{ (b.upper_cents / 100) | int }} €{% endif %}</td>
+          <td class="num">{{ (b.rate * 100) | round(0) | int }} %</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="3" style="color:var(--ink-muted);text-align:center;padding:1.5rem">
+            {{ t('income_tax.no_brackets') }} <button class="btn btn--ghost" hx-post="/settings/tax-brackets/reset"
+              hx-target="#tax-brackets" hx-swap="outerHTML">{{ t('income_tax.load_defaults_button') }}</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

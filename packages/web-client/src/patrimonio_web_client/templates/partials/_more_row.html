@@ -1,0 +1,20 @@
+{# The last row of a table that shows a few rows at first, and more on request. #}
+
+{# The table has every row, and app.js shows some of them. It has to be inside a [data-few-rows]
+   with an id, its rows marked with data-row. #}
+{% macro more_row(columns) %}
+<tr data-more-row hidden>
+  <td colspan="{{ columns }}" class="new-row__open">
+    <button type="button" class="btn btn--ghost" data-show-more data-more="{{ t('common.show_more', count='{count}') }}" data-less="{{ t('common.show_less') }}"></button>
+  </td>
+</tr>
+{% endmacro %}
+
+{# The table has only the rows shown: `url` loads it with more of them, or fewer if none is left. #}
+{% macro load_more_row(columns, left, url, target) %}
+<tr>
+  <td colspan="{{ columns }}" class="new-row__open">
+    <button type="button" class="btn btn--ghost" hx-get="{{ url }}" hx-target="{{ target }}" hx-swap="outerHTML">{{ t('common.show_more', count=left) if left else t('common.show_less') }}</button>
+  </td>
+</tr>
+{% endmacro %}

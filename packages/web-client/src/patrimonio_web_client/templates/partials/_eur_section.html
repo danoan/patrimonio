@@ -1,0 +1,9 @@
+<div id="eur-section">
+  {% include "partials/_eur_kpis.html" %}
+
+  <div class="section-header"><span class="section-title">{{ t('stocks.positions_section') }}</span></div>
+  {% include "partials/_positions.html" %}
+
+  <div class="section-header" style="margin-top:2rem"><span class="section-title">{{ t('stock_detail.trades_section') }}</span></div>
+  {% include "partials/_trades.html" %}
+</div>
