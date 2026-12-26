@@ -1,3 +1,4 @@
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -27,3 +28,25 @@ def to_chart_points(series: Sequence[tuple[str, int]]) -> list[ChartPoint]:
         )
         for i, (period, value) in enumerate(series)
     ]
+
+
+def pie_slices(values: Sequence[int]) -> list[str]:
+    """The path of each value in a circle of radius 1 around 0,0, clockwise from the top.
+
+    It is empty for a value of 0. There must be one above it.
+    """
+    total = sum(values)
+    paths: list[str] = []
+    before = 0
+    for value in values:
+        start, end = (math.tau * part / total for part in (before, before + value))
+        before += value
+        if value == 0:
+            paths.append("")
+        elif value == total:  # an arc cannot end where it starts
+            paths.append("M0,-1 A1,1 0 1 1 0,1 A1,1 0 1 1 0,-1 Z")
+        else:
+            x1, y1, x2, y2 = math.sin(start), -math.cos(start), math.sin(end), -math.cos(end)
+            is_large = int(end - start > math.pi)
+            paths.append(f"M0,0 L{x1:.4f},{y1:.4f} A1,1 0 {is_large} 1 {x2:.4f},{y2:.4f} Z")
+    return paths

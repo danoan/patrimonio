@@ -11,37 +11,16 @@
   <div class="section-header">
     <span class="section-title">{{ t('overview.monthly_evolution') }}</span>
   </div>
-  {% include "partials/_networth_chart.html" %}
+  {% if chart_points|length > 1 %}
+  {% with chart_label = t('overview.chart_aria') %}
+  {% include "partials/_evolution_chart.html" %}
+  {% endwith %}
+  {% else %}
+  <p style="color:var(--ink-muted);font-size:0.875rem">{{ t('overview.history_available_after') }}</p>
+  {% endif %}
 </div>
 
-<div class="section-header">
-  <span class="section-title">{{ t('overview.recent_txns') }}</span>
-  <a href="/transactions?date_from=&amp;date_to=" class="btn btn--ghost">{{ t('overview.view_all') }}</a>
-</div>
-<div class="table-wrap">
-  <table>
-    <thead>
-      <tr>
-        <th>{{ t('common.table.date') }}</th>
-        <th>{{ t('common.table.description') }}</th>
-        <th>{{ t('common.table.category') }}</th>
-        <th class="num">{{ t('common.table.amount') }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for txn in recent_txns %}
-      <tr>
-        <td>{{ txn.date }}</td>
-        <td>{{ txn.comment or "—" }}</td>
-        <td>{{ txn.category or "—" }}</td>
-        <td class="num">{{ txn.amount_cents | eur }}</td>
-      </tr>
-      {% else %}
-      <tr><td colspan="4" style="color:var(--ink-muted);text-align:center;padding:2rem">{{ t('overview.no_txns_yet') }}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
+{% include "partials/_category_expenses.html" %}
 
 {% include "partials/_projection.html" %}
 {% endblock %}

@@ -169,6 +169,16 @@ An agent SHALL be able to get the totals of the entries between two dates, inclu
 - GIVEN rules pending in the dates asked for
 - THEN the answer says how many, as the totals do not include them
 
+#### Scenario: An expense without accounts
+
+- GIVEN a rule of 18,00 € with the expenses tag and without accounts, posted this month
+- THEN the expenses of this month in euros include the 18,00 €
+
+#### Scenario: Neither accounts nor the tag
+
+- GIVEN an entry without accounts nor the expenses tag
+- THEN it is in none of the totals
+
 ### Requirement: Finding entries
 
 An agent SHALL be able to find entries by a text in their description, category, tags or notes, by dates, category, tag and account, and by whether they are to be resolved. The answer says how many there are in all, and since when each one waits to be resolved.

@@ -11,6 +11,7 @@ from patrimonio_core.models import (
     Account,
     AccountValuation,
     Agent,
+    CategoryGroup,
     Change,
     ChangedRow,
     ExpectedYield,
@@ -194,6 +195,8 @@ class Storage(Protocol):
     def expected_yields(self) -> Repository[ExpectedYield, int]: ...
     @property
     def settings(self) -> Repository[Setting, str]: ...
+    @property
+    def category_groups(self) -> Repository[CategoryGroup, str]: ...
     @property
     def networth_snapshots(self) -> Repository[NetworthSnapshot, tuple[str, str]]: ...
     @property

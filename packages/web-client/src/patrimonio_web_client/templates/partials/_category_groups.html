@@ -1,0 +1,31 @@
+<div id="category-groups" class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t('common.table.category') }}</th>
+        <th>{{ t('category_group.heading') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in category_groups %}
+      <tr>
+        <td>{{ row.category }}</td>
+        <td>
+          <form hx-post="/settings/category-groups" hx-trigger="change" hx-target="#category-groups" hx-swap="outerHTML">
+            <input type="hidden" name="category" value="{{ row.category }}">
+            <select id="category-group-{{ loop.index }}" name="group" aria-label="{{ row.category }}" autocomplete="off">
+              {% for name in group_names %}
+              <option value="{{ name }}"{% if name == row.group %} selected{% endif %}>{{ t('category_group.' ~ name) }}</option>
+              {% endfor %}
+            </select>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="2" style="color:var(--ink-muted);text-align:center;padding:1.5rem">{{ t('category_group.none') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

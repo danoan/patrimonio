@@ -9,6 +9,7 @@
 <div data-tab-group data-tab-hash class="tab-bar">
   <button type="button" class="tab-btn active" data-tab="taxes">{{ t('settings.tab_taxes') }}</button>
   <button type="button" class="tab-btn" data-tab="split">{{ t('settings.tab_split') }}</button>
+  <button type="button" class="tab-btn" data-tab="categories">{{ t('settings.tab_categories') }}</button>
   <button type="button" class="tab-btn" data-tab="household">{{ t('settings.tab_household') }}</button>
   <button type="button" class="tab-btn" data-tab="agents">{{ t('settings.tab_agents') }}</button>
   <button type="button" class="tab-btn" data-tab="history">{{ t('settings.tab_history') }}</button>
@@ -18,6 +19,11 @@
 
 <section data-panel="taxes">
   {% include "partials/_tax_brackets.html" %}
+</section>
+
+<section data-panel="categories" hidden>
+  <p style="color:var(--ink-muted);font-size:0.875rem;margin-bottom:1.25rem">{{ t('category_group.description') }}</p>
+  {% include "partials/_category_groups.html" %}
 </section>
 
 <section data-panel="household" hidden>

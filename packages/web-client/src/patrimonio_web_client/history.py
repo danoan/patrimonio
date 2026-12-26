@@ -29,6 +29,7 @@ _SUBJECTS = (
     "people",
     "tax_brackets",
     "settings",
+    "category_groups",
     "expected_yields",
 )
 # Of no use to the user.
@@ -68,6 +69,8 @@ def _format(entity: str, name: str, value: Any, entry: HistoryEntry, locale: str
         return translate(locale, f"{_KINDS[entity]}.{value}")
     if name in ("tier", "account_type"):
         return translate(locale, f"{name}.{value}")
+    if name == "group":
+        return translate(locale, f"category_group.{value}")
     if name == "status":
         return translate(locale, f"history.status.{value}")
     if entity == "settings" and name == "key":
@@ -113,6 +116,8 @@ def _name(row: ChangedRow, entry: HistoryEntry, locale: str) -> str:
             parts = [shown("lower_cents")]
         case "settings":
             parts = [shown("key")]
+        case "category_groups":
+            parts = [shown("category")]
         case "expected_yields":
             parts = [shown("account_id")]
         case _:  # people and agents
@@ -131,7 +136,7 @@ def _about(entry: HistoryEntry) -> list[ChangedRow]:
 
 
 def _verb(rows: list[ChangedRow]) -> str:
-    if rows[0].entity == "settings":
+    if rows[0].entity in ("settings", "category_groups"):
         return "changed"  # one that is not stored yet has its default value
     actions = {
         "changed" if r.before and r.after else "removed" if r.after is None else "added"

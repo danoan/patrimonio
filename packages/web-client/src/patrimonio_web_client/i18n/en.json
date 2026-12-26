@@ -101,10 +101,20 @@
     "heading": "Overview",
     "monthly_evolution": "Monthly evolution",
     "history_available_after": "History available once entries are posted",
-    "recent_txns": "Recent entries",
-    "view_all": "View all →",
-    "no_txns_yet": "No entries yet.",
-    "chart_aria": "Wealth evolution"
+    "chart_aria": "Wealth evolution",
+    "expenses_heading": "Expenses by category",
+    "expenses_total": "Total",
+    "previous_month": "Previous month",
+    "next_month": "Next month",
+    "no_category": "No category",
+    "no_expenses": "No expenses in this month.",
+    "missing_expenses": "Not in the total: {count} recurring expense(s) not posted yet.",
+    "no_expense_tag": "No tag marks the expenses yet.",
+    "choose_expense_tag": "Choose it in Settings",
+    "pie_aria": "Expenses by group of categories",
+    "choose_groups": "Choose the groups",
+    "personal_money": "of which personal",
+    "pie_total": "Total with personal"
   },
   "transactions": {
     "page_title": "Transactions — Patrimônio",
@@ -247,11 +257,8 @@
     "allocated_at": "Allocated at {period}",
     "total_at": "Total at {period}",
     "projected_evolution": "Projected evolution",
-    "monthly_detail": "Monthly detail",
     "col_period": "Period",
-    "col_delta_month": "Δ month",
-    "chart_aria": "Wealth projection",
-    "no_chart_data": "No data for the chart."
+    "chart_aria": "Wealth projection"
   },
   "income_tax": {
     "page_title": "Tax — Patrimônio",
@@ -303,7 +310,8 @@
     "no_tag_selected": "None",
     "people_section": "People",
     "withholding_rate_label": "PAS rate (%)",
-    "add_person_button": "Add person"
+    "add_person_button": "Add person",
+    "tab_categories": "Categories"
   },
   "payslip": {
     "section": "Payslips",
@@ -578,7 +586,8 @@
       "agents": "agent",
       "tax_brackets": "income tax brackets",
       "expected_yields": "expected yield",
-      "settings": "setting"
+      "settings": "setting",
+      "category_groups": "group of category"
     },
     "field": {
       "account_id": "Account",
@@ -639,7 +648,16 @@
       "txn_id": "Entry",
       "upper_cents": "Up to",
       "value": "Value",
-      "withholding_rate": "PAS rate"
+      "withholding_rate": "PAS rate",
+      "group": "Group"
     }
+  },
+  "category_group": {
+    "heading": "Group",
+    "description": "Every category belongs to one of three groups, which the overview compares. It is in Expenses until you choose another one. What the split leaves to each person counts as Leisure.",
+    "savings": "Savings",
+    "expenses": "Expenses",
+    "leisure": "Leisure",
+    "none": "No categories yet."
   }
 }

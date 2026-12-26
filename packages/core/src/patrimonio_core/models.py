@@ -11,6 +11,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 TIERS = ("immediate", "deferred", "allocated")
+CATEGORY_GROUPS = ("savings", "expenses", "leisure")
 ACCOUNT_TYPES = ("checking", "savings", "variable")
 CURRENCIES = ("EUR", "USD")
 
@@ -238,6 +239,11 @@ class ExpectedYield(BaseModel):
 class Setting(BaseModel):
     key: str
     value: str
+
+
+class CategoryGroup(BaseModel):
+    category: str
+    group: str = "expenses"  # one of CATEGORY_GROUPS
 
 
 class NetworthSnapshot(BaseModel):

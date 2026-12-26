@@ -186,3 +186,14 @@ def test_words_in_use(storage: Storage) -> None:
         ("Housing", 0, None),
     ]
     assert [(w.word, w.entries) for w in words.tags] == [("home", 2), ("shared", 1)]
+
+
+def test_entries_without_accounts(storage: Storage) -> None:
+    """Recurring rules can create them. Without a tag, no money moved that is known of."""
+    _add(storage, 1800, source=None, tags="shared", category="Home")
+    _add(storage, 500, source=None, category="Home")
+    summary = summarize(storage, None, "category")
+    assert [_figures(t) for t in summary.totals] == [(None, 1800, 0, 0, 1)]
+    assert [_figures(t) for t in summary.groups] == [("Home", 1800, 0, 0, 1)]
+    assert summary.totals[0].currency == "EUR"
+    assert [g.group for g in summarize(storage, None, "account").groups] == [None]

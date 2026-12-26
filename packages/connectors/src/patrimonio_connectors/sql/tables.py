@@ -251,6 +251,13 @@ setting = Table(
     Column("value", Text, nullable=False),
 )
 
+category_group = Table(
+    "category_group",
+    metadata,
+    Column("category", Text, primary_key=True),
+    Column("group", Text, nullable=False),
+)
+
 networth_snapshot = Table(
     "networth_snapshot",
     metadata,

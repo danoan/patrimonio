@@ -3,6 +3,14 @@
 from patrimonio_core.periods import current_period, period_bounds, shift_period
 
 
+def valid_month(raw: str | None) -> str:
+    """The current month if it is missing or is not a month."""
+    try:
+        return period_bounds(raw)[0].isoformat()[:7] if raw else current_period()
+    except ValueError:
+        return current_period()
+
+
 def date_choice(start: str | None, end: str | None) -> dict[str, object]:
     """What `partials/_date_buttons.html` needs to show that these dates are in use."""
     this_month = current_period()

@@ -14,6 +14,10 @@
   --tier-deferred: #f59e0b;
   --tier-allocated: #8b5cf6;
 
+  --group-savings: #00b894;
+  --group-expenses: #257de0;
+  --group-leisure: #f47230;
+
   --pos: #10b981;
   --neg: #ef4444;
 
@@ -35,5 +39,9 @@
 
     --link: #60a5fa;
     --link-hover: #93c5fd;
+
+    --group-savings: #00a888;
+    --group-expenses: #338ced;
+    --group-leisure: #e76624;
   }
 }

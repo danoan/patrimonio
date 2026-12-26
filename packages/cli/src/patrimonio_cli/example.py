@@ -12,6 +12,7 @@ from patrimonio_core.periods import current_period, periods_between, shift_perio
 from patrimonio_core.schemas import (
     AccountCreate,
     AccountValuationCreate,
+    CategoryGroupInput,
     FixedExpenseTagInput,
     InstrumentCreate,
     PersonCreate,
@@ -23,6 +24,7 @@ from patrimonio_core.schemas import (
 from patrimonio_core.services import (
     accounts,
     balances,
+    category_groups,
     division,
     household,
     income_tax,
@@ -276,6 +278,16 @@ class _Example:
         ledger.add_txn_note(deposit.id, "The owner returns it after the stay.", self.storage)
         ledger.add_txn_note(deposit.id, "Asked for news by email.", self.storage)
 
+    def choose_groups(self) -> None:
+        for category, group in (
+            ("Investments", "savings"),
+            ("Leisure", "leisure"),
+            ("Subscriptions", "leisure"),
+        ):
+            category_groups.choose_group(
+                CategoryGroupInput(category=category, group=group), self.storage
+            )
+
     def save_what_is_left(self) -> None:
         """Every three months, keep enough for the next bills in each current account."""
         for month in self.past_months[2::3]:
@@ -411,3 +423,4 @@ def fill_with_example(storage: Storage) -> None:
     example.add_interest()
     example.add_life_insurance_values()
     example.add_stocks()
+    example.choose_groups()

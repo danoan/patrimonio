@@ -4,9 +4,15 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 from pydantic import ValidationError
 
-from patrimonio_core.models import HouseholdSettings, Person
+from patrimonio_core.models import CATEGORY_GROUPS, HouseholdSettings, Person
 from patrimonio_core.money import cents_to_input, fmt_eur, fmt_pct
-from patrimonio_core.schemas import FixedExpenseTagInput, PersonCreate, PersonUpdate, PfuInput
+from patrimonio_core.schemas import (
+    CategoryGroupInput,
+    FixedExpenseTagInput,
+    PersonCreate,
+    PersonUpdate,
+    PfuInput,
+)
 from patrimonio_core.services.division import withholding_cents
 from patrimonio_web_client.api import ApiClient, ApiDep, ApiNotFoundError, ApiRefusedError
 from patrimonio_web_client.forms import (
@@ -46,6 +52,8 @@ def show_settings(request: Request, api: ApiDep) -> HTMLResponse:
     context = {
         **household_context(api),
         "agents": api.agents(),
+        "category_groups": api.category_groups(),
+        "group_names": CATEGORY_GROUPS,
         "brackets": api.income_tax().brackets,
         **_settings_context(api.settings()),
         **history_context(api),
@@ -114,6 +122,15 @@ def save_settings(
 def reset_tax_brackets(request: Request, api: ApiDep) -> HTMLResponse:
     context = {"brackets": api.reset_tax_brackets().brackets}
     return templates.TemplateResponse(request, "partials/_tax_brackets.html", context)
+
+
+@router.post("/category-groups", response_class=HTMLResponse)
+def choose_category_group(
+    request: Request, api: ApiDep, category: Annotated[str, Form()], group: Annotated[str, Form()]
+) -> HTMLResponse:
+    chosen = api.choose_category_group(CategoryGroupInput(category=category, group=group))
+    context = {"category_groups": chosen, "group_names": CATEGORY_GROUPS}
+    return templates.TemplateResponse(request, "partials/_category_groups.html", context)
 
 
 # --- People ---

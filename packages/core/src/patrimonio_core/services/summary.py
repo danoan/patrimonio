@@ -44,6 +44,11 @@ def words_in_use(storage: Storage) -> WordsInUse:
     )
 
 
+def _account_of(txn: Txn) -> int:
+    """The one that pays or, if it comes from outside, that receives. A rule may have neither."""
+    return txn.from_account or txn.to_account or 0
+
+
 def _groups_of(grouping: Grouping, codes: dict[int, str]) -> Callable[[Txn], Iterable[str | None]]:
     """The groups an entry is in: it has one category, but may have several tags."""
     match grouping:
@@ -53,8 +58,8 @@ def _groups_of(grouping: Grouping, codes: dict[int, str]) -> Callable[[Txn], Ite
             return lambda txn: split_tags(txn.tags) or [None]
         case "month":
             return lambda txn: [txn.date[:7]]
-        case "account":  # the one that pays or, if it comes from outside, that receives
-            return lambda txn: [codes[txn.from_account or txn.to_account or 0]]
+        case "account":
+            return lambda txn: [codes.get(_account_of(txn))]
 
 
 def _pending_rules(chosen: TxnFilter, storage: Storage) -> list[PendingRule]:
@@ -89,13 +94,14 @@ def summarize(
     """Totals of the entries that match, those to resolve included.
 
     An expense is an entry with the expenses tag, whatever its accounts, as in the split. Without
-    it, what moves between two accounts of the household is neither spent nor received.
-    Currencies are never added to each other.
+    it, what moves between two accounts of the household is neither spent nor received, and neither
+    is what has no account. Currencies are never added to each other; without an account, it is EUR.
     """
     chosen = (chosen or TxnFilter()).model_copy(update={"pending": "include"})
     expense_tag = fixed_expense_tag(storage)
-    accounts = {account.id: account for account in storage.accounts.all()}
-    codes = {account.id: account.code for account in accounts.values()}
+    accounts = storage.accounts.all()
+    currencies = {account.id: account.currency for account in accounts}
+    codes = {account.id: account.code for account in accounts}
     groups_of = _groups_of(grouping, codes) if grouping else None
     totals: dict[str, EntryTotals] = {}
     groups: dict[tuple[str | None, str], EntryTotals] = {}
@@ -113,13 +119,15 @@ def summarize(
     for txn in storage.txns.matching(chosen, 0, storage.txns.count_matching(chosen)):
         if expense_tag is not None and expense_tag in split_tags(txn.tags):
             kind = "expenses_cents"
+        elif txn.from_account == txn.to_account:  # neither
+            continue
         elif txn.to_account is None:
             kind = "other_out_cents"
         elif txn.from_account is None:
             kind = "other_in_cents"
         else:
             continue
-        currency = accounts[txn.from_account or txn.to_account or 0].currency
+        currency = currencies.get(_account_of(txn), "EUR")
         added = [totals.setdefault(currency, empty(None, currency))]
         for group in groups_of(txn) if groups_of else ():
             added.append(groups.setdefault((group, currency), empty(group, currency)))

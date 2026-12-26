@@ -3,6 +3,7 @@ from datetime import date
 from fastapi import APIRouter
 
 from patrimonio_core.models import (
+    CategoryGroup,
     HouseholdSettings,
     IncomeTaxReport,
     Person,
@@ -11,12 +12,13 @@ from patrimonio_core.models import (
 )
 from patrimonio_core.schemas import (
     BracketInput,
+    CategoryGroupInput,
     FixedExpenseTagInput,
     PersonCreate,
     PersonUpdate,
     PfuInput,
 )
-from patrimonio_core.services import division, household, income_tax, people
+from patrimonio_core.services import category_groups, division, household, income_tax, people
 from patrimonio_web_api.dependencies import StorageDep
 
 router = APIRouter(tags=["household"])
@@ -79,3 +81,14 @@ def set_pfu(data: PfuInput, storage: StorageDep) -> HouseholdSettings:
 @router.put("/settings/fixed-expense-tag")
 def set_fixed_expense_tag(data: FixedExpenseTagInput, storage: StorageDep) -> HouseholdSettings:
     return household.set_fixed_expense_tag(data, storage)
+
+
+@router.get("/category-groups")
+def list_category_groups(storage: StorageDep) -> list[CategoryGroup]:
+    """The group of each category in use."""
+    return category_groups.list_category_groups(storage)
+
+
+@router.put("/category-groups")
+def choose_category_group(data: CategoryGroupInput, storage: StorageDep) -> list[CategoryGroup]:
+    return category_groups.choose_group(data, storage)

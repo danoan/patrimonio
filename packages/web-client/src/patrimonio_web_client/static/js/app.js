@@ -521,3 +521,55 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("close", (e) => {
   if (e.target.matches("[data-forget-when-closed]")) e.target.remove();
 }, true);
+
+// Charts of the overview (data-chart): the month and the amount of the point closest to the mouse
+// or, with the keyboard, of the one the arrows chose.
+function showPoint(chart, point) {
+  chart.querySelector(".chart__point.active")?.classList.remove("active");
+  const tip = chart.querySelector(".chart__tip");
+  tip.hidden = !point;
+  if (!point) return;
+  point.classList.add("active");
+  const { x, y, value, period } = point.dataset;
+  tip.querySelector("strong").textContent = value;
+  tip.querySelector("span").textContent = period;
+  tip.style.left = `${x}%`;
+  tip.style.top = `${y}%`;
+  tip.style.transform = `translate(-${x}%, calc(-100% - 12px))`; // never past the sides
+}
+
+function showClosestPoint(e) {
+  const chart = e.target.closest?.("[data-chart]");
+  if (!chart) return;
+  const { left, width } = chart.getBoundingClientRect();
+  const x = ((e.clientX - left) / width) * 100;
+  const distance = (point) => Math.abs(point.dataset.x - x);
+  const points = [...chart.querySelectorAll(".chart__point")];
+  showPoint(chart, points.reduce((a, b) => (distance(b) < distance(a) ? b : a)));
+}
+document.addEventListener("pointermove", showClosestPoint);
+document.addEventListener("pointerdown", showClosestPoint);
+
+document.addEventListener("pointerout", (e) => {
+  const chart = e.target.closest?.("[data-chart]");
+  if (chart && e.pointerType === "mouse" && !chart.contains(e.relatedTarget)) showPoint(chart, null);
+});
+document.addEventListener("focusout", (e) => {
+  if (e.target.matches("[data-chart]")) showPoint(e.target, null);
+});
+
+document.addEventListener("keydown", (e) => {
+  if (!e.target.matches?.("[data-chart]")) return;
+  const points = [...e.target.querySelectorAll(".chart__point")];
+  const current = points.findIndex((point) => point.classList.contains("active"));
+  const last = points.length - 1;
+  const next = {
+    ArrowLeft: current < 0 ? last : Math.max(current - 1, 0),
+    ArrowRight: current < 0 ? 0 : Math.min(current + 1, last),
+    Home: 0,
+    End: last,
+  }[e.key];
+  if (next === undefined) return;
+  e.preventDefault();
+  showPoint(e.target, points[next]);
+});

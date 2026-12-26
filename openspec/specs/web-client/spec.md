@@ -313,9 +313,89 @@ The ticker of a new entry SHALL be typed, with the existing ones of that currenc
 - WHEN a purchase of `SOUN` is added in the tab of euros
 - THEN it is refused, with a message that says why
 
+### Requirement: Expenses by category in the overview
+
+The overview SHALL show the expenses of a month for each category, from the largest to the smallest, with a bar, the amount and the share of the total, and their total. Expenses are the entries with the expenses tag, as in the Split page. The current month is shown first, and the previous and next ones can be chosen without reloading the page. Currencies are never added to each other.
+
+#### Scenario: A month with expenses
+
+- GIVEN 300,00 € of "Home" and 100,00 € of "Food" with the expenses tag this month, and 50,00 € of "Food" without it
+- WHEN the overview is opened
+- THEN "Home" comes first with 300,00 € and 75 %, then "Food" with 100,00 € and 25 %, and the total is 400,00 €
+
+#### Scenario: Another month
+
+- WHEN the previous month is chosen
+- THEN its expenses are shown, and the rest of the page does not change
+
+#### Scenario: The entries of a category
+
+- WHEN "Food" is clicked
+- THEN the Transactions page opens with the entries of "Food" in that month
+
+#### Scenario: Rules not posted yet
+
+- GIVEN a rule with the expenses tag that is pending in the month shown
+- THEN a note says that the total does not include it
+
+#### Scenario: No tag for expenses
+
+- GIVEN no expenses tag in the settings
+- THEN the overview says so, with a link to choose it
+
+### Requirement: Expenses by group in the overview
+
+The overview SHALL show the expenses of the month chosen for the expenses by category in a pie chart with the three groups of categories, each with its name, amount and share. Entries without a category are in the group of expenses. Leisure includes the personal money of each person in that month, as in the Split page, and tells how much it is.
+
+#### Scenario: A month with the three groups
+
+- GIVEN expenses of 100,00 € in savings, 300,00 € in expenses and 100,00 € in leisure
+- AND nobody in the household has an income
+- THEN the pie shows them with 20 %, 60 % and 20 %
+
+#### Scenario: Personal money
+
+- GIVEN incomes of 1 000,00 €, and expenses of 600,00 € in the group of expenses
+- THEN leisure has 400,00 €, or 40 %, and says that they are personal
+- AND the bars and their total have only the 600,00 €
+
+#### Scenario: Expenses above the income
+
+- GIVEN incomes of 500,00 €, and expenses of 600,00 €
+- THEN there is no personal money in leisure
+
+#### Scenario: Another month
+
+- WHEN the previous month is chosen
+- THEN the pie and the bars both show it
+
+### Requirement: Choosing the group of a category
+
+The settings SHALL have a tab with all the categories in use, each with its group, which can be changed.
+
+#### Scenario: Moving a category
+
+- WHEN leisure is chosen for "Travel"
+- THEN it is saved, and the pie chart counts "Travel" in leisure
+
+### Requirement: Values in the charts of the overview
+
+The charts of the monthly evolution and of the projection SHALL tell the month and the amount of the point closest to the mouse, or to the finger. With the keyboard, the arrows go from one point to the next.
+
+#### Scenario: With the mouse
+
+- WHEN the mouse is over a month of a chart
+- THEN that point is marked, with its month and amount next to it, until the mouse leaves the chart
+
+#### Scenario: With the keyboard
+
+- GIVEN the focus is in a chart
+- WHEN the left arrow is pressed twice
+- THEN the month and the amount before the last ones are shown
+
 ### Requirement: Projection in the overview
 
-The overview SHALL end with the projection of the next 24 months, or of 12 or 36 if the user chooses so.
+The overview SHALL end with the projection of the next 24 months, or of 12 or 36 if the user chooses so: the total of each tier in the last month, and a chart of the total of each month.
 
 #### Scenario: Another number of months
 

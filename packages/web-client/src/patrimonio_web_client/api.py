@@ -15,6 +15,8 @@ from patrimonio_core.models import (
     AccountValuation,
     AgentInfo,
     ApplyOption,
+    CategoryGroup,
+    EntrySummary,
     HistoryEntry,
     HistoryPage,
     HouseholdSettings,
@@ -53,6 +55,7 @@ from patrimonio_core.schemas import (
     AccountValuationCreate,
     AgentCreate,
     BracketInput,
+    CategoryGroupInput,
     FixedExpenseTagInput,
     InstrumentCreate,
     PayslipInput,
@@ -194,8 +197,15 @@ class ApiClient:
     def pending_transactions(self) -> list[Txn]:
         return self._call(list[Txn], "GET", "/transactions/pending")
 
-    def recent_transactions(self, limit: int) -> list[Txn]:
-        return self._call(list[Txn], "GET", "/transactions/recent", limit=limit)
+    def expenses_by_category(self, start: str, end: str) -> EntrySummary:
+        return self._call(
+            EntrySummary,
+            "GET",
+            "/transactions/summary",
+            date_from=start,
+            date_to=end,
+            group_by="category",
+        )
 
     def search_transactions(self, query: str, exclude_id: int) -> list[Txn]:
         return self._call(list[Txn], "GET", "/transactions/search", q=query, exclude_id=exclude_id)
@@ -403,6 +413,12 @@ class ApiClient:
 
     def set_fixed_expense_tag(self, data: FixedExpenseTagInput) -> HouseholdSettings:
         return self._call(HouseholdSettings, "PUT", "/settings/fixed-expense-tag", data)
+
+    def category_groups(self) -> list[CategoryGroup]:
+        return self._call(list[CategoryGroup], "GET", "/category-groups")
+
+    def choose_category_group(self, data: CategoryGroupInput) -> list[CategoryGroup]:
+        return self._call(list[CategoryGroup], "PUT", "/category-groups", data)
 
 
 def _get_api(request: Request) -> ApiClient:

@@ -289,6 +289,9 @@ class SqlStorage:
         self.settings = SqlRepository[models.Setting, str](
             connection, tables.setting, models.Setting
         )
+        self.category_groups = SqlRepository[models.CategoryGroup, str](
+            connection, tables.category_group, models.CategoryGroup
+        )
         self.networth_snapshots = SqlRepository[models.NetworthSnapshot, tuple[str, str]](
             connection, tables.networth_snapshot, models.NetworthSnapshot
         )
