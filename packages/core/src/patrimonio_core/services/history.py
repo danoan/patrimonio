@@ -21,6 +21,7 @@ _NAMES = {
     "accounts": ("code",),
     "recurring_rules": ("description",),
     "instruments": ("ticker",),
+    "people": ("name",),
     "txns": ("comment", "category", "date"),
 }
 

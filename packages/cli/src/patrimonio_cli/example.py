@@ -7,7 +7,7 @@ the data follows the same rules as what is typed in the application.
 import random
 from datetime import date
 
-from patrimonio_core.models import ExpectedYield, Txn
+from patrimonio_core.models import ExpectedYield, PayslipAmounts, PayslipReading, Txn
 from patrimonio_core.periods import current_period, periods_between, shift_period
 from patrimonio_core.schemas import (
     AccountCreate,
@@ -27,6 +27,7 @@ from patrimonio_core.services import (
     household,
     income_tax,
     ledger,
+    payslips,
     people,
     recurring,
     stocks,
@@ -139,7 +140,17 @@ class _Example:
                 net_taxable_avg_cents=average,
                 withholding_rate=rate,
             )
-            people.create_person(person, self.storage)
+            added = people.create_person(person, self.storage)
+            for month in self.past_months[-12:]:
+                raised = month[:4] == self.this_month[:4]  # every January
+                amounts = PayslipAmounts(
+                    gross_cents=gross if raised else gross - 80_00,
+                    net_before_taxes_cents=net_before_pas if raised else net_before_pas - 60_00,
+                    net_taxable_cents=taxable if raised else taxable - 65_00,
+                    withholding_rate=rate,
+                )
+                reading = PayslipReading(amounts=amounts, period=month)
+                payslips.record_payslip(added.id, reading, self.storage)
         household.set_fixed_expense_tag(FixedExpenseTagInput(tag=FIXED), self.storage)
         income_tax.seed_default_brackets(self.storage)
 

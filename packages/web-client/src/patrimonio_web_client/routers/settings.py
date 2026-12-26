@@ -20,6 +20,7 @@ from patrimonio_web_client.forms import (
     percent,
 )
 from patrimonio_web_client.fuzzy import search
+from patrimonio_web_client.household import household_context
 from patrimonio_web_client.i18n import translate
 from patrimonio_web_client.routers.history import history_context
 from patrimonio_web_client.templates_env import templates
@@ -43,7 +44,7 @@ def _settings_context(household: HouseholdSettings) -> dict[str, object]:
 @router.get("", response_class=HTMLResponse)
 def show_settings(request: Request, api: ApiDep) -> HTMLResponse:
     context = {
-        "people": api.people(),
+        **household_context(api),
         "agents": api.agents(),
         "brackets": api.income_tax().brackets,
         **_settings_context(api.settings()),
@@ -119,7 +120,7 @@ def reset_tax_brackets(request: Request, api: ApiDep) -> HTMLResponse:
 
 
 def _render_salaries(request: Request, api: ApiClient) -> HTMLResponse:
-    context = {"people": api.people()}
+    context = household_context(api)
     return templates.TemplateResponse(request, "partials/_cfg_salaries.html", context)
 
 

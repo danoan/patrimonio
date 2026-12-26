@@ -1,7 +1,7 @@
 {# The history, and what the undoing changed in the other tabs of the settings. #}
 {% include "partials/_history.html" %}
 {% with oob = true %}
-{% if people is defined %}{% include "partials/_cfg_salaries.html" %}{% endif %}
+{% if people is defined %}{% include "partials/_cfg_salaries.html" %}{% include "partials/_payslips.html" %}{% endif %}
 {% if brackets is defined %}{% include "partials/_tax_brackets.html" %}{% endif %}
 {% if pfu is defined %}{% include "partials/_settings_form.html" %}{% endif %}
 {% endwith %}

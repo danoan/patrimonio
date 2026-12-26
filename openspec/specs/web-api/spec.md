@@ -56,3 +56,12 @@ The API has no authentication, so it MUST be reachable only by its clients, neve
 
 - GIVEN the application deployed with `docker/docker-compose.yml`
 - THEN the API is only on the internal network, with no published port and no route in Traefik
+
+### Requirement: Payslips
+
+The API SHALL list the payslips, remove one, and take one in PDF, of up to 10 MB. It answers with the values read, or with the reason why the payslip is refused, and then nothing is saved.
+
+#### Scenario: Not a payslip
+
+- WHEN a PDF without any of the values is sent
+- THEN the answer says which ones are missing and nothing changes

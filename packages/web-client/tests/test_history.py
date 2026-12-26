@@ -85,6 +85,7 @@ _ROWS: dict[str, tuple[dict[str, Any], str]] = {
         },
         "Vesting · 2026-01-05",
     ),
+    "payslips": ({"person_id": 1, "period": "2026-12", "withholding_rate": 0.1}, "Ana · 2026-12"),
     "people": ({"name": "Ana", "withholding_rate": 0.1}, "Ana"),
     "agents": ({"name": "Claude", "client_id": "claude-1"}, "Claude"),
     "tax_brackets": ({"lower_cents": 0, "upper_cents": 5, "rate": 0.1}, ""),
@@ -104,7 +105,7 @@ def test_every_kind_of_change_can_be_told(entity: str, locale: str) -> None:
             kind="change",
             undoable=True,
             rows=[row],
-            names={"accounts/1": "CC", "instruments/1": "FDJ"},
+            names={"accounts/1": "CC", "instruments/1": "FDJ", "people/1": "Ana"},
         )
         said = sentence(entry, locale)
         assert (name if after != state | {"name": "New"} or "name" not in state else "New") in said

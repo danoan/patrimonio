@@ -7,6 +7,7 @@ from patrimonio_core.models import HistoryEntry
 from patrimonio_web_client.api import ApiClient, ApiDep, ApiRefusedError
 from patrimonio_web_client.forms import LocaleDep
 from patrimonio_web_client.history import details, refusal
+from patrimonio_web_client.household import household_context
 from patrimonio_web_client.templates_env import local_time, templates
 
 router = APIRouter(prefix="/settings/history")
@@ -52,8 +53,8 @@ def _changed_settings(undone: HistoryEntry, api: ApiClient) -> dict[str, object]
     """What the other tabs show, if it is no longer the same."""
     changed = {row.entity for row in undone.rows}
     context: dict[str, object] = {}
-    if "people" in changed:
-        context["people"] = api.people()
+    if changed & {"people", "payslips"}:
+        context |= household_context(api)
     if "tax_brackets" in changed:
         context["brackets"] = api.income_tax().brackets
     if "settings" in changed:

@@ -2,8 +2,10 @@
 # container runs. The `patrimonio` command line is available in it too.
 FROM python:3.12-slim
 
+# poppler-utils and tesseract read the payslips.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+    && apt-get install -y --no-install-recommends \
+        curl poppler-utils tesseract-ocr tesseract-ocr-fra \
     && rm -rf /var/lib/apt/lists/*
 
 COPY packages/ /src/packages/

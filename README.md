@@ -12,8 +12,9 @@ A private household wealth tracker for two people, built to replace a shared Goo
 - **USD equity events** — vesting and sale events with withholding, FX conversion to EUR, and net proceeds tracking.
 - **Projection** — forward projection of net worth.
 - **Income tax estimate** — annual income tax estimate from gross income and marginal brackets.
-- **Agents** — Claude Code, or any program that speaks MCP, can connect with a token created in the settings, answer questions about the household's money, and record entries, recurring rules and stock events.
+- **Agents** — Claude Code, or any program that speaks MCP, can connect with a token created in the settings, answer questions about the household's money, and record entries, recurring rules, stock events and payslips, and correct entries and rules. They cannot delete, and what they do can be undone.
 - **Settings** — accounts, persons, PFU rate, and other configuration.
+- **Payslips** — upload a French payslip in PDF in the settings, and the salary, PAS rate and 12-month average of that person are updated. It is read on the server itself, with `pdftotext` and, if it is scanned, `tesseract`: no other service sees it, and it is not kept. The Docker image includes them; elsewhere, install `poppler-utils`, `tesseract-ocr` and `tesseract-ocr-fra`. To see what is read from a file, without saving it: `python -m patrimonio_web_api.payslip_pdf FILE`.
 
 ## Structure
 

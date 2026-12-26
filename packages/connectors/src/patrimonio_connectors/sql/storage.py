@@ -276,6 +276,9 @@ class SqlStorage:
             connection, tables.usd_event, models.UsdEvent
         )
         self.people = SqlRepository[models.Person, int](connection, tables.person, models.Person)
+        self.payslips = SqlRepository[models.Payslip, tuple[int, str]](
+            connection, tables.payslip, models.Payslip
+        )
         self.agents = SqlAgentRepository(connection, tables.agent, models.Agent)
         self.tax_brackets = SqlRepository[models.TaxBracket, int](
             connection, tables.tax_bracket, models.TaxBracket

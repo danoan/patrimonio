@@ -1,0 +1,62 @@
+{% from "partials/_more_row.html" import more_row with context %}
+{% from "partials/_new_row.html" import new_row_actions, open_row with context %}
+<div id="payslips" class="table-wrap" data-few-rows{% if oob %} hx-swap-oob="true"{% endif %}>
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t('payslip.col_month') }}</th>
+        <th>{{ t('cfg_salaries.col_person') }}</th>
+        <th class="num" title="{{ t('cfg_salaries.col_gross_hint') }}">{{ t('cfg_salaries.col_gross') }}</th>
+        <th class="num" title="{{ t('cfg_salaries.col_net_before_taxes_hint') }}">{{ t('cfg_salaries.col_net_before_taxes') }}</th>
+        <th class="num" title="{{ t('cfg_salaries.col_net_taxable_hint') }}">{{ t('cfg_salaries.col_net_taxable') }}</th>
+        <th class="num" title="{{ t('cfg_salaries.col_withholding_hint') }}">{{ t('settings.withholding_rate_label') }}</th>
+        <th>{{ t('payslip.col_uploaded') }}</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for payslip in payslips %}
+      <tr data-row>
+        <td class="nowrap">{{ payslip.period }}</td>
+        <td>{{ names[payslip.person_id] }}</td>
+        <td class="num">{{ payslip.gross_cents | eur }}</td>
+        <td class="num">{{ payslip.net_before_taxes_cents | eur }}</td>
+        <td class="num">{{ payslip.net_taxable_cents | eur }}</td>
+        <td class="num">{{ payslip.withholding_rate | pct }}</td>
+        <td class="nowrap">{{ payslip.created_at | local_time }}</td>
+        <td>
+          <div class="row-actions">
+            <button
+              type="button"
+              class="btn btn--ghost"
+              title="{{ t('payslip.remove') }}"
+              aria-label="{{ t('payslip.remove') }}"
+              hx-delete="/settings/payslips/{{ payslip.person_id }}/{{ payslip.period }}"
+              hx-target="#payslips"
+              hx-swap="outerHTML"
+              hx-confirm="{{ t('payslip.confirm_remove', name=names[payslip.person_id], period=payslip.period) }}"
+            >&times;</button>
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="8" style="color:var(--ink-muted);text-align:center;padding:1.5rem">{{ t('payslip.none') }}</td>
+      </tr>
+      {% endfor %}
+      {{ more_row(8) }}
+      {{ open_row(t('payslip.upload'), 8) }}
+      <tr data-new-row hidden>
+        <td><input form="new-payslip" type="month" name="period" class="editable-input" placeholder="YYYY-MM" aria-label="{{ t('payslip.col_month') }}" title="{{ t('payslip.month_hint') }}"></td>
+        <td>
+          <select form="new-payslip" name="person_id" class="editable-input" aria-label="{{ t('cfg_salaries.col_person') }}" required>
+            {% if names | length != 1 %}<option value=""></option>{% endif %}
+            {% for id, name in names.items() %}<option value="{{ id }}">{{ name }}</option>{% endfor %}
+          </select>
+        </td>
+        <td colspan="5"><input form="new-payslip" type="file" name="payslip" accept="application/pdf,.pdf" aria-label="{{ t('payslip.file') }}" title="{{ t('payslip.file') }}" required></td>
+        <td>{{ new_row_actions("new-payslip", "/settings/payslips", "#payslips", "multipart/form-data") }}</td>
+      </tr>
+    </tbody>
+  </table>
+</div>

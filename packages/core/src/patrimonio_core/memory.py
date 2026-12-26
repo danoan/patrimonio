@@ -16,6 +16,7 @@ from patrimonio_core.models import (
     Instrument,
     Maker,
     NetworthSnapshot,
+    Payslip,
     Person,
     Price,
     RecurringEvent,
@@ -254,6 +255,9 @@ class InMemoryStorage:
         self.prices = MemoryPriceRepository(lambda e: (e.instrument_id, e.as_of))
         self.usd_events = MemoryRepository[UsdEvent, int](lambda e: e.id)
         self.people = MemoryRepository[Person, int](lambda e: e.id)
+        self.payslips = MemoryRepository[Payslip, tuple[int, str]](
+            lambda e: (e.person_id, e.period)
+        )
         self.agents = MemoryAgentRepository(lambda e: e.id)
         self.tax_brackets = MemoryRepository[TaxBracket, int](lambda e: e.id)
         self.expected_yields = MemoryRepository[ExpectedYield, int](lambda e: e.account_id)

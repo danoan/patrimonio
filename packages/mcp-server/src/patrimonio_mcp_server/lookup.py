@@ -6,7 +6,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from starlette.requests import Request
 
-from patrimonio_core.models import Account, WordsInUse, WordUse
+from patrimonio_core.models import Account, Person, PersonNetIncome, WordsInUse, WordUse
 from patrimonio_mcp_server.api import ApiClient
 
 
@@ -41,6 +41,16 @@ def find_account(typed: str, accounts: Iterable[Account]) -> Account:
     raise ToolError(f"There is no single account called '{typed}'. The accounts are: {known}")
 
 
+async def find_person(typed: str, api: ApiClient) -> Person:
+    """By their name, in any case."""
+    people = [found.person for found in await api.get(list[PersonNetIncome], "/people")]
+    matching = [p for p in people if p.name.strip().casefold() == typed.strip().casefold()]
+    if len(matching) == 1:
+        return matching[0]
+    known = ", ".join(p.name for p in people) or "none"
+    raise ToolError(f"There is no single person called '{typed}'. The people are: {known}")
+
+
 def known_word(typed: str, words: Iterable[WordUse]) -> str | None:
     """As it is written where it is already used."""
     names = [word.word for word in words]
@@ -49,6 +59,14 @@ def known_word(typed: str, words: Iterable[WordUse]) -> str | None:
         return typed
     alike = [name for name in names if name.casefold() == typed.casefold()]
     return alike[0] if len(alike) == 1 else None
+
+
+def as_in_use(what: str, typed: str, words: list[WordUse], remarks: list[str]) -> str:
+    """The one in use that was meant or, with a remark, a new one."""
+    known = known_word(typed, words)
+    if known is None:
+        remarks.append(f"The {what} '{typed.strip()}' is new.")
+    return known or typed.strip()
 
 
 def find_word(what: str, typed: str, words: list[WordUse]) -> str:

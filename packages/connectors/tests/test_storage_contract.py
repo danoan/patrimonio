@@ -83,6 +83,16 @@ def test_every_repository_round_trips(connector: Connector) -> None:
                 withholding_rate=0.124,
             )
         )
+        payslip = s.payslips.save(
+            models.Payslip(
+                person_id=person.id,
+                period="2024-01",
+                gross_cents=3,
+                net_before_taxes_cents=1,
+                net_taxable_cents=2,
+                withholding_rate=0.124,
+            )
+        )
         agent = s.agents.save(models.Agent(client_id="a-1", name="A", token_hash="h"))
         bracket = s.tax_brackets.save(
             models.TaxBracket(lower_cents=0, upper_cents=99_999_999_999, rate=0.45)
@@ -109,6 +119,7 @@ def test_every_repository_round_trips(connector: Connector) -> None:
         assert s.prices.get((instrument.id, "2024-01-01")) == price
         assert s.usd_events.get(usd.id) == usd
         assert s.people.get(person.id) == person
+        assert s.payslips.get((person.id, "2024-01")) == payslip
         assert s.agents.get(agent.id) == agent
         assert s.tax_brackets.get(bracket.id) == bracket
         assert s.expected_yields.get(account.id) == expected

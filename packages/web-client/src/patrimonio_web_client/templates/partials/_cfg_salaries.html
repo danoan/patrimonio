@@ -23,7 +23,11 @@
         {{ editable_cell(person_edit_url(ni.person.id, "gross_cents"), ni.person.gross_cents | eur, "num") }}
         {{ editable_cell(person_edit_url(ni.person.id, "net_before_taxes_cents"), ni.person.net_before_taxes_cents | eur, "num") }}
         {{ editable_cell(person_edit_url(ni.person.id, "net_taxable_cents"), ni.person.net_taxable_cents | eur, "num") }}
+        {% if averaged[ni.person.id] %}
+        <td class="num" title="{{ t('payslip.averaged', count=averaged[ni.person.id]) }}">{{ ni.person.net_taxable_avg_cents | eur }} <small style="color:var(--ink-muted)">({{ averaged[ni.person.id] }}/12)</small></td>
+        {% else %}
         {{ editable_cell(person_edit_url(ni.person.id, "net_taxable_avg_cents"), ni.person.net_taxable_avg_cents | eur, "num") }}
+        {% endif %}
         {{ editable_cell(person_edit_url(ni.person.id, "withholding_rate"), (ni.person.withholding_rate | pct) ~ " (" ~ (ni.withholding_cents | eur) ~ ")", "num neg") }}
         <td class="num pos">{{ ni.net_income_cents | eur }}</td>
       </tr>

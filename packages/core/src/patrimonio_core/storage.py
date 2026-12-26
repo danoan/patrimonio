@@ -17,6 +17,7 @@ from patrimonio_core.models import (
     Instrument,
     Maker,
     NetworthSnapshot,
+    Payslip,
     Person,
     Price,
     RecurringEvent,
@@ -183,6 +184,8 @@ class Storage(Protocol):
     def usd_events(self) -> Repository[UsdEvent, int]: ...
     @property
     def people(self) -> Repository[Person, int]: ...
+    @property
+    def payslips(self) -> Repository[Payslip, tuple[int, str]]: ...
     @property
     def agents(self) -> AgentRepository: ...
     @property

@@ -25,6 +25,7 @@ _SUBJECTS = (
     "usd_events",
     "instruments",
     "prices",
+    "payslips",
     "people",
     "tax_brackets",
     "settings",
@@ -95,6 +96,8 @@ def _name(row: ChangedRow, entry: HistoryEntry, locale: str) -> str:
             parts = [shown("code")]
         case "valuations":
             parts = [shown("account_id"), shown("period")]
+        case "payslips":
+            parts = [shown("person_id"), shown("period")]
         case "trades" | "usd_events":
             called = (
                 shown("kind"),

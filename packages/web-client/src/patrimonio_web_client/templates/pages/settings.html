@@ -24,6 +24,10 @@
   <div class="section-header"><span class="section-title">{{ t('settings.people_section') }}</span></div>
 
   {% include "partials/_cfg_salaries.html" %}
+
+  <div class="section-header" style="margin-top:2rem"><span class="section-title">{{ t('payslip.section') }}</span></div>
+  <p style="color:var(--ink-muted);font-size:0.875rem;margin-bottom:1.25rem">{{ t('payslip.description') }}</p>
+  {% include "partials/_payslips.html" %}
 </section>
 
 <section data-panel="agents" hidden>

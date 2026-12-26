@@ -4,7 +4,7 @@ Amounts are text in units of their currency, never cents nor floats. Accounts go
 """
 
 from decimal import Decimal
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, cast
 
 from pydantic import BaseModel, Field
 
@@ -17,6 +17,7 @@ Amount = Annotated[
         description="In units, without thousands separators or symbols: 1234.56",
     ),
 ]
+Tag = Annotated[str, Field(pattern=r"^[^,]*[^,\s][^,]*$")]
 Month = Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="A month, as YYYY-MM")]
 
 
@@ -34,8 +35,8 @@ class Accounts:
         return None if account_id is None else self._by_id[account_id].name
 
     def currency(self, *account_ids: int | None) -> str:
-        """Of the first of them that is an account."""
-        return next(self._by_id[i].currency for i in account_ids if i is not None)
+        """Of the first of them that is an account. A rule being edited may have none."""
+        return next((self._by_id[i].currency for i in account_ids if i is not None), "EUR")
 
 
 class Entry(BaseModel):
@@ -113,6 +114,39 @@ class Rule(BaseModel):
     status_in_month: Literal["pending", "posted", "skipped", "not due"]
     installments_left: int | None
     amount_left: str | None = Field(description="What all the installments left add up to")
+
+    @classmethod
+    def of(
+        cls, rule: models.RecurringRule, overview: models.RecurringOverview, accounts: Accounts
+    ) -> Self:
+        status = overview.handled.get(
+            rule.id, "pending" if rule.id in overview.pending_ids else "not due"
+        )
+        left = overview.left.get(rule.id)
+        inside = rule.from_account is not None and rule.to_account is not None
+        return cls(
+            id=rule.id,
+            description=rule.description,
+            kind=cast(Literal["fixed", "installment"], rule.kind),
+            direction="between accounts"
+            if inside
+            else "comes in"
+            if rule.from_account is None
+            else "goes out",
+            amount=units(rule.amount_cents),
+            currency=accounts.currency(rule.from_account, rule.to_account),
+            from_account=accounts.name(rule.from_account),
+            to_account=accounts.name(rule.to_account),
+            category=rule.category,
+            tags=rule.tags,
+            day_of_month=rule.day_of_month,
+            first_month=rule.start_period,
+            last_month=rule.end_period,
+            notes=rule.notes,
+            status_in_month=cast(Literal["pending", "posted", "skipped", "not due"], status),
+            installments_left=left,
+            amount_left=None if left is None else units(left * rule.amount_cents),
+        )
 
 
 class Rules(BaseModel):
@@ -217,6 +251,22 @@ class CreatedEntry(BaseModel):
     remarks: list[str]
 
 
+class UpdatedEntry(BaseModel):
+    before: Entry
+    entry: Entry
+    remarks: list[str]
+
+
+class UpdatedRule(BaseModel):
+    before: Rule
+    rule: Rule
+    remarks: list[str]
+
+
+class AddedNote(Note):
+    entry_id: int
+
+
 class RuleToPost(BaseModel):
     rule_id: int = Field(description="As in list_recurring_rules")
     amount: Amount | None = Field(
@@ -254,3 +304,10 @@ class RecordedUsdEvent(BaseModel):
     eur_per_usd: str
     net_in_eur: str
     remarks: list[str]
+
+
+class UploadedPayslip(BaseModel):
+    """Without its amounts, as no tool gives gross salaries or tax rates."""
+
+    person: str
+    month: str

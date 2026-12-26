@@ -203,6 +203,18 @@ person = Table(
     sqlite_autoincrement=True,
 )
 
+payslip = Table(
+    "payslip",
+    metadata,
+    Column("person_id", Integer, ForeignKey("person.id"), primary_key=True),
+    Column("period", Text, primary_key=True),
+    Column("gross_cents", BigInteger, nullable=False),
+    Column("net_before_taxes_cents", BigInteger, nullable=False),
+    Column("net_taxable_cents", BigInteger, nullable=False),
+    Column("withholding_rate", Double, nullable=False),
+    Column("created_at", Text, nullable=False),
+)
+
 agent = Table(
     "agent",
     metadata,

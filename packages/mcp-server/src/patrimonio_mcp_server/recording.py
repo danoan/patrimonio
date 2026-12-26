@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import date
+from pathlib import Path
 from typing import Annotated, Literal
 
 from mcp.server.mcpserver import Context
@@ -18,6 +19,7 @@ from patrimonio_core.schemas import (
     TxnCreate,
     UsdEventCreate,
 )
+from patrimonio_core.services.payslip_reader import MAX_BYTES
 from patrimonio_core.services.usd import euro_net_cents
 from patrimonio_mcp_server.answers import (
     Accounts,
@@ -29,14 +31,17 @@ from patrimonio_mcp_server.answers import (
     RecordedTrade,
     RecordedUsdEvent,
     RuleToPost,
+    Tag,
+    UploadedPayslip,
     units,
 )
 from patrimonio_mcp_server.api import ApiClient
 from patrimonio_mcp_server.lookup import (
     all_accounts,
     api_for,
+    as_in_use,
     find_account,
-    known_word,
+    find_person,
     words_in_use,
 )
 
@@ -71,7 +76,7 @@ async def create_entry(
         str | None, Field(description="Preferably one in use: see list_categories_and_tags")
     ] = None,
     tags: Annotated[
-        list[Annotated[str, Field(pattern=r"^[^,]*[^,\s][^,]*$")]],
+        list[Tag],
         Field(description="Include the one that marks expenses if the household shares this cost"),
     ] = [],  # noqa: B006 - never changed, and None would be one more way to say no tags
     to_resolve: Annotated[
@@ -89,16 +94,8 @@ async def create_entry(
     category = (category or "").strip() or None
     remarks: list[str] = []
     if category is not None:
-        known = known_word(category, words.categories)
-        if known is None:
-            remarks.append(f"The category '{category}' is new.")
-        category = known or category
-    used_tags: list[str] = []
-    for typed in tags:
-        known = known_word(typed, words.tags)
-        if known is None:
-            remarks.append(f"The tag '{typed.strip()}' is new.")
-        used_tags.append(known or typed.strip())
+        category = as_in_use("category", category, words.categories, remarks)
+    used_tags = [as_in_use("tag", tag, words.tags, remarks) for tag in tags]
     if date > date.today():
         remarks.append("It is dated after today, so the balances do not count it yet.")
 
@@ -266,3 +263,65 @@ async def record_usd_event(
         net_in_eur=units(euro_net_cents(event)),
         remarks=remarks,
     )
+
+
+_PROBLEMS = {
+    "too_large": "The file is too large: 10 MB at most",
+    "not_pdf": "The file is not a PDF",
+    "unreadable": "The PDF cannot be read: it is damaged, or protected with a password",
+    "no_reader": "The programs that read PDFs are not installed where Patrimônio runs",
+    "missing": "Not found in the payslip: {fields}",
+    "several": "The payslip has more than one possible value for: {fields}",
+    "contradiction": "The values of the payslip do not add up: {fields}",
+    "no_month": "The payslip does not say its month clearly: ask the user for it",
+}
+_FIELDS = {
+    "gross_cents": "gross salary",
+    "net_before_taxes_cents": "net before PAS",
+    "net_taxable_cents": "net taxable income",
+    "withholding_rate": "PAS rate",
+}
+
+
+def _read_file(file: str) -> bytes:
+    path = Path(file).expanduser()
+    if not path.is_absolute() or path.suffix.lower() != ".pdf":
+        raise ToolError("Give the absolute path of a file that ends in .pdf")
+    try:
+        with path.open("rb") as opened:
+            return opened.read(MAX_BYTES + 1)  # one more than allowed, for the API to refuse it
+    except OSError as exc:
+        raise ToolError(f"There is no file that can be read at {path}") from exc
+
+
+async def upload_payslip(
+    context: Context,
+    person: Annotated[str, Field(description="The name of whose payslip it is: see list_people")],
+    file: Annotated[
+        str,
+        Field(
+            description="The absolute path of the PDF, in the computer where Patrimônio runs. "
+            "Do not open the file: it is private, and only its path is needed."
+        ),
+    ],
+    month: Annotated[
+        Month | None, Field(description="YYYY-MM; only if the payslip does not say it clearly")
+    ] = None,
+) -> UploadedPayslip:
+    """Update the salary and the PAS rate of a person with their French payslip. The answer does
+    not have the amounts: the user can check them in the settings of Patrimônio."""
+    api = api_for(context)
+    found = await find_person(person, api)
+    pdf = await asyncio.to_thread(_read_file, file)
+    reading = await api.post_pdf(
+        models.PayslipReading,
+        f"/people/{found.id}/payslips",
+        pdf,
+        period=month,
+        refuse_repeated=True,
+    )
+    if reading.problem or reading.period is None:
+        problem = reading.problem or models.PayslipProblem(reason="no_month")
+        fields = ", ".join(_FIELDS[field] for field in problem.fields)
+        raise ToolError(f"{_PROBLEMS[problem.reason].format(fields=fields)}. Nothing was changed")
+    return UploadedPayslip(person=found.name, month=reading.period)

@@ -4,6 +4,7 @@ import asyncio
 import json
 from collections.abc import Callable
 from datetime import date, timedelta
+from pathlib import Path
 from typing import Any
 
 import httpx2
@@ -12,7 +13,14 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from patrimonio_core.memory import InMemoryStorage
-from patrimonio_core.models import AccountValuation, AgentInfo, Txn
+from patrimonio_core.models import (
+    AccountValuation,
+    AgentInfo,
+    PayslipAmounts,
+    PayslipProblem,
+    PayslipReading,
+    Txn,
+)
 from patrimonio_core.periods import current_period, shift_period
 from patrimonio_core.schemas import (
     AccountCreate,
@@ -21,6 +29,7 @@ from patrimonio_core.schemas import (
     FixedExpenseTagInput,
     PersonCreate,
     RecurringRuleCreate,
+    RecurringRuleUpdate,
     TxnCreate,
 )
 from patrimonio_core.services import (
@@ -35,11 +44,21 @@ from patrimonio_core.services import (
     stocks,
 )
 from patrimonio_mcp_server.api import ApiClient
+from patrimonio_web_api.routers import payslips
 
 pytestmark = pytest.mark.integration
 
 THIS = current_period()
-CHANGING = {"create_entry", "post_recurring_rules", "record_eur_trade", "record_usd_event"}
+CHANGING = {
+    "create_entry",
+    "post_recurring_rules",
+    "record_eur_trade",
+    "record_usd_event",
+    "upload_payslip",
+    "add_note",
+    "update_entry",
+    "update_recurring_rule",
+}
 
 
 class Agent:
@@ -120,8 +139,10 @@ def _person(storage: InMemoryStorage, name: str, net: int) -> None:
 
 def test_only_the_tools_that_record_are_declared_so(agent: Agent) -> None:
     tools = {tool.name: tool for tool in agent.tools()}
-    assert len(tools) == 13
+    assert len(tools) == 17
     assert {n for n, tool in tools.items() if not tool.annotations.read_only_hint} == CHANGING
+    destructive = {n for n, tool in tools.items() if tool.annotations.destructive_hint}
+    assert destructive & CHANGING == {"update_entry", "update_recurring_rule"}
     for tool in tools.values():
         assert tool.description
         assert tool.input_schema["type"] == "object"
@@ -424,6 +445,160 @@ def test_events_in_dollars(agent: Agent, storage: InMemoryStorage) -> None:
 
     euro = {"kind": "buy", "date": "2026-01-05", "quantity": 1, "price": "1"}
     assert "is a stock in USD" in agent.refused("record_eur_trade", ticker="ACME", **euro)
+
+
+def test_updating_an_entry(agent: Agent, storage: InMemoryStorage) -> None:
+    txn = _entry(storage, 100, category="Food", tags="shared", comment="Cake")
+    untouched = txn.model_copy()
+    answer = agent.call("update_entry", entry_id=txn.id, amount="12.50", category="food")
+    assert (answer["before"]["amount"], answer["entry"]["amount"]) == ("1.00", "12.50")
+    assert answer["remarks"] == []
+    stored = ledger.require_txn(txn.id, storage)
+    assert stored == untouched.model_copy(update={"amount_cents": 1250})
+
+    answer = agent.call(
+        "update_entry",
+        entry_id=txn.id,
+        date="2026-04-01",
+        to_account="Savings",
+        description="Party",
+        tags=["Shared", "fun"],
+        to_resolve=True,
+        clear=["from_account", "category"],
+    )
+    entry = answer["entry"]
+    assert (entry["from_account"], entry["to_account"]) == (None, "Savings")
+    assert (entry["date"], entry["description"]) == ("2026-04-01", "Party")
+    assert (entry["category"], entry["tags"]) == (None, ["shared", "fun"])
+    assert entry["waiting_since"] == "2026-04-01"
+    assert answer["remarks"] == ["The tag 'fun' is new."]
+    assert agent.call("update_entry", entry_id=txn.id, tags=[])["entry"]["tags"] == []
+
+    # The history has who did it, and can undo it.
+    change = history.list_history(storage).entries[0]
+    assert (change.change.agent_name, change.undoable) == ("Claude", True)
+
+
+def test_updates_of_entries_that_are_refused(agent: Agent, storage: InMemoryStorage) -> None:
+    txn = _entry(storage, 100)
+    one = {"entry_id": txn.id}
+    assert "Nothing to change" in agent.refused("update_entry", **one)
+    assert "not both" in agent.refused("update_entry", **one, category="A", clear=["category"])
+    assert "at least one" in agent.refused("update_entry", **one, clear=["from_account"])
+    assert "The accounts are" in agent.refused("update_entry", **one, to_account="Other")
+    assert "positive" in agent.refused("update_entry", **one, amount="0")
+    assert agent.refused("update_entry", **one, clear=["amount"])
+    assert "not found" in agent.refused("update_entry", entry_id=99, amount="5")
+    assert storage.txns.all() == [txn]
+
+
+def test_updating_an_entry_of_a_rule(agent: Agent, storage: InMemoryStorage) -> None:
+    rent = _rule(storage)
+    event = recurring.post_rule(rent, THIS, storage)
+    answer = agent.call("update_entry", entry_id=event.txn_id, amount="810")
+    assert "which stays the same" in answer["remarks"][0]
+    assert recurring.require_rule(rent, storage).amount_cents == 80000
+
+
+def test_updating_a_rule(agent: Agent, storage: InMemoryStorage) -> None:
+    rent = _rule(storage, category="Housing", notes="Old")
+    event = recurring.post_rule(rent, THIS, storage)
+    answer = agent.call(
+        "update_recurring_rule",
+        rule_id=rent,
+        amount="850",
+        day_of_month=5,
+        notes="Raised in January",
+        tags=["shared"],
+        clear=["category"],
+    )
+    assert (answer["before"]["amount"], answer["before"]["notes"]) == ("800.00", "Old")
+    rule = answer["rule"]
+    assert (rule["amount"], rule["day_of_month"], rule["category"]) == ("850.00", 5, None)
+    assert (rule["notes"], rule["tags"]) == ("Raised in January", "shared")
+    assert (rule["description"], rule["status_in_month"]) == ("Rent", "posted")
+    assert event.txn_id
+    assert ledger.require_txn(event.txn_id, storage).amount_cents == 80000
+
+    one = {"rule_id": rent}
+    assert "Nothing to change" in agent.refused("update_recurring_rule", **one)
+    assert "at least one" in agent.refused("update_recurring_rule", **one, clear=["from_account"])
+    assert agent.refused("update_recurring_rule", **one, day_of_month=31)
+    assert "not found" in agent.refused("update_recurring_rule", rule_id=99, amount="5")
+    assert recurring.require_rule(rent, storage).amount_cents == 85000
+
+    # In the web client, the accounts change one at a time.
+    recurring.update_rule(rent, RecurringRuleUpdate(from_account=None), storage)
+    assert agent.call("list_recurring_rules")["rules"][0]["from_account"] is None
+    fixed = agent.call("update_recurring_rule", rule_id=rent, to_account="SAV")
+    assert fixed["rule"]["to_account"] == "Savings"
+
+
+def test_adding_a_note(agent: Agent, storage: InMemoryStorage) -> None:
+    txn = _entry(storage, 100)
+    added = agent.call("add_note", entry_id=txn.id, text="Ask the plumber")
+    assert (added["entry_id"], added["text"]) == (txn.id, "Ask the plumber")
+    agent.call("add_note", entry_id=txn.id, text="Done")
+    notes = agent.call("get_entry", entry_id=txn.id)["notes"]
+    assert [note["text"] for note in notes] == ["Done", "Ask the plumber"]
+    assert "already has this note" in agent.refused("add_note", entry_id=txn.id, text=" Done ")
+    assert "required" in agent.refused("add_note", entry_id=txn.id, text="  ")
+    assert "not found" in agent.refused("add_note", entry_id=99, text="Hello")
+
+
+def test_uploading_a_payslip(
+    agent: Agent, storage: InMemoryStorage, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    person = people.create_person(
+        PersonCreate(
+            name="Alice",
+            gross_cents=1,
+            net_before_taxes_cents=1,
+            net_taxable_cents=1,
+            net_taxable_avg_cents=1,
+            withholding_rate=0.5,
+        ),
+        storage,
+    )
+    amounts = PayslipAmounts(
+        gross_cents=9, net_before_taxes_cents=7, net_taxable_cents=8, withholding_rate=0.2
+    )
+    reading = PayslipReading(amounts=amounts, period="2026-12")
+    received: list[bytes] = []
+
+    def read_pdf(pdf: bytes) -> PayslipReading:
+        received.append(pdf)
+        return reading
+
+    monkeypatch.setattr(payslips, "read_pdf", read_pdf)
+    file = tmp_path / "december.pdf"
+    file.write_bytes(b"%PDF-")
+    december = {"person": "alice", "file": str(file)}
+
+    answer = agent.call("upload_payslip", **december)
+
+    assert answer == {"person": "Alice", "month": "2026-12"}  # and no amounts
+    assert received == [b"%PDF-"]
+    saved = storage.people.get(person.id)
+    assert saved and (saved.gross_cents, saved.withholding_rate) == (9, 0.2)
+    assert history.list_history(storage).entries[0].change.agent_name == "Claude"
+
+    # An agent does not see the amounts it would replace.
+    refused = agent.refused("upload_payslip", **december)
+    assert "There is already a payslip of Alice for 2026-12" in refused
+    assert agent.call("upload_payslip", **december, month="2026-11")["month"] == "2026-11"
+
+    reading = PayslipReading(problem=PayslipProblem(reason="missing", fields=["gross_cents"]))
+    refused = agent.refused("upload_payslip", **december)
+    assert "Not found in the payslip: gross salary. Nothing was changed" in refused
+    reading = PayslipReading(amounts=amounts)
+    assert "ask the user" in agent.refused("upload_payslip", **december)
+
+    received.clear()
+    assert "The people are: Alice" in agent.refused("upload_payslip", person="Bob", file=str(file))
+    for path in ("december.pdf", str(tmp_path / "notes.txt"), str(tmp_path / "other.pdf")):
+        agent.refused("upload_payslip", person="Alice", file=path)
+    assert received == []
 
 
 def test_expenses_are_the_same_everywhere(agent: Agent, storage: InMemoryStorage) -> None:

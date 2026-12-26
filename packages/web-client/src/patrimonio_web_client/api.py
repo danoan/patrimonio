@@ -27,6 +27,8 @@ from patrimonio_core.models import (
     MonthProjection,
     Networth,
     NewAgent,
+    Payslip,
+    PayslipReading,
     Person,
     PersonNetIncome,
     Position,
@@ -99,7 +101,18 @@ def _json(body: BaseModel) -> Any:
     return body.model_dump(mode="json", exclude_unset=True)
 
 
+def _checked(response: httpx2.Response) -> httpx2.Response:
+    if response.is_error:
+        try:
+            detail = str(response.json()["detail"])
+        except (ValueError, KeyError, TypeError):
+            detail = response.text
+        raise _ERRORS.get(response.status_code, ApiError)(response.status_code, detail)
+    return response
+
+
 _LARGEST_PAGE = 500  # that the API accepts
+_OCR_SECONDS = 180
 
 
 class ApiClient:
@@ -110,14 +123,7 @@ class ApiClient:
         if isinstance(body, BaseModel):
             body = _json(body)
         given = {name: str(value) for name, value in params.items() if value is not None}
-        response = self._http.request(method, path, json=body, params=given)
-        if response.is_error:
-            try:
-                detail = str(response.json()["detail"])
-            except (ValueError, KeyError, TypeError):
-                detail = response.text
-            raise _ERRORS.get(response.status_code, ApiError)(response.status_code, detail)
-        return response
+        return _checked(self._http.request(method, path, json=body, params=given))
 
     def _call[T](
         self, returns: type[T], method: str, path: str, body: Any = None, **params: object
@@ -331,6 +337,23 @@ class ApiClient:
 
     def update_person(self, person_id: int, changes: PersonUpdate) -> Person:
         return self._call(Person, "PATCH", f"/people/{person_id}", changes)
+
+    def payslips(self) -> list[Payslip]:
+        return self._call(list[Payslip], "GET", "/payslips")
+
+    def upload_payslip(self, person_id: int, pdf: bytes, period: str | None) -> PayslipReading:
+        """It takes seconds if the payslip is scanned."""
+        response = self._http.post(
+            f"/people/{person_id}/payslips",
+            content=pdf,
+            params={"period": period} if period else {},
+            headers={"Content-Type": "application/pdf"},
+            timeout=_OCR_SECONDS,
+        )
+        return _adapter(PayslipReading).validate_json(_checked(response).content)
+
+    def delete_payslip(self, person_id: int, period: str) -> None:
+        self._send("DELETE", f"/people/{person_id}/payslips/{quote(period, safe='')}")
 
     def split(self, start: str | None, end: str | None) -> Split:
         return self._call(Split, "GET", "/split", start=start, end=end)

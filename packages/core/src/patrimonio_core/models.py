@@ -149,6 +149,56 @@ class Person(BaseModel):
     withholding_rate: float  # withholding tax rate (PAS), e.g. 0.224 for 22.4%
 
 
+class Payslip(BaseModel):
+    """What a person earned in a month, as their payslip says."""
+
+    person_id: int
+    period: str  # 'YYYY-MM'
+    gross_cents: int
+    net_before_taxes_cents: int
+    net_taxable_cents: int
+    withholding_rate: float
+    created_at: str = Field(default_factory=_now)
+
+
+PayslipField = Literal[
+    "gross_cents", "net_before_taxes_cents", "net_taxable_cents", "withholding_rate"
+]
+
+
+class PayslipAmounts(BaseModel):
+    """Those of the month, named as in `Person`."""
+
+    gross_cents: int
+    net_before_taxes_cents: int
+    net_taxable_cents: int
+    withholding_rate: float
+
+
+class PayslipProblem(BaseModel):
+    """Why a payslip is refused."""
+
+    reason: Literal[
+        "too_large",
+        "not_pdf",
+        "unreadable",  # damaged, or protected with a password
+        "no_reader",  # the programs that read PDFs are not installed
+        "missing",
+        "several",
+        "contradiction",
+        "no_month",
+    ]
+    fields: list[PayslipField] = []  # the amounts that are the reason, if any
+
+
+class PayslipReading(BaseModel):
+    """Either the amounts or the problem."""
+
+    amounts: PayslipAmounts | None = None
+    period: str | None = None  # 'YYYY-MM', if it is certain
+    problem: PayslipProblem | None = None
+
+
 class Agent(BaseModel):
     """A program that connects through the MCP server."""
 

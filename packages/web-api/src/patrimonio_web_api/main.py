@@ -14,6 +14,7 @@ from patrimonio_web_api.routers import (
     history,
     household,
     networth,
+    payslips,
     recurring,
     stocks,
     transactions,
@@ -71,6 +72,7 @@ def create_app(connector: Connector | None = None) -> FastAPI:
         stocks,
         usd_events,
         household,
+        payslips,
         agents,
         history,
     ):

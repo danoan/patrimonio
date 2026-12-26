@@ -5,8 +5,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from patrimonio_core.memory import InMemoryStorage
+from patrimonio_core.models import PayslipAmounts, PayslipReading
 from patrimonio_core.periods import current_period, shift_period
 from patrimonio_core.recording import RECORDED
+from patrimonio_web_api.routers import payslips
 
 pytestmark = pytest.mark.integration
 
@@ -61,6 +63,8 @@ _OPERATIONS: list[tuple[str, str, Any]] = [
     ("PATCH", "/usd-events/{event_id}", {"net_usd_cents": 2}),
     ("POST", "/people", _PERSON),
     ("PATCH", "/people/{person_id}", {"name": "Bea"}),
+    ("POST", "/people/{person_id}/payslips", "a PDF, whose reading is replaced below"),
+    ("DELETE", "/people/{person_id}/payslips/{period}", None),
     ("PUT", "/income-tax/brackets", [{"lower_cents": 0, "upper_cents": 5, "rate": 0.1}]),
     ("POST", "/income-tax/brackets/reset", None),
     ("PUT", "/settings/pfu", {"pfu": "0.31"}),
@@ -80,8 +84,16 @@ def _data(storage: InMemoryStorage) -> dict[str, list[str]]:
 
 
 def test_every_operation_can_be_undone_and_redone(
-    api: TestClient, storage: InMemoryStorage
+    api: TestClient, storage: InMemoryStorage, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    amounts = PayslipAmounts(
+        gross_cents=9, net_before_taxes_cents=7, net_taxable_cents=8, withholding_rate=0.2
+    )
+
+    def read_pdf(_: bytes) -> PayslipReading:
+        return PayslipReading(amounts=amounts, period="2026-01")
+
+    monkeypatch.setattr(payslips, "read_pdf", read_pdf)
     app = api.app
     assert isinstance(app, FastAPI)
     paths = app.openapi()["paths"]

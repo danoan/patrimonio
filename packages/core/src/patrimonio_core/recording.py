@@ -70,6 +70,7 @@ RECORDED: Mapping[str, Entity] = {
         models.UsdEvent, references={"instrument_id": "instruments", "landed_txn_id": "txns"}
     ),
     "people": Entity(models.Person),
+    "payslips": Entity(models.Payslip, ("person_id", "period"), {"person_id": "people"}),
     "agents": Entity(models.Agent, secret="token_hash"),
     "tax_brackets": Entity(models.TaxBracket),
     "expected_yields": Entity(models.ExpectedYield, ("account_id",), {"account_id": "accounts"}),
@@ -144,6 +145,7 @@ class RecordingStorage:
         self.prices = self._recorded("prices", storage.prices)
         self.usd_events = self._recorded("usd_events", storage.usd_events)
         self.people = self._recorded("people", storage.people)
+        self.payslips = self._recorded("payslips", storage.payslips)
         self.agents = self._recorded("agents", storage.agents)
         self.tax_brackets = self._recorded("tax_brackets", storage.tax_brackets)
         self.expected_yields = self._recorded("expected_yields", storage.expected_yields)
