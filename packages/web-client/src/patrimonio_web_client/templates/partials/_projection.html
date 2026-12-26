@@ -39,47 +39,13 @@
   </div>
 </div>
 
-<div class="chart-wrap" style="margin-bottom:1.5rem">
+<div class="chart-wrap">
   <div class="section-header" style="margin-bottom:0.75rem">
     <span class="section-title">{{ t('projection.projected_evolution') }}</span>
   </div>
-  {% with chart_points = projection_points %}
-  {% include "partials/_projection_chart.html" %}
+  {% with chart_points = projection_points, chart_label = t('projection.chart_aria') %}
+  {% include "partials/_evolution_chart.html" %}
   {% endwith %}
-</div>
-
-<div class="section-header">
-  <span class="section-title">{{ t('projection.monthly_detail') }}</span>
-</div>
-<div class="table-wrap">
-  <table>
-    <thead>
-      <tr>
-        <th>{{ t('projection.col_period') }}</th>
-        <th class="num">{{ t('tier.immediate') }}</th>
-        <th class="num">{{ t('tier.deferred') }}</th>
-        <th class="num">{{ t('tier.allocated') }}</th>
-        <th class="num">{{ t('kpis.total') }}</th>
-        <th class="num">{{ t('projection.col_delta_month') }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for p in projections %}
-      {% set prev_total = projections[loop.index0 - 1].grand_total if loop.index0 > 0 else p.grand_total %}
-      {% set delta = p.grand_total - prev_total %}
-      <tr>
-        <td>{{ p.period }}</td>
-        <td class="num">{{ p.tier_totals.get("immediate", 0) | eur }}</td>
-        <td class="num">{{ p.tier_totals.get("deferred", 0) | eur }}</td>
-        <td class="num">{{ p.tier_totals.get("allocated", 0) | eur }}</td>
-        <td class="num">{{ p.grand_total | eur }}</td>
-        <td class="num {% if delta >= 0 %}pos{% else %}neg{% endif %}">
-          {% if loop.index0 > 0 %}{{ delta | eur }}{% endif %}
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
 </div>
 {% endif %}
 </section>

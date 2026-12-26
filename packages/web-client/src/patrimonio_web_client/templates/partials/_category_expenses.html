@@ -1,0 +1,40 @@
+<section id="expenses" class="chart-wrap">
+  <div class="section-header">
+    <h2 class="section-title">{{ t('overview.expenses_heading') }}</h2>
+    <div class="month-choice">
+      <a id="expenses-previous" class="btn btn--secondary btn--small" href="/?month={{ previous_month }}#expenses" hx-get="/partials/expenses?month={{ previous_month }}" hx-target="#expenses" hx-swap="outerHTML" aria-label="{{ t('overview.previous_month') }}">&lsaquo;</a>
+      <span aria-live="polite">{{ expenses_month }}</span>
+      <a id="expenses-next" class="btn btn--secondary btn--small" href="/?month={{ next_month }}#expenses" hx-get="/partials/expenses?month={{ next_month }}" hx-target="#expenses" hx-swap="outerHTML" aria-label="{{ t('overview.next_month') }}">&rsaquo;</a>
+    </div>
+  </div>
+
+  {% if not expense_tag %}
+  <p class="chart-note">{{ t('overview.no_expense_tag') }} <a href="/settings#split">{{ t('overview.choose_expense_tag') }}</a></p>
+  {% else %}
+  {% for found in expenses %}
+  {% set money = "usd" if found.currency == "USD" else "eur" %}
+  <p class="bars-total">{{ t('overview.expenses_total') }} <strong>{{ found.total_cents | usd if money == "usd" else found.total_cents | eur }}</strong></p>
+  <ul class="bars">
+    {% for bar in found.bars %}
+    <li>
+      {% if bar.category %}
+      <a class="bars__row" href="/transactions?{{ {'date_from': expenses_start, 'date_to': expenses_end, 'category': bar.category} | urlencode }}">
+      {% else %}
+      <div class="bars__row">
+      {% endif %}
+        <span class="bars__name">{{ bar.category or t('overview.no_category') }}</span>
+        <span class="bars__track"><span class="bars__fill" style="width:{{ bar.width_pct | round(2) }}%"></span></span>
+        <span class="bars__amount">{{ bar.cents | usd if money == "usd" else bar.cents | eur }}</span>
+        <span class="bars__share">{{ bar.share | pct(0) }}</span>
+      {{ "</a>" | safe if bar.category else "</div>" | safe }}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="chart-note">{{ t('overview.no_expenses') }}</p>
+  {% endfor %}
+  {% if missing_expenses %}
+  <p class="chart-note">{{ t('overview.missing_expenses', count=missing_expenses) }}</p>
+  {% endif %}
+  {% endif %}
+</section>

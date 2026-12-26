@@ -101,10 +101,16 @@
     "heading": "Visão geral",
     "monthly_evolution": "Evolução mensal",
     "history_available_after": "Histórico disponível após movimentos",
-    "recent_txns": "Últimos movimentos",
-    "view_all": "Ver todos →",
-    "no_txns_yet": "Nenhum movimento ainda.",
-    "chart_aria": "Evolução do patrimônio"
+    "chart_aria": "Evolução do patrimônio",
+    "expenses_heading": "Despesas por categoria",
+    "expenses_total": "Total",
+    "previous_month": "Mês anterior",
+    "next_month": "Próximo mês",
+    "no_category": "Sem categoria",
+    "no_expenses": "Nenhuma despesa neste mês.",
+    "missing_expenses": "Fora do total: {count} despesa(s) recorrente(s) ainda não lançada(s).",
+    "no_expense_tag": "Nenhuma tag marca as despesas ainda.",
+    "choose_expense_tag": "Escolha-a nas Configurações"
   },
   "transactions": {
     "page_title": "Lançamentos — Patrimônio",
@@ -247,11 +253,8 @@
     "allocated_at": "Alocado em {period}",
     "total_at": "Total em {period}",
     "projected_evolution": "Evolução projetada",
-    "monthly_detail": "Detalhe mensal",
     "col_period": "Período",
-    "col_delta_month": "Δ mês",
-    "chart_aria": "Projeção do patrimônio",
-    "no_chart_data": "Sem dados para o gráfico."
+    "chart_aria": "Projeção do patrimônio"
   },
   "income_tax": {
     "page_title": "IR — Patrimônio",

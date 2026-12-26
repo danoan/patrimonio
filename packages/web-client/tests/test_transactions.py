@@ -672,7 +672,6 @@ def test_the_page_opens_on_the_current_month(client: TestClient, storage: Storag
     assert re.search(r'btn--small active"[^>]*>Tudo<', page)
     # What the table is loaded again with still means all of them.
     assert 'hx-get="/transactions?view=ledger&amp;date_from=&amp;date_to=&amp;shown=5"' in page
-    assert f'href="{ALL_ENTRIES.replace("&", "&amp;")}"' in client.get("/").text
 
 
 @pytest.mark.integration

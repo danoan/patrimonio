@@ -25,9 +25,7 @@ def _seed_account(storage: Storage, code: str, opening: int = 100_000) -> Accoun
 def test_the_projection_is_at_the_end_of_the_overview(client: TestClient, storage: Storage) -> None:
     _seed_account(storage, "PROJ", opening=500_000)
     page = client.get("/").text
-    assert (
-        page.index('id="kpis"') < page.index("Últimos movimentos") < page.index('id="projection"')
-    )
+    assert page.index('id="kpis"') < page.index('id="expenses"') < page.index('id="projection"')
     assert "próximos 24 meses" in page
     assert page.count('role="img"') == 2  # the chart of the past, and that of the projection
     assert 'href="/projection"' not in page
@@ -38,7 +36,7 @@ def test_months_of_the_projection(client: TestClient, storage: Storage) -> None:
     _seed_account(storage, "PROJ")
     part = client.get("/partials/projection?months=12").text
     assert part.startswith('<section id="projection"')
-    assert part.count("<tr>") == 1 + 12
+    assert part.count('class="chart__point"') == 12
     assert "próximos 12 meses" in client.get("/?months=12").text
 
 

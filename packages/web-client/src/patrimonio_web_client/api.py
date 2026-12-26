@@ -15,6 +15,7 @@ from patrimonio_core.models import (
     AccountValuation,
     AgentInfo,
     ApplyOption,
+    EntrySummary,
     HistoryEntry,
     HistoryPage,
     HouseholdSettings,
@@ -194,8 +195,15 @@ class ApiClient:
     def pending_transactions(self) -> list[Txn]:
         return self._call(list[Txn], "GET", "/transactions/pending")
 
-    def recent_transactions(self, limit: int) -> list[Txn]:
-        return self._call(list[Txn], "GET", "/transactions/recent", limit=limit)
+    def expenses_by_category(self, start: str, end: str) -> EntrySummary:
+        return self._call(
+            EntrySummary,
+            "GET",
+            "/transactions/summary",
+            date_from=start,
+            date_to=end,
+            group_by="category",
+        )
 
     def search_transactions(self, query: str, exclude_id: int) -> list[Txn]:
         return self._call(list[Txn], "GET", "/transactions/search", q=query, exclude_id=exclude_id)

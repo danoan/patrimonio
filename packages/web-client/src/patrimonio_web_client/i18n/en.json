@@ -101,10 +101,16 @@
     "heading": "Overview",
     "monthly_evolution": "Monthly evolution",
     "history_available_after": "History available once entries are posted",
-    "recent_txns": "Recent entries",
-    "view_all": "View all →",
-    "no_txns_yet": "No entries yet.",
-    "chart_aria": "Wealth evolution"
+    "chart_aria": "Wealth evolution",
+    "expenses_heading": "Expenses by category",
+    "expenses_total": "Total",
+    "previous_month": "Previous month",
+    "next_month": "Next month",
+    "no_category": "No category",
+    "no_expenses": "No expenses in this month.",
+    "missing_expenses": "Not in the total: {count} recurring expense(s) not posted yet.",
+    "no_expense_tag": "No tag marks the expenses yet.",
+    "choose_expense_tag": "Choose it in Settings"
   },
   "transactions": {
     "page_title": "Transactions — Patrimônio",
@@ -247,11 +253,8 @@
     "allocated_at": "Allocated at {period}",
     "total_at": "Total at {period}",
     "projected_evolution": "Projected evolution",
-    "monthly_detail": "Monthly detail",
     "col_period": "Period",
-    "col_delta_month": "Δ month",
-    "chart_aria": "Wealth projection",
-    "no_chart_data": "No data for the chart."
+    "chart_aria": "Wealth projection"
   },
   "income_tax": {
     "page_title": "Tax — Patrimônio",
