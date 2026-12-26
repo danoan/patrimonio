@@ -29,7 +29,7 @@ def _expenses_context(api: ApiClient, month: str | None) -> dict[str, object]:
     summary = api.expenses_by_category(start, end)
     return {
         "expense_tag": summary.expense_tag,
-        "expenses": expenses_by_currency(summary),
+        "expenses": expenses_by_currency(summary, api.category_groups(), api.split(start, end)),
         "missing_expenses": missing_expenses(summary),
         "expenses_month": period,
         "expenses_start": start,

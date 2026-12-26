@@ -10,7 +10,7 @@ from typing import Annotated, ClassVar, Self
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
-from patrimonio_core.models import ACCOUNT_TYPES, CURRENCIES, TIERS
+from patrimonio_core.models import ACCOUNT_TYPES, CATEGORY_GROUPS, CURRENCIES, TIERS
 
 
 def _one_of(name: str, allowed: tuple[str, ...]) -> AfterValidator:
@@ -318,6 +318,11 @@ def _single_tag(value: str | None) -> str | None:
 
 class FixedExpenseTagInput(_Input):
     tag: Annotated[str | None, AfterValidator(_single_tag)] = None
+
+
+class CategoryGroupInput(_Input):
+    category: RequiredText
+    group: Annotated[str, _one_of("group", CATEGORY_GROUPS)]
 
 
 class AgentCreate(_Input):

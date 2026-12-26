@@ -110,7 +110,11 @@
     "no_expenses": "No expenses in this month.",
     "missing_expenses": "Not in the total: {count} recurring expense(s) not posted yet.",
     "no_expense_tag": "No tag marks the expenses yet.",
-    "choose_expense_tag": "Choose it in Settings"
+    "choose_expense_tag": "Choose it in Settings",
+    "pie_aria": "Expenses by group of categories",
+    "choose_groups": "Choose the groups",
+    "personal_money": "of which personal",
+    "pie_total": "Total with personal"
   },
   "transactions": {
     "page_title": "Transactions — Patrimônio",
@@ -306,7 +310,8 @@
     "no_tag_selected": "None",
     "people_section": "People",
     "withholding_rate_label": "PAS rate (%)",
-    "add_person_button": "Add person"
+    "add_person_button": "Add person",
+    "tab_categories": "Categories"
   },
   "payslip": {
     "section": "Payslips",
@@ -581,7 +586,8 @@
       "agents": "agent",
       "tax_brackets": "income tax brackets",
       "expected_yields": "expected yield",
-      "settings": "setting"
+      "settings": "setting",
+      "category_groups": "group of category"
     },
     "field": {
       "account_id": "Account",
@@ -642,7 +648,16 @@
       "txn_id": "Entry",
       "upper_cents": "Up to",
       "value": "Value",
-      "withholding_rate": "PAS rate"
+      "withholding_rate": "PAS rate",
+      "group": "Group"
     }
+  },
+  "category_group": {
+    "heading": "Group",
+    "description": "Every category belongs to one of three groups, which the overview compares. It is in Expenses until you choose another one. What the split leaves to each person counts as Leisure.",
+    "savings": "Savings",
+    "expenses": "Expenses",
+    "leisure": "Leisure",
+    "none": "No categories yet."
   }
 }

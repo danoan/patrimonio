@@ -101,6 +101,7 @@ def test_every_repository_round_trips(connector: Connector) -> None:
             models.ExpectedYield(account_id=account.id, annual_rate=0.031)
         )
         setting = s.settings.save(models.Setting(key="k", value="v"))
+        group = s.category_groups.save(models.CategoryGroup(category="Travel", group="leisure"))
         snapshot = s.networth_snapshots.save(
             models.NetworthSnapshot(period="2024-01", tier="immediate", total_cents=-5)
         )
@@ -124,6 +125,7 @@ def test_every_repository_round_trips(connector: Connector) -> None:
         assert s.tax_brackets.get(bracket.id) == bracket
         assert s.expected_yields.get(account.id) == expected
         assert s.settings.get("k") == setting
+        assert s.category_groups.get("Travel") == group
         assert s.networth_snapshots.get(("2024-01", "immediate")) == snapshot
         assert s.valuations.get((account.id, "2024-01")) == valuation
 

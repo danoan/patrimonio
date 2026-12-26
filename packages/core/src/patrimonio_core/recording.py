@@ -75,6 +75,7 @@ RECORDED: Mapping[str, Entity] = {
     "tax_brackets": Entity(models.TaxBracket),
     "expected_yields": Entity(models.ExpectedYield, ("account_id",), {"account_id": "accounts"}),
     "settings": Entity(models.Setting, ("key",)),
+    "category_groups": Entity(models.CategoryGroup, ("category",)),
 }
 # The totals are computed, not decided by anyone. The other two are the history.
 NOT_RECORDED = ("networth_snapshots", "changes", "changed_rows")
@@ -150,6 +151,7 @@ class RecordingStorage:
         self.tax_brackets = self._recorded("tax_brackets", storage.tax_brackets)
         self.expected_yields = self._recorded("expected_yields", storage.expected_yields)
         self.settings = self._recorded("settings", storage.settings)
+        self.category_groups = self._recorded("category_groups", storage.category_groups)
         self.networth_snapshots = storage.networth_snapshots
         self.changes = storage.changes
         self.changed_rows = storage.changed_rows

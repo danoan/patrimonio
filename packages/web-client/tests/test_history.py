@@ -91,6 +91,7 @@ _ROWS: dict[str, tuple[dict[str, Any], str]] = {
     "tax_brackets": ({"lower_cents": 0, "upper_cents": 5, "rate": 0.1}, ""),
     "expected_yields": ({"account_id": 1, "annual_rate": 0.03}, "CC"),
     "settings": ({"key": "pfu", "value": "0.31"}, "PFU"),
+    "category_groups": ({"category": "Travel", "group": "leisure"}, "Travel"),
 }
 
 

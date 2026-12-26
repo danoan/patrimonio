@@ -250,6 +250,7 @@ def test_settings_are_divided_into_tabs(client: TestClient) -> None:
         "taxes",
         "split",
         "taxes",
+        "categories",
         "household",
         "agents",
         "history",
@@ -258,6 +259,7 @@ def test_settings_are_divided_into_tabs(client: TestClient) -> None:
         'name="pfu"',
         'name="tag"',
         'id="tax-brackets"',
+        'id="category-groups"',
         'id="salaries"',
         'id="agents"',
         'id="history"',
@@ -473,3 +475,11 @@ def test_the_columns_of_people_are_explained(client: TestClient) -> None:
         "PAS",
         "Net Salary",
     ]
+
+
+@pytest.mark.integration
+def test_browsers_check_if_the_styles_have_changed(client: TestClient) -> None:
+    first = client.get("/static/css/tokens.css")
+    assert first.headers["Cache-Control"] == "no-cache"
+    again = client.get("/static/css/tokens.css", headers={"If-None-Match": first.headers["ETag"]})
+    assert again.status_code == 304

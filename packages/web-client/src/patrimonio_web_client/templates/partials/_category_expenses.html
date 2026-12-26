@@ -14,6 +14,39 @@
   {% for found in expenses %}
   {% set money = "usd" if found.currency == "USD" else "eur" %}
   <p class="bars-total">{{ t('overview.expenses_total') }} <strong>{{ found.total_cents | usd if money == "usd" else found.total_cents | eur }}</strong></p>
+  <div class="expenses-charts">
+  <div class="pie">
+    <svg viewBox="-1.02 -1.02 2.04 2.04" role="img" aria-label="{{ t('overview.pie_aria') }}">
+      {% for slice in found.slices if slice.path %}
+      <path class="group-{{ slice.group }}" d="{{ slice.path }}"><title>{{ t('category_group.' ~ slice.group) }}: {{ slice.cents | usd if money == "usd" else slice.cents | eur }} ({{ slice.share | pct(0) }})</title></path>
+      {% endfor %}
+    </svg>
+    <ul class="pie__legend">
+      {% for slice in found.slices %}
+      <li>
+        <span class="pie__key group-{{ slice.group }}"></span>
+        <span>{{ t('category_group.' ~ slice.group) }}</span>
+        <span class="pie__amount">{{ slice.cents | usd if money == "usd" else slice.cents | eur }}</span>
+        <span class="pie__share">{{ slice.share | pct(0) }}</span>
+      </li>
+      {% if slice.group == "leisure" and found.personal_cents %}
+      <li class="pie__detail">
+        <span></span>
+        <a href="/division?start={{ expenses_start }}&amp;end={{ expenses_end }}">{{ t('overview.personal_money') }}</a>
+        <span class="pie__part">{{ found.personal_cents | eur }}</span>
+      </li>
+      {% endif %}
+      {% endfor %}
+      {% if found.personal_cents %}
+      <li>
+        <span></span>
+        <span>{{ t('overview.pie_total') }}</span>
+        <strong class="pie__part">{{ found.pie_total_cents | eur }}</strong>
+      </li>
+      {% endif %}
+    </ul>
+    <a class="pie__settings" href="/settings#categories">{{ t('overview.choose_groups') }}</a>
+  </div>
   <ul class="bars">
     {% for bar in found.bars %}
     <li>
@@ -30,6 +63,7 @@
     </li>
     {% endfor %}
   </ul>
+  </div>
   {% else %}
   <p class="chart-note">{{ t('overview.no_expenses') }}</p>
   {% endfor %}

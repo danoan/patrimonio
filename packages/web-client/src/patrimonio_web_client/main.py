@@ -1,9 +1,10 @@
 import logging
 from pathlib import Path
+from typing import Any
 
 import httpx2
 from fastapi import FastAPI, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
@@ -30,6 +31,16 @@ from patrimonio_web_client.routers import (
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
 logging.getLogger("httpx2").setLevel(logging.WARNING)  # one line per API call otherwise
 logger = logging.getLogger(__name__)
+
+
+class _StaticFiles(StaticFiles):
+    """Browsers ask each time if a file has changed. On their own, they would mix old styles with
+    new pages for some time after an update."""
+
+    def file_response(self, *args: Any, **kwargs: Any) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 def _message(request: Request, key: str) -> str:
@@ -78,7 +89,7 @@ def create_app(http: httpx2.Client | None = None) -> FastAPI:
     app.add_exception_handler(httpx2.TransportError, _api_unreachable)
 
     static_path = Path(__file__).parent / "static"
-    app.mount("/static", StaticFiles(directory=static_path), name="static")
+    app.mount("/static", _StaticFiles(directory=static_path), name="static")
     for module in (
         overview,
         transactions,

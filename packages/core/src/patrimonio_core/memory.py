@@ -10,6 +10,7 @@ from patrimonio_core.models import (
     Account,
     AccountValuation,
     Agent,
+    CategoryGroup,
     Change,
     ChangedRow,
     ExpectedYield,
@@ -262,6 +263,7 @@ class InMemoryStorage:
         self.tax_brackets = MemoryRepository[TaxBracket, int](lambda e: e.id)
         self.expected_yields = MemoryRepository[ExpectedYield, int](lambda e: e.account_id)
         self.settings = MemoryRepository[Setting, str](lambda e: e.key)
+        self.category_groups = MemoryRepository[CategoryGroup, str](lambda e: e.category)
         self.networth_snapshots = MemoryRepository[NetworthSnapshot, tuple[str, str]](
             lambda e: (e.period, e.tier)
         )

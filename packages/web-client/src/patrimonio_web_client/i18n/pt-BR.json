@@ -110,7 +110,11 @@
     "no_expenses": "Nenhuma despesa neste mês.",
     "missing_expenses": "Fora do total: {count} despesa(s) recorrente(s) ainda não lançada(s).",
     "no_expense_tag": "Nenhuma tag marca as despesas ainda.",
-    "choose_expense_tag": "Escolha-a nas Configurações"
+    "choose_expense_tag": "Escolha-a nas Configurações",
+    "pie_aria": "Despesas por grupo de categorias",
+    "choose_groups": "Escolher os grupos",
+    "personal_money": "sendo pessoal",
+    "pie_total": "Total com pessoal"
   },
   "transactions": {
     "page_title": "Lançamentos — Patrimônio",
@@ -306,7 +310,8 @@
     "no_tag_selected": "Nenhuma",
     "people_section": "Pessoas",
     "withholding_rate_label": "Taxa de retenção (%)",
-    "add_person_button": "Adicionar pessoa"
+    "add_person_button": "Adicionar pessoa",
+    "tab_categories": "Categorias"
   },
   "payslip": {
     "section": "Holerites",
@@ -581,7 +586,8 @@
       "agents": "agente",
       "tax_brackets": "faixas do imposto de renda",
       "expected_yields": "rendimento esperado",
-      "settings": "configuração"
+      "settings": "configuração",
+      "category_groups": "grupo da categoria"
     },
     "field": {
       "account_id": "Conta",
@@ -642,7 +648,16 @@
       "txn_id": "Movimento",
       "upper_cents": "Até",
       "value": "Valor",
-      "withholding_rate": "Taxa de IR"
+      "withholding_rate": "Taxa de IR",
+      "group": "Grupo"
     }
+  },
+  "category_group": {
+    "heading": "Grupo",
+    "description": "Cada categoria pertence a um de três grupos, que a visão geral compara. Ela fica em Despesas até você escolher outro. O que a divisão deixa para cada pessoa conta como Lazer.",
+    "savings": "Economias",
+    "expenses": "Despesas",
+    "leisure": "Lazer",
+    "none": "Nenhuma categoria ainda."
   }
 }

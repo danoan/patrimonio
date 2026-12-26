@@ -4,13 +4,14 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from patrimonio_core.models import Account, Txn
+from patrimonio_core.models import Account, Person, Txn
 from patrimonio_core.money import fmt_eur
 from patrimonio_core.periods import current_period, shift_period
 from patrimonio_core.schemas import AccountCreate, FixedExpenseTagInput, RecurringRuleCreate
 from patrimonio_core.services import household, recurring
 from patrimonio_core.services.accounts import create_account
 from patrimonio_core.storage import Storage
+from patrimonio_web_client.charts import pie_slices
 from patrimonio_web_client.dates import valid_month
 
 pytestmark = pytest.mark.integration
@@ -130,3 +131,78 @@ def test_what_is_not_a_month_is_the_current_one(raw: str | None) -> None:
 
 def test_a_month() -> None:
     assert valid_month("2026-2") == "2026-02"
+
+
+def _slices(page: str) -> list[tuple[str, str]]:
+    part = page[page.index('class="pie__legend"') :].split("</ul>")[0]
+    found = re.findall(r'pie__(?:amount|share)">([^<]*)<', part)
+    texts = [text.replace("\u202f", " ").replace("\xa0", " ") for text in found]
+    return list(zip(texts[::2], texts[1::2], strict=True))
+
+
+def test_expenses_by_group(client: TestClient, storage: Storage) -> None:
+    _use_tag(storage)
+    account = _account(storage)
+    for cents, category in ((10_000, "Stash"), (25_000, "Home"), (5_000, None), (10_000, "Trips")):
+        _spend(storage, account, cents, category)
+    assert _slices(client.get("/").text) == [
+        ("0,00 €", "0 %"),
+        ("500,00 €", "100 %"),
+        ("0,00 €", "0 %"),
+    ]
+    for category, group in (("Stash", "savings"), ("Trips", "leisure")):
+        data = {"category": category, "group": group}
+        part = client.post("/settings/category-groups", data=data)
+        assert part.text.startswith('<div id="category-groups"')
+        assert part.text.count(f'<option value="{group}" selected>') == 1
+    page = client.get("/").text
+    assert _slices(page) == [("100,00 €", "20 %"), ("300,00 €", "60 %"), ("100,00 €", "20 %")]
+    assert page.count('<path class="group-') == 3
+    last = client.get(f"/partials/expenses?month={shift_period(THIS_MONTH, -1)}").text
+    assert "pie" not in last
+
+
+def _person(storage: Storage, net_cents: int) -> None:
+    storage.people.save(
+        Person(
+            name="Ana",
+            gross_cents=net_cents,
+            net_before_taxes_cents=net_cents,
+            net_taxable_cents=net_cents,
+            net_taxable_avg_cents=net_cents,
+            withholding_rate=0,
+        )
+    )
+
+
+def test_what_the_split_leaves_is_leisure(client: TestClient, storage: Storage) -> None:
+    _use_tag(storage)
+    _spend(storage, _account(storage), 60_000, "Home")
+    _person(storage, 50_000)
+    assert _slices(client.get("/").text)[2] == ("0,00 €", "0 %")  # the costs are above the income
+    _person(storage, 50_000)
+    page = client.get("/").text
+    assert _slices(page) == [("0,00 €", "0 %"), ("600,00 €", "60 %"), ("400,00 €", "40 %")]
+    parts = re.findall(r'class="pie__part">([^<]*)<', page)
+    assert parts == [fmt_eur(40_000), fmt_eur(100_000)]
+    assert _rows(page) == [("Home", "600,00 €", "100 %")]  # the bars are only what was spent
+
+
+def test_the_groups_are_a_tab_of_the_settings(client: TestClient, storage: Storage) -> None:
+    assert "Nenhuma categoria ainda." in client.get("/settings").text
+    _spend(storage, _account(storage), 100, "Trips", tags=None)
+    page = client.get("/settings").text
+    assert 'data-tab="categories"' in page
+    assert 'aria-label="Trips"' in page
+    refused = client.post("/settings/category-groups", data={"category": "Trips", "group": "other"})
+    assert refused.status_code == 422
+    gone = client.post("/settings/category-groups", data={"category": "Gone", "group": "leisure"})
+    assert gone.status_code == 404
+
+
+def test_the_slices_of_a_pie() -> None:
+    quarter, nothing, rest = pie_slices([1, 0, 3])
+    assert quarter == "M0,0 L0.0000,-1.0000 A1,1 0 0 1 1.0000,-0.0000 Z"
+    assert nothing == ""
+    assert rest.startswith("M0,0 L1.0000,-0.0000 A1,1 0 1 1 ")
+    assert "L" not in pie_slices([5])[0]
