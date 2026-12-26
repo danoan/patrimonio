@@ -1,16 +1,17 @@
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from patrimonio_core.models import Person, PersonNetIncome, PersonSplit, Split
-from patrimonio_core.periods import period_bounds
+from patrimonio_core.models import Payslip, Person, PersonNetIncome, PersonSplit, Split
+from patrimonio_core.periods import current_period, period_bounds, shift_period
 from patrimonio_core.storage import Storage
 from patrimonio_core.tags import split_tags
 
 FIXED_EXPENSE_TAG_KEY = "fixed_expense_tag"
 
 
-def withholding_cents(person: Person) -> int:
-    return int(Decimal(person.net_taxable_cents) * Decimal(str(person.withholding_rate)))
+def withholding_cents(earned: Person | Payslip) -> int:
+    return int(Decimal(earned.net_taxable_cents) * Decimal(str(earned.withholding_rate)))
 
 
 def person_net_incomes(storage: Storage) -> list[PersonNetIncome]:
@@ -56,6 +57,45 @@ def _fixed_costs_cents(storage: Storage, start: date, end: date) -> int:
     return sum(txn.amount_cents for txn in txns if tag in split_tags(txn.tags))
 
 
+def _month_number(period: str) -> int:
+    year, month = period.split("-")
+    return int(year) * 12 + int(month)
+
+
+@dataclass(frozen=True)
+class _Income:
+    gross_cents: int
+    net_before_taxes_cents: int
+    withholding_cents: int
+    withholding_rate: float
+    estimated_months: int
+
+    @property
+    def net_cents(self) -> int:
+        return self.net_before_taxes_cents - self.withholding_cents
+
+
+def _income(person: Person, payslips: list[Payslip], start: date, end: date) -> _Income:
+    """What they earned in the months of these dates. For one without a payslip, the closest one
+    is used or, if there is none at all, the amounts of the person."""
+    by_month = {_month_number(p.period): p for p in payslips if p.person_id == person.id}
+    months = range(start.year * 12 + start.month, end.year * 12 + end.month + 1)
+    earned: list[Person | Payslip] = []
+    for month in months:
+        closest = min(by_month, key=lambda m: (abs(m - month), m), default=None)
+        earned.append(person if closest is None else by_month[closest])
+    withheld = sum(withholding_cents(e) for e in earned)
+    taxable = sum(e.net_taxable_cents for e in earned)
+    rates = {e.withholding_rate for e in earned}
+    return _Income(
+        gross_cents=sum(e.gross_cents for e in earned),
+        net_before_taxes_cents=sum(e.net_before_taxes_cents for e in earned),
+        withholding_cents=withheld,
+        withholding_rate=rates.pop() if len(rates) == 1 else withheld / (taxable or 1),
+        estimated_months=sum(month not in by_month for month in months),
+    )
+
+
 def compute_split(
     storage: Storage, start_date: date | None = None, end_date: date | None = None
 ) -> Split:
@@ -64,7 +104,8 @@ def compute_split(
     the fixed costs posted between start_date and end_date, inclusive
     (postings tagged with the fixed-expense tag configured on the Settings
     page; 0 if no tag is configured). Both default to the current month's
-    first/last day. What's left over is their inferred personal spending money.
+    first/last day. The income is that of all the months of these dates. What's left
+    over is their inferred personal spending money.
     """
     default_start, default_end = month_range()
     start = start_date or default_start
@@ -72,8 +113,8 @@ def compute_split(
     if start > end:
         start, end = end, start
 
-    net_incomes = person_net_incomes(storage)
-    if not net_incomes:
+    people = sorted(storage.people.all(), key=lambda p: p.id)
+    if not people:
         return Split(
             people=[],
             total_net_income_cents=0,
@@ -83,24 +124,28 @@ def compute_split(
             end_date=end,
         )
 
-    total_net = sum(ni.net_income_cents for ni in net_incomes)
+    payslips = storage.payslips.all()
+    incomes = [(person, _income(person, payslips, start, end)) for person in people]
+    total_net = sum(income.net_cents for _, income in incomes)
     total_fixed = _fixed_costs_cents(storage, start, end)
     contribution_rate = Decimal(total_fixed) / Decimal(total_net) if total_net > 0 else Decimal(0)
 
     result: list[PersonSplit] = []
-    for ni in net_incomes:
-        proportion = (
-            Decimal(ni.net_income_cents) / Decimal(total_net) if total_net > 0 else Decimal(0)
-        )
-        contribution_cents = round(Decimal(ni.net_income_cents) * contribution_rate)
+    for person, income in incomes:
+        proportion = Decimal(income.net_cents) / Decimal(total_net) if total_net > 0 else Decimal(0)
+        contribution_cents = round(Decimal(income.net_cents) * contribution_rate)
         result.append(
             PersonSplit(
-                person=ni.person,
-                withholding_cents=ni.withholding_cents,
-                net_income_cents=ni.net_income_cents,
+                person=person,
+                gross_cents=income.gross_cents,
+                net_before_taxes_cents=income.net_before_taxes_cents,
+                withholding_cents=income.withholding_cents,
+                withholding_rate=income.withholding_rate,
+                net_income_cents=income.net_cents,
+                estimated_months=income.estimated_months,
                 proportion=proportion,
                 contribution_cents=contribution_cents,
-                personal_cents=ni.net_income_cents - contribution_cents,
+                personal_cents=income.net_cents - contribution_cents,
             )
         )
 
@@ -112,3 +157,13 @@ def compute_split(
         start_date=start,
         end_date=end,
     )
+
+
+def monthly_splits(storage: Storage, months: int = 12) -> list[Split]:
+    """Those of the last complete months, oldest first, beginning with the first that has fixed
+    costs: before it, all the income would look like personal money."""
+    this_month = current_period()
+    periods = [shift_period(this_month, -ago) for ago in range(months, 0, -1)]
+    splits = [compute_split(storage, *period_bounds(period)) for period in periods]
+    first = next((i for i, split in enumerate(splits) if split.total_fixed_cents), len(splits))
+    return splits[first:]

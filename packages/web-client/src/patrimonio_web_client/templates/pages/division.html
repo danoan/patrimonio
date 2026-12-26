@@ -10,4 +10,18 @@
 
   {% include "partials/_split.html" %}
 </div>
+
+{% if personal_charts %}
+<section id="personal-money" style="margin-top:2rem">
+  <div class="section-header"><h2 class="section-title">{{ t('split.personal_by_month') }}</h2></div>
+  {% for chart in personal_charts %}
+  <div class="chart-wrap">
+    <h3 class="section-title">{{ chart.name }}</h3>
+    {% with chart_points = chart.points, chart_label = t('split.personal_chart_aria', name=chart.name) %}
+    {% include "partials/_evolution_chart.html" %}
+    {% endwith %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
 {% endblock %}

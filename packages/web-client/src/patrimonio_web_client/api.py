@@ -372,6 +372,9 @@ class ApiClient:
     def split(self, start: str | None, end: str | None) -> Split:
         return self._call(Split, "GET", "/split", start=start, end=end)
 
+    def monthly_splits(self) -> list[Split]:
+        return self._call(list[Split], "GET", "/split/months")
+
     def income_tax(self) -> IncomeTaxReport:
         return self._call(IncomeTaxReport, "GET", "/income-tax")
 

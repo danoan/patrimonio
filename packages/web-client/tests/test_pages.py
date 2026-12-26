@@ -6,8 +6,9 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from patrimonio_core.models import Account, Person, RecurringRule, Setting
-from patrimonio_core.periods import current_period, shift_period
+from patrimonio_core.models import Account, Payslip, Person, RecurringRule, Setting, Txn
+from patrimonio_core.money import fmt_eur
+from patrimonio_core.periods import current_period, period_bounds, shift_period
 from patrimonio_core.schemas import AccountCreate, TxnCreate
 from patrimonio_core.services.accounts import create_account
 from patrimonio_core.services.ledger import create_txn
@@ -483,3 +484,41 @@ def test_browsers_check_if_the_styles_have_changed(client: TestClient) -> None:
     assert first.headers["Cache-Control"] == "no-cache"
     again = client.get("/static/css/tokens.css", headers={"If-None-Match": first.headers["ETag"]})
     assert again.status_code == 304
+
+
+@pytest.mark.integration
+def test_personal_money_by_month(client: TestClient, storage: Storage) -> None:
+    storage.settings.save(Setting(key="fixed_expense_tag", value="fixed"))
+    months = [shift_period(current_period(), -ago) for ago in (3, 2, 1)]
+    for name in ("Ana", "Bea"):
+        amounts = {"gross_cents": 1, "net_before_taxes_cents": 100_000, "net_taxable_cents": 0}
+        person = storage.people.save(
+            Person.model_validate(
+                {"name": name, "net_taxable_avg_cents": 0, "withholding_rate": 0, **amounts}
+            )
+        )
+        if name == "Ana":
+            for month in months[1:]:
+                data = {"person_id": person.id, "period": month, "withholding_rate": 0, **amounts}
+                storage.payslips.save(Payslip.model_validate(data))
+
+    assert 'id="personal-money"' not in client.get("/division").text
+    for month in months:
+        storage.txns.save(Txn(date=f"{month}-05", amount_cents=50_000, tags="fixed"))
+    ana, bea = client.get("/division").text.split('id="personal-money"')[1].split("chart-wrap")[1:]
+    values = r'data-period="([^"]+)" data-value="([^"]+)"'
+    each = fmt_eur(75_000)
+    assert re.findall(values, ana) == [
+        (f"{months[0]} (estimativa)", each),
+        (months[1], each),
+        (months[2], each),
+    ]
+    assert re.findall(values, bea) == [(f"{month} (estimativa)", each) for month in months]
+
+    # The scale starts at zero, so these are at the top of it.
+    assert set(re.findall(r'data-y="([^"]+)"', ana + bea)) == {"7.5"}
+
+    first, last = (day.isoformat() for day in period_bounds(months[2]))
+    page = client.get("/division", params={"start": first, "end": last}).text
+    assert "Renda estimada: Bea." in page
+    assert "sendo pessoal (estimativa)" in client.get(f"/?month={months[2]}").text

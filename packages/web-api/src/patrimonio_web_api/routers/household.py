@@ -1,6 +1,7 @@
 from datetime import date
+from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from patrimonio_core.models import (
     CategoryGroup,
@@ -48,6 +49,14 @@ def update_person(person_id: int, changes: PersonUpdate, storage: StorageDep) ->
 def get_split(storage: StorageDep, start: date | None = None, end: date | None = None) -> Split:
     """How the couple shares fixed costs over a date range (default: the current month)."""
     return division.compute_split(storage, start, end)
+
+
+@router.get("/split/months")
+def list_monthly_splits(
+    storage: StorageDep, months: Annotated[int, Query(ge=1, le=120)] = 12
+) -> list[Split]:
+    """The split of each of the last complete months, since the first one with fixed costs."""
+    return division.monthly_splits(storage, months)
 
 
 @router.get("/income-tax")

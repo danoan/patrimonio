@@ -298,12 +298,14 @@ def test_split(agent: Agent, storage: InMemoryStorage) -> None:
         {
             "name": "Ana",
             "net_income": "2000.00",
+            "income_is_estimate": True,
             "contribution": "40.00",
             "personal_money": "1960.00",
         },
         {
             "name": "Bruno",
             "net_income": "3000.00",
+            "income_is_estimate": True,
             "contribution": "60.00",
             "personal_money": "2940.00",
         },

@@ -243,7 +243,12 @@
     "col_contribution": "Contribuição",
     "col_personal": "Pessoal",
     "col_proportion": "Proporção",
-    "fixed_costs_period": "Despesas fixas (intervalo)"
+    "fixed_costs_period": "Despesas fixas (intervalo)",
+    "estimate": "estimativa",
+    "estimated_income": "Renda estimada: {names}. Sem o holerite do mês, vale o salário conhecido mais próximo.",
+    "add_payslips": "Adicionar holerites",
+    "personal_by_month": "Dinheiro pessoal por mês",
+    "personal_chart_aria": "Dinheiro pessoal de {name} por mês"
   },
   "projection": {
     "heading": "Projeção",
