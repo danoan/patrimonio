@@ -3,8 +3,8 @@ from decimal import Decimal
 
 import pytest
 
-from patrimonio_core.models import Person, RecurringRule, Setting, Txn
-from patrimonio_core.periods import current_period
+from patrimonio_core.models import PayslipAmounts, Person, PersonSplit, RecurringRule, Setting, Txn
+from patrimonio_core.periods import current_period, period_bounds, shift_period
 from patrimonio_core.schemas import AccountCreate, FixedExpenseTagInput, TxnCreate
 from patrimonio_core.services import household
 from patrimonio_core.services.accounts import create_account
@@ -13,8 +13,10 @@ from patrimonio_core.services.division import (
     fixed_expense_tag,
     list_tags,
     month_range,
+    monthly_splits,
 )
 from patrimonio_core.services.ledger import create_txn
+from patrimonio_core.services.payslips import save_payslip
 from patrimonio_core.storage import Storage
 
 
@@ -249,3 +251,79 @@ def test_list_tags_includes_transactions_and_the_fixed_expense_tag(storage: Stor
 def test_the_fixed_expense_tag_is_a_single_one() -> None:
     with pytest.raises(ValueError, match="cannot contain a comma"):
         FixedExpenseTagInput(tag="home, fixed")
+
+
+def _payslip(storage: Storage, person: Person, period: str, net: int, rate: float = 0) -> None:
+    amounts = PayslipAmounts(
+        gross_cents=net * 2,
+        net_before_taxes_cents=net,
+        net_taxable_cents=net,
+        withholding_rate=rate,
+    )
+    save_payslip(person.id, period, amounts, storage)
+
+
+def _split_of(storage: Storage, first: str, last: str | None = None) -> PersonSplit:
+    [share] = compute_split(
+        storage, period_bounds(first)[0], period_bounds(last or first)[1]
+    ).people
+    return share
+
+
+@pytest.mark.unit
+def test_the_income_is_that_of_the_payslip_of_the_month(storage: Storage) -> None:
+    ana = _add_person(storage, "Ana", gross=1, withholding_rate=0)
+    _payslip(storage, ana, "2025-11", 200_000, rate=0.1)
+    _payslip(storage, ana, "2025-12", 250_000, rate=0.2)
+    november = _split_of(storage, "2025-11")
+    assert (november.gross_cents, november.net_before_taxes_cents) == (400_000, 200_000)
+    assert (november.withholding_rate, november.withholding_cents) == (0.1, 20_000)
+    assert (november.net_income_cents, november.estimated_months) == (180_000, 0)
+    both = _split_of(storage, "2025-11", "2025-12")
+    assert (both.net_income_cents, both.estimated_months) == (180_000 + 200_000, 0)
+    assert both.withholding_rate == pytest.approx(70_000 / 450_000)
+
+
+@pytest.mark.unit
+def test_without_a_payslip_the_closest_one_is_an_estimate(storage: Storage) -> None:
+    ana = _add_person(storage, "Ana", gross=100, withholding_rate=0)
+    assert _split_of(storage, "2025-03").net_income_cents == 100
+    assert _split_of(storage, "2025-03").estimated_months == 1
+    _payslip(storage, ana, "2025-03", 300)
+    _payslip(storage, ana, "2025-07", 700)
+    found = {m: _split_of(storage, f"2025-{m:02d}").net_income_cents for m in (1, 4, 5, 6, 12)}
+    assert found == {1: 300, 4: 300, 5: 300, 6: 700, 12: 700}
+    assert _split_of(storage, "2025-03", "2025-07").estimated_months == 3
+
+
+@pytest.mark.unit
+def test_any_date_that_can_be_typed(storage: Storage) -> None:
+    _add_person(storage, "Ana", gross=1, withholding_rate=0)
+    split = compute_split(storage, date.min, date.max)
+    assert split.people[0].estimated_months == 9999 * 12
+
+
+@pytest.mark.unit
+def test_personal_money_by_month(storage: Storage) -> None:
+    assert monthly_splits(storage) == []
+    ana = _add_person(storage, "Ana", gross=1, withholding_rate=0)
+    _seed_fixed_cost(storage, 1)  # this month, which is not complete
+    assert monthly_splits(storage) == []
+    months = [shift_period(current_period(), -ago) for ago in (3, 2, 1)]
+    _payslip(storage, ana, months[0], 1_000)
+    _payslip(storage, ana, months[2], 3_000)
+    costs = [
+        storage.txns.save(
+            Txn(date=f"{m}-10", from_account=1, amount_cents=400, tags="despesa-fixa")
+        )
+        for m in (months[0], months[2])
+    ]
+
+    def personal() -> list[tuple[str, int]]:
+        splits = monthly_splits(storage)
+        return [(s.start_date.isoformat()[:7], s.people[0].personal_cents) for s in splits]
+
+    assert personal() == [(months[0], 600), (months[1], 1_000), (months[2], 2_600)]
+    storage.txns.save(costs[0].model_copy(update={"amount_cents": 500}))
+    assert personal()[0] == (months[0], 500)
+    assert len(monthly_splits(storage, months=2)) == 1  # the first of the two has no costs

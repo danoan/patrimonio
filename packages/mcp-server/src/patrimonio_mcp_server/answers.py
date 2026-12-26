@@ -213,6 +213,9 @@ class Summary(BaseModel):
 class Share(BaseModel):
     name: str
     net_income: str
+    income_is_estimate: bool = Field(
+        description="There is no payslip of this month: the closest salary known is used"
+    )
     contribution: str
     personal_money: str = Field(description="What is left after contributing")
 

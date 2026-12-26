@@ -243,7 +243,12 @@
     "col_contribution": "Contribution",
     "col_personal": "Personal",
     "col_proportion": "Proportion",
-    "fixed_costs_period": "Fixed costs (range)"
+    "fixed_costs_period": "Fixed costs (range)",
+    "estimate": "estimate",
+    "estimated_income": "Estimated income: {names}. Without a payslip of the month, the closest salary known is used.",
+    "add_payslips": "Add payslips",
+    "personal_by_month": "Personal money by month",
+    "personal_chart_aria": "Personal money of {name} by month"
   },
   "projection": {
     "heading": "Projection",

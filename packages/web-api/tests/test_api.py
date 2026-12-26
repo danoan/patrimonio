@@ -180,6 +180,8 @@ def test_household(api: TestClient) -> None:
     assert api.get("/people").json()[0]["withholding_cents"] == 80_000
     split = api.get("/split?start=2024-01-01&end=2024-01-31").json()
     assert split["people"][0]["proportion"] == "1"
+    assert api.get("/split/months").json() == []
+    assert api.get("/split/months?months=0").status_code == 422
 
     assert len(api.get("/income-tax").json()["brackets"]) == 5
     one = [{"lower_cents": 0, "upper_cents": 100, "rate": 0.5}]

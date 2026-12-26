@@ -466,6 +466,12 @@ class PersonNetIncome(BaseModel):
 
 
 class PersonSplit(PersonNetIncome):
+    """Its amounts are those of the dates of the split, and not the ones `person` has now."""
+
+    gross_cents: int
+    net_before_taxes_cents: int
+    withholding_rate: float
+    estimated_months: int  # how many had no payslip
     proportion: Decimal
     contribution_cents: int
     personal_cents: int

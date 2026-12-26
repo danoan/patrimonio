@@ -1,5 +1,5 @@
 import math
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 
@@ -9,13 +9,22 @@ class ChartPoint:
     value: int
     x_pct: float  # 0–100, for SVG positioning
     y_pct: float  # 0–100, inverted (0 = top in SVG)
+    is_estimate: bool = False
 
 
-def to_chart_points(series: Sequence[tuple[str, int]]) -> list[ChartPoint]:
-    """Convert (period, value) pairs to normalised SVG coordinates."""
+def to_chart_points(
+    series: Sequence[tuple[str, int]],
+    scale: Sequence[int] = (),
+    estimates: Collection[str] = (),
+) -> list[ChartPoint]:
+    """Convert (period, value) pairs to normalised SVG coordinates.
+
+    `scale` has the values of all the charts to be compared with this one, and `estimates` the
+    periods whose value is one.
+    """
     if not series:
         return []
-    values = [value for _, value in series]
+    values = [*scale, *(value for _, value in series)]
     lowest = min(values)
     span = max(values) - lowest or 1
     last = len(series) - 1
@@ -25,6 +34,7 @@ def to_chart_points(series: Sequence[tuple[str, int]]) -> list[ChartPoint]:
             value=value,
             x_pct=i / last * 100 if last else 50.0,
             y_pct=(1 - (value - lowest) / span) * 100,
+            is_estimate=period in estimates,
         )
         for i, (period, value) in enumerate(series)
     ]

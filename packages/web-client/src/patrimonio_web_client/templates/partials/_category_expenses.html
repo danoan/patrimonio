@@ -32,7 +32,7 @@
       {% if slice.group == "leisure" and found.personal_cents %}
       <li class="pie__detail">
         <span></span>
-        <a href="/division?start={{ expenses_start }}&amp;end={{ expenses_end }}">{{ t('overview.personal_money') }}</a>
+        <a href="/division?start={{ expenses_start }}&amp;end={{ expenses_end }}">{{ t('overview.personal_money') }}{% if found.personal_is_estimate %} ({{ t('split.estimate') }}){% endif %}</a>
         <span class="pie__part">{{ found.personal_cents | eur }}</span>
       </li>
       {% endif %}

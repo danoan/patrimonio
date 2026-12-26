@@ -31,6 +31,7 @@ class CurrencyExpenses:
     bars: list[CategoryBar]  # the largest first
     slices: list[GroupSlice]  # one for each group, always in the same order
     personal_cents: int  # in the slice of leisure, but not in the bars nor in their total
+    personal_is_estimate: bool
     pie_total_cents: int
 
 
@@ -87,6 +88,7 @@ def expenses_by_currency(
                 bars=bars,
                 slices=_slices(bars, group_of, personal_cents),
                 personal_cents=personal_cents,
+                personal_is_estimate=any(person.estimated_months for person in split.people),
                 pie_total_cents=total + personal_cents,
             )
         )

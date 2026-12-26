@@ -281,6 +281,7 @@ async def get_split(
             Share(
                 name=share.person.name,
                 net_income=units(share.net_income_cents),
+                income_is_estimate=share.estimated_months > 0,
                 contribution=units(share.contribution_cents),
                 personal_money=units(share.personal_cents),
             )

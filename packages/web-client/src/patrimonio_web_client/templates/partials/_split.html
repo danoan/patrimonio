@@ -42,9 +42,9 @@
       {% for ps in split.people %}
       <tr>
         <td>{{ ps.person.name }}</td>
-        <td class="num">{{ ps.person.gross_cents | eur }}</td>
-        <td class="num">{{ ps.person.net_before_taxes_cents | eur }}</td>
-        <td class="num neg">{{ ps.person.withholding_rate | pct }} ({{ ps.withholding_cents | eur }})</td>
+        <td class="num">{{ ps.gross_cents | eur }}</td>
+        <td class="num">{{ ps.net_before_taxes_cents | eur }}</td>
+        <td class="num neg">{{ ps.withholding_rate | pct }} ({{ ps.withholding_cents | eur }})</td>
         <td class="num pos">{{ ps.net_income_cents | eur }}</td>
         <td class="num neg">{{ ps.contribution_cents | eur }}</td>
         <td class="num pos">{{ ps.personal_cents | eur }}</td>
@@ -54,4 +54,7 @@
     </tbody>
   </table>
 </div>
+{% if estimated %}
+<p class="chart-note">{{ t('split.estimated_income', names=(estimated | join(', '))) }} <a href="/settings#household">{{ t('split.add_payslips') }}</a></p>
+{% endif %}
 {% endif %}

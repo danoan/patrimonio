@@ -610,6 +610,8 @@ input.num-input, input.plain-number {
 .chart__tip strong { color: var(--ink); font-variant-numeric: tabular-nums; }
 .chart-note { font-size: 0.875rem; color: var(--ink-muted); }
 
+#personal-money .chart-wrap .section-title { margin-bottom: 1rem; }
+
 /* ── Expenses by category ────────────────────────── */
 .month-choice { display: flex; align-items: center; gap: 0.75rem; font-size: 0.875rem; }
 .bars-total { font-size: 0.875rem; color: var(--ink-muted); margin-bottom: 0.5rem; }

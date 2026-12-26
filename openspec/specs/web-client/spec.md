@@ -81,7 +81,7 @@ The web client has no login of its own, so when deployed it MUST be behind a pro
 
 ### Requirement: Settings in tabs
 
-The Settings page SHALL be divided into five tabs: taxes, split, household, agents and history. Each one SHALL have its own address.
+The Settings page SHALL be divided into six tabs: taxes, split, categories, household, agents and history. Each one SHALL have its own address.
 
 #### Scenario: Opening the settings
 
@@ -538,6 +538,26 @@ The period of the split SHALL be chosen in the same way as that of the entries: 
 - GIVEN it is March 2026
 - WHEN "Last month" is chosen
 - THEN the fixed costs are those from 2026-02-01 to 2026-02-28
+
+### Requirement: Personal money in the split page
+
+The Split page SHALL have a chart for each person with their personal money in each of the last complete months, all on the same scale from zero, with the values of each point like the charts of the overview. There are no charts until there are two such months.
+
+#### Scenario: Two people
+
+- GIVEN fixed costs in the last three months
+- WHEN the split page is opened
+- THEN each person has a chart with three points
+
+### Requirement: Estimated incomes
+
+The Split page SHALL say whose income is an estimate, with a link to add payslips. The points of the charts, and the personal money in the overview, SHALL also say so.
+
+#### Scenario: The payslip of this month did not arrive
+
+- GIVEN Ana has a payslip of last month and none of this one
+- WHEN the split page is opened
+- THEN it says that the income of Ana is an estimate
 
 ### Requirement: Same names in the split
 
