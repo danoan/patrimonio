@@ -275,11 +275,11 @@ The tools that change data SHALL be declared as such to the agent, and the other
 
 ### Requirement: Uploading a payslip as an agent
 
-An agent SHALL be able to upload the payslip of a person by the path of a PDF in the computer where the MCP server runs. The answer SHALL have the person and the month, and MUST NOT have any amount or rate. If there is already a payslip for that month, it MUST be refused.
+An agent SHALL be able to upload a payslip by the path of a PDF in the computer where the MCP server runs, saying whose it is or its month only if the payslip does not. The answer SHALL have the person and the month, and MUST NOT have any amount or rate. If there is already a payslip for that month, it MUST be refused.
 
 #### Scenario: A new payslip
 
-- WHEN an agent uploads `/home/alice/december.pdf` for Alice
+- WHEN an agent uploads `/home/alice/december.pdf`, which is of Alice
 - THEN her salary is updated, and the agent only gets her name and the month
 
 #### Scenario: Already there

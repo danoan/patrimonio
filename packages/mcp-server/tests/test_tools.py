@@ -563,7 +563,7 @@ def test_uploading_a_payslip(
     amounts = PayslipAmounts(
         gross_cents=9, net_before_taxes_cents=7, net_taxable_cents=8, withholding_rate=0.2
     )
-    reading = PayslipReading(amounts=amounts, period="2026-12")
+    reading = PayslipReading(amounts=amounts, period="2026-12", text="Madame Alice SILVA")
     received: list[bytes] = []
 
     def read_pdf(pdf: bytes) -> PayslipReading:
@@ -573,7 +573,7 @@ def test_uploading_a_payslip(
     monkeypatch.setattr(payslips, "read_pdf", read_pdf)
     file = tmp_path / "december.pdf"
     file.write_bytes(b"%PDF-")
-    december = {"person": "alice", "file": str(file)}
+    december = {"file": str(file)}
 
     answer = agent.call("upload_payslip", **december)
 
@@ -591,8 +591,11 @@ def test_uploading_a_payslip(
     reading = PayslipReading(problem=PayslipProblem(reason="missing", fields=["gross_cents"]))
     refused = agent.refused("upload_payslip", **december)
     assert "Not found in the payslip: gross salary. Nothing was changed" in refused
-    reading = PayslipReading(amounts=amounts)
-    assert "ask the user" in agent.refused("upload_payslip", **december)
+    reading = PayslipReading(amounts=amounts, period="2026-10")
+    assert "whose it is: ask the user" in agent.refused("upload_payslip", **december)
+    assert agent.call("upload_payslip", **december, person="alice")["person"] == "Alice"
+    reading = PayslipReading(amounts=amounts, text="Madame Alice SILVA")
+    assert "month clearly: ask the user" in agent.refused("upload_payslip", **december)
 
     received.clear()
     assert "The people are: Alice" in agent.refused("upload_payslip", person="Bob", file=str(file))

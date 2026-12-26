@@ -2,8 +2,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends
 
-from patrimonio_core.models import Payslip, PayslipReading
-from patrimonio_core.schemas import Period
+from patrimonio_core.models import Payslip, PayslipAmounts, PayslipReading
+from patrimonio_core.schemas import PayslipInput, Period
 from patrimonio_core.services import payslips
 from patrimonio_web_api.dependencies import StorageDep
 from patrimonio_web_api.payslip_pdf import read_pdf
@@ -20,21 +20,38 @@ def list_payslips(storage: StorageDep) -> list[Payslip]:
     return payslips.list_payslips(storage)
 
 
-@router.post("/people/{person_id}/payslips")
+@router.post("/payslips")
 def upload_payslip(
-    person_id: int,
     # Before the storage: reading takes seconds, and no transaction has to be open meanwhile.
     reading: Annotated[PayslipReading, Depends(_read)],
     storage: StorageDep,
+    person_id: int | None = None,
     period: Period | None = None,
     refuse_repeated: bool = False,
 ) -> PayslipReading:
     """Read a payslip in PDF and keep its amounts, not the file. If it has a `problem`, nothing is
-    saved. `period` is needed only if the payslip does not say its month clearly.
+    saved. `person_id` and `period` are needed only if the payslip does not say them clearly.
     A payslip of the same month is replaced, unless `refuse_repeated`."""
     return payslips.record_payslip(
-        person_id, reading, storage, period, may_replace=not refuse_repeated
+        reading, storage, person_id, period, may_replace=not refuse_repeated
     )
+
+
+@router.post("/payslips/reading")
+def read_payslip(
+    reading: Annotated[PayslipReading, Depends(_read)], storage: StorageDep
+) -> PayslipReading:
+    """What a payslip in PDF says, for the user to check it. Nothing is saved."""
+    return payslips.identified(reading, storage)
+
+
+@router.put("/people/{person_id}/payslips/{period}")
+def save_payslip(
+    person_id: int, period: Period, data: PayslipInput, storage: StorageDep
+) -> Payslip:
+    """Keep a payslip with these amounts, in place of any other of its month."""
+    amounts = PayslipAmounts.model_validate(data.model_dump())
+    return payslips.save_payslip(person_id, period, amounts, storage)
 
 
 @router.delete("/people/{person_id}/payslips/{period}", status_code=204)

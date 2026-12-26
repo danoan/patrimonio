@@ -151,6 +151,16 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+// A button that opens the window to choose a file, whose form is sent once one is chosen. The one
+// chosen before is forgotten, or choosing it again after an error would not count as a change.
+document.addEventListener("click", (e) => {
+  const button = e.target.closest("[data-choose-file]");
+  if (!button) return;
+  const input = button.form.querySelector("input[type=file]");
+  input.value = "";
+  input.click();
+});
+
 // Modal: open/close via data-modal-open="<dialog id>" / data-modal-close,
 // plus a click on the native ::backdrop (target === the <dialog> itself).
 document.addEventListener("click", (e) => {
@@ -350,6 +360,7 @@ const HTMX_MODAL_CONTAINERS = {
   "resolve-modal-container": "resolve-modal",
   "config-modal-container": "config-modal",
   "notes-modal-container": "notes-modal",
+  "payslip-modal-container": "payslip-modal",
   "apply-modal-container": "apply-modal",
   "delete-rule-modal-container": "delete-rule-modal",
   "new-agent-modal-container": "new-agent-modal",

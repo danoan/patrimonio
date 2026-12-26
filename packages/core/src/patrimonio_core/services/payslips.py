@@ -3,9 +3,10 @@
 from decimal import Decimal
 
 from patrimonio_core.errors import DomainError, NotFoundError
-from patrimonio_core.models import Payslip, PayslipProblem, PayslipReading, Person
+from patrimonio_core.models import Payslip, PayslipAmounts, PayslipProblem, PayslipReading, Person
 from patrimonio_core.money import Money
 from patrimonio_core.periods import shift_period
+from patrimonio_core.services.payslip_reader import find_person
 from patrimonio_core.services.people import require_person
 from patrimonio_core.storage import Storage
 
@@ -43,29 +44,44 @@ def _update_salary(person: Person, storage: Storage) -> None:
     )
 
 
+def identified(reading: PayslipReading, storage: Storage) -> PayslipReading:
+    """With whose it is, if it is certain."""
+    person = find_person(reading.text, storage.people.all())
+    return reading.model_copy(update={"person_id": person.id if person else None})
+
+
+def save_payslip(person_id: int, period: str, amounts: PayslipAmounts, storage: Storage) -> Payslip:
+    """In place of any other payslip of its month."""
+    person = require_person(person_id, storage)
+    payslip = Payslip(person_id=person.id, period=period, **amounts.model_dump())
+    storage.payslips.save(payslip)
+    _update_salary(person, storage)
+    return payslip
+
+
 def record_payslip(
-    person_id: int,
     reading: PayslipReading,
     storage: Storage,
+    person_id: int | None = None,
     period: str | None = None,
     *,
     may_replace: bool = True,
 ) -> PayslipReading:
     """Keep what was read, unless it has a problem, in place of any other payslip of its month.
-    `period` is the month if the user says it, whatever was read."""
-    person = require_person(person_id, storage)
+    `person_id` and `period` are for when the user says them, whatever was read."""
+    person = require_person(person_id, storage) if person_id is not None else None
     if reading.amounts is None:
         return reading
+    person = person or find_person(reading.text, storage.people.all())
+    if person is None:
+        return PayslipReading(problem=PayslipProblem(reason="no_person"))
     period = period or reading.period
     if period is None:
         return PayslipReading(problem=PayslipProblem(reason="no_month"))
-    if not may_replace and storage.payslips.get((person_id, period)):
+    if not may_replace and storage.payslips.get((person.id, period)):
         raise DomainError(f"There is already a payslip of {person.name} for {period}")
-    storage.payslips.save(
-        Payslip(person_id=person_id, period=period, **reading.amounts.model_dump())
-    )
-    _update_salary(person, storage)
-    return reading.model_copy(update={"period": period})
+    save_payslip(person.id, period, reading.amounts, storage)
+    return reading.model_copy(update={"period": period, "person_id": person.id})
 
 
 def delete_payslip(person_id: int, period: str, storage: Storage) -> None:

@@ -150,7 +150,7 @@ class _Example:
                     withholding_rate=rate,
                 )
                 reading = PayslipReading(amounts=amounts, period=month)
-                payslips.record_payslip(added.id, reading, self.storage)
+                payslips.record_payslip(reading, self.storage, added.id)
         household.set_fixed_expense_tag(FixedExpenseTagInput(tag=FIXED), self.storage)
         income_tax.seed_default_brackets(self.storage)
 

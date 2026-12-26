@@ -22,6 +22,12 @@ _PERSON = {
     "net_taxable_avg_cents": 1,
     "withholding_rate": 0.1,
 }
+_PAYSLIP = {
+    "gross_cents": 10,
+    "net_before_taxes_cents": 8,
+    "net_taxable_cents": 9,
+    "withholding_rate": 0.1,
+}
 _USD = {
     "date": "2026-01-05",
     "kind": "vesting",
@@ -63,7 +69,8 @@ _OPERATIONS: list[tuple[str, str, Any]] = [
     ("PATCH", "/usd-events/{event_id}", {"net_usd_cents": 2}),
     ("POST", "/people", _PERSON),
     ("PATCH", "/people/{person_id}", {"name": "Bea"}),
-    ("POST", "/people/{person_id}/payslips", "a PDF, whose reading is replaced below"),
+    ("POST", "/payslips", "a PDF, whose reading is replaced below"),
+    ("PUT", "/people/{person_id}/payslips/{period}", _PAYSLIP),
     ("DELETE", "/people/{person_id}/payslips/{period}", None),
     ("PUT", "/income-tax/brackets", [{"lower_cents": 0, "upper_cents": 5, "rate": 0.1}]),
     ("POST", "/income-tax/brackets/reset", None),
@@ -72,6 +79,7 @@ _OPERATIONS: list[tuple[str, str, Any]] = [
     ("POST", "/accounts/{account_id}/deactivate", None),
 ]
 _NOT_UNDONE = {
+    ("POST", "/payslips/reading"),  # it changes nothing
     ("POST", "/agents"),
     ("POST", "/agents/recognize"),
     ("DELETE", "/agents/{agent_id}"),
@@ -91,7 +99,7 @@ def test_every_operation_can_be_undone_and_redone(
     )
 
     def read_pdf(_: bytes) -> PayslipReading:
-        return PayslipReading(amounts=amounts, period="2026-01")
+        return PayslipReading(amounts=amounts, period="2026-01", text="Madame Bea SILVA")
 
     monkeypatch.setattr(payslips, "read_pdf", read_pdf)
     app = api.app

@@ -6,10 +6,16 @@ is not certain is refused, never guessed: each payroll software has its own layo
 
 import re
 import unicodedata
-from collections.abc import Sequence
 from decimal import Decimal
 
-from patrimonio_core.models import PayslipAmounts, PayslipField, PayslipProblem, PayslipReading
+from patrimonio_core.models import (
+    PayslipAmounts,
+    PayslipField,
+    PayslipProblem,
+    PayslipReading,
+    PayslipValues,
+    Person,
+)
 from patrimonio_core.money import parse_cents
 from patrimonio_core.periods import period_bounds
 
@@ -46,7 +52,12 @@ _NAMED_MONTH = re.compile(
     r"\b(janv|fevr?|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec)[a-z]*\.? (20\d{2})\b"
 )
 _NUMERIC_MONTH = re.compile(r"(?<![\d/.-])(0[1-9]|1[0-2])[/-](20\d{2})\b")
-_PERIOD_LABEL = re.compile(r"\bperiode\b|\bbulletin\b|\bpaie\b")
+_PERIOD_LABEL = re.compile(r"\bperiode\b")
+_TITLE = re.compile(r"\bbulletin\b|(?<!date de )\bpaie\b")
+# Neither days, such as the one of the payment, nor time off say which month it is.
+_NAMED_DAY = re.compile(r"\b\d{1,2}(?:er)? [a-z]+\.? 20\d{2}\b")
+_TITLED = re.compile(r"\b(?:monsieur|madame|mademoiselle|mme|mlle|mr|m\.) ?(?=[a-z])")
+_TIME_OFF = re.compile(r"\bconges?\b|\babsences?\b|\brtt\b")
 
 type _Span = tuple[int, int]
 
@@ -174,47 +185,85 @@ def _named_months(text: str) -> set[str]:
     }
 
 
+def _after(label: re.Pattern[str], lines: list[str]) -> str:
+    return "\n".join(line[m.start() :] for line in lines if (m := label.search(line)))
+
+
 def _period(lines: list[str]) -> str | None:
     """The month, by the clearest of the ways it is written, if they are of a single one."""
-    text = "\n".join(lines)
-    labelled = "\n".join(line[m.start() :] for line in lines if (m := _PERIOD_LABEL.search(line)))
-    numeric = {f"{year}-{month}" for month, year in _NUMERIC_MONTH.findall(labelled)}
-    for found in (_whole_months(text), _named_months(labelled) | numeric, _named_months(text)):
-        if found:
+    lines = [" ".join(line.split()) for line in lines]
+    lines = [line for line in lines if not _TIME_OFF.search(line)]
+    labelled = _after(_PERIOD_LABEL, lines)
+    lines = [_NAMED_DAY.sub("", line) for line in lines]
+    for text in (labelled, _after(_TITLE, lines)):
+        numeric = {f"{year}-{month}" for month, year in _NUMERIC_MONTH.findall(text)}
+        if found := _whole_months(text) | _named_months(text) | numeric:
             return found.pop() if len(found) == 1 else None
+    found = _whole_months("\n".join(lines)) | _named_months("\n".join(lines))
+    return found.pop() if len(found) == 1 else None
+
+
+def _refusal(
+    found: dict[PayslipField, set[int]], withholdings: set[tuple[int, Decimal]] | None
+) -> PayslipProblem | None:
+    if withholdings is None:
+        return PayslipProblem(reason="contradiction", fields=_WITHHOLDING_FIELDS)
+    counts: dict[PayslipField, int] = {f: len(amounts) for f, amounts in found.items()}
+    counts.update(dict.fromkeys(_WITHHOLDING_FIELDS, len(withholdings)))
+    missing: list[PayslipField] = [f for f, count in counts.items() if count == 0]
+    if missing:
+        return PayslipProblem(reason="missing", fields=missing)
+    several: list[PayslipField] = [f for f, count in counts.items() if count > 1]
+    if several:
+        return PayslipProblem(reason="several", fields=several)
     return None
-
-
-def _refused(reason: str, fields: Sequence[str]) -> PayslipReading:
-    return PayslipReading(
-        problem=PayslipProblem.model_validate({"reason": reason, "fields": fields})
-    )
 
 
 def read_payslip(text: str) -> PayslipReading:
     lines = [_plain(line) for line in text.splitlines()]
     withholdings = _withholdings(lines)
-    if withholdings is None:
-        return _refused("contradiction", _WITHHOLDING_FIELDS)
-    found: dict[str, set[int]] = {
+    found: dict[PayslipField, set[int]] = {
         field: _candidates(lines, label) for field, label in _LABELS.items()
     }
-    counts = {field: len(amounts) for field, amounts in found.items()}
-    counts |= dict.fromkeys(_WITHHOLDING_FIELDS, len(withholdings))
-    if missing := [field for field, count in counts.items() if count == 0]:
-        return _refused("missing", missing)
-    if several := [field for field, count in counts.items() if count > 1]:
-        return _refused("several", several)
+    problem = _refusal(found, withholdings)
 
-    taxable, rate = withholdings.pop()
-    gross, net = found["gross_cents"].pop(), found["net_before_taxes_cents"].pop()
-    nets = {"net_before_taxes_cents": net, "net_taxable_cents": taxable}
-    if wrong := [field for field, cents in nets.items() if not gross <= 2 * cents <= 2 * gross]:
-        return _refused("contradiction", wrong)
-    amounts = PayslipAmounts(
-        gross_cents=gross,
-        net_before_taxes_cents=net,
-        net_taxable_cents=taxable,
-        withholding_rate=float(rate / 100),
-    )
-    return PayslipReading(amounts=amounts, period=_period(lines))
+    certain = PayslipValues()
+    if withholdings and len(withholdings) == 1:
+        [(certain.net_taxable_cents, rate)] = withholdings
+        certain.withholding_rate = float(rate / 100)
+    if len(found["gross_cents"]) == 1:
+        [certain.gross_cents] = found["gross_cents"]
+    if len(found["net_before_taxes_cents"]) == 1:
+        [certain.net_before_taxes_cents] = found["net_before_taxes_cents"]
+
+    if gross := certain.gross_cents:
+        nets: dict[PayslipField, int | None] = {
+            "net_before_taxes_cents": certain.net_before_taxes_cents,
+            "net_taxable_cents": certain.net_taxable_cents,
+        }
+        wrong: list[PayslipField] = [
+            f for f, net in nets.items() if net and not gross <= 2 * net <= 2 * gross
+        ]
+        if wrong:  # any of them may be the wrong one, the gross included
+            problem = problem or PayslipProblem(reason="contradiction", fields=wrong)
+            certain = certain.model_copy(update=dict.fromkeys(["gross_cents", *wrong]))
+    reading = PayslipReading(period=_period(lines), text=text)
+    if problem:
+        return reading.model_copy(update={"problem": problem, "certain": certain})
+    amounts = PayslipAmounts.model_validate(certain.model_dump())
+    return reading.model_copy(update={"amounts": amounts})
+
+
+def find_person(text: str, people: list[Person]) -> Person | None:
+    """Who the payslip is of, if a single one of them is named in it. What they are called may be
+    only a part of their full name."""
+    lines = [" ".join(_plain(line).split()) for line in text.splitlines()]
+    # Other names, such as the one of a street, matter only if nobody is called Monsieur or Madame.
+    titled = [line[m.end() :] for line in lines if (m := _TITLED.search(line))]
+    words = [set(re.findall(r"\w+", line)) for line in titled or lines]
+    found: list[Person] = []
+    for person in people:
+        name = set(re.findall(r"\w+", _plain(person.name)))
+        if name and any(name <= line for line in words):
+            found.append(person)
+    return found[0] if len(found) == 1 else None

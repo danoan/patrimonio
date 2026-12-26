@@ -21,6 +21,7 @@ needs_ocr = pytest.mark.skipif(
 )
 
 LINES = [
+    ("Madame Alice SILVA", "12 rue des Lilas"),
     ("Bulletin de paie", "Decembre 2026"),
     ("Salaire brut", "3 900.00"),
     ("Net a payer avant impot sur le revenu", "3 000.00"),
@@ -31,6 +32,14 @@ AMOUNTS = {
     "net_before_taxes_cents": 300000,
     "net_taxable_cents": 320000,
     "withholding_rate": 0.1,
+}
+
+READING = {
+    "amounts": AMOUNTS,
+    "certain": dict.fromkeys(AMOUNTS),
+    "period": "2026-12",
+    "person_id": 1,
+    "problem": None,
 }
 
 
@@ -91,12 +100,14 @@ def alice_fixture(storage: InMemoryStorage) -> Person:
     )
 
 
-def _upload(api: TestClient, content: bytes, period: str = "", person_id: int = 1) -> Response:
+def _upload(
+    api: TestClient, content: bytes, period: str = "", person_id: int | None = None
+) -> Response:
     return api.post(
-        f"/people/{person_id}/payslips",
+        "/payslips",
         content=content,
         headers={"Content-Type": "application/pdf"},
-        params={"period": period} if period else {},
+        params={k: v for k, v in {"period": period, "person_id": person_id}.items() if v},
     )
 
 
@@ -110,7 +121,7 @@ def _problem(api: TestClient, content: bytes) -> dict[str, object]:
 @needs_poppler
 def test_payslip_with_text(api: TestClient, alice: Person) -> None:
     answer = _upload(api, _payslip()).json()
-    assert answer == {"amounts": AMOUNTS, "period": "2026-12", "problem": None}
+    assert answer == READING
 
     person = api.get(f"/people/{alice.id}").json()
     assert person == alice.model_dump() | AMOUNTS | {"net_taxable_avg_cents": 320000}
@@ -123,9 +134,9 @@ def test_payslip_with_text(api: TestClient, alice: Person) -> None:
 
 
 @needs_ocr
-def test_scanned_payslip(api: TestClient, alice: Person) -> None:
-    answer = _upload(api, _scan(_payslip()), person_id=alice.id).json()
-    assert answer == {"amounts": AMOUNTS, "period": "2026-12", "problem": None}
+def test_scanned_payslip(api: TestClient) -> None:
+    answer = _upload(api, _scan(_payslip())).json()
+    assert answer == READING
 
 
 @needs_poppler
@@ -133,6 +144,27 @@ def test_month_and_person_are_checked(api: TestClient, alice: Person) -> None:
     assert _upload(api, _payslip(), "2026-11").json()["period"] == "2026-11"
     assert _upload(api, _payslip(), "2026-13").status_code == 422
     assert _upload(api, _payslip(), person_id=alice.id + 1).status_code == 404
+
+
+@needs_poppler
+def test_reading_and_then_saving(api: TestClient, alice: Person) -> None:
+    pdf = {"Content-Type": "application/pdf"}
+    read = api.post("/payslips/reading", content=_payslip(), headers=pdf)
+    assert read.json() == READING
+    assert api.get("/payslips").json() == []
+    assert api.get("/history").json()["entries"] == []
+
+    path = f"/people/{alice.id}/payslips/2026-12"
+    checked = AMOUNTS | {"gross_cents": 400000}
+    for _ in range(2):  # the second one takes its place
+        assert api.put(path, json=checked).json()["gross_cents"] == 400000
+    assert len(api.get("/payslips").json()) == 1
+    assert api.get(f"/people/{alice.id}").json()["gross_cents"] == 400000
+
+    assert api.put(path, json=AMOUNTS | {"gross_cents": 0}).status_code == 422
+    assert api.put(path, json=AMOUNTS | {"withholding_rate": 1}).status_code == 422
+    assert api.put(path.replace("-12", "-13"), json=AMOUNTS).status_code == 422
+    assert api.put("/people/99/payslips/2026-12", json=AMOUNTS).status_code == 404
 
 
 def test_not_a_pdf(api: TestClient) -> None:

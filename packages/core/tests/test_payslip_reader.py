@@ -2,8 +2,8 @@
 
 import pytest
 
-from patrimonio_core.models import PayslipAmounts
-from patrimonio_core.services.payslip_reader import has_amounts, read_payslip
+from patrimonio_core.models import PayslipAmounts, Person
+from patrimonio_core.services.payslip_reader import find_person, has_amounts, read_payslip
 
 pytestmark = pytest.mark.unit
 
@@ -101,6 +101,16 @@ def test_what_is_an_amount(text: str, expected: bool) -> None:
         ("du 01.02.24 au 29.02.24", "2024-02"),
         ("Bulletin de paie   Décembre 2026\nCongés acquis depuis juin 2026", "2026-12"),
         ("Période : 08/2026", "2026-08"),
+        ("BULLETIN DE SALAIRE\nPériode : Octobre 2026", "2026-10"),
+        ("Période :   Octobre   2026", "2026-10"),
+        # Other dates do not matter next to the period.
+        ("Période : Octobre 2026\nCongés du 01/06/2026 au 30/06/2026", "2026-10"),
+        ("Période : Octobre 2026\nDate de paie : 03 novembre 2026", "2026-10"),
+        ("Période du 1er au 31 octobre 2026\nBulletin de novembre 2026", "2026-10"),
+        # Nor are they taken for it.
+        ("Date de paie : 03 novembre 2026", None),
+        ("Payé le 3 novembre 2026", None),
+        ("Congés du 01/06/2026 au 30/06/2026", None),
         ("AOÛT 2026", "2026-08"),
         ("Févr. 2026", "2026-02"),
         ("Période du 26/11/2026 au 25/12/2026", None),  # which of the two?
@@ -127,3 +137,57 @@ def test_rate(line: str, rate: float) -> None:
     text = f"Salaire brut 7 500,00\nNet à payer avant impôt 5 500,00\n{line}"
     amounts = read_payslip(text).amounts
     assert amounts and (amounts.net_taxable_cents, amounts.withholding_rate) == (6100_50, rate)
+
+
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        ("Monsieur Bruno SILVA COSTA", "Bruno"),
+        ("   Mme  SILVA  Zoé", "Zoé"),
+        ("M. BRUNO SILVA\n12 rue Zoé Costa", "Bruno"),
+        ("SILVA Bruno\n12 rue des Lilas", "Bruno"),
+        ("Madame Ana Maria COSTA", "Ana Costa"),
+        ("Madame Ana SILVA", None),  # not the one called Ana Costa
+        ("Monsieur Brunoy SILVA", None),
+        ("Monsieur Paul SILVA\n12 rue Bruno Costa", None),
+        ("Bruno SILVA\nZoé SILVA", None),
+        ("Madame, Monsieur,\nBruno SILVA", "Bruno"),
+        ("", None),
+    ],
+)
+def test_person(text: str, name: str | None) -> None:
+    people = [
+        Person(
+            id=i,
+            name=called,
+            gross_cents=1,
+            net_before_taxes_cents=1,
+            net_taxable_cents=1,
+            net_taxable_avg_cents=1,
+            withholding_rate=0,
+        )
+        for i, called in enumerate(("Bruno", "Zoé", "Ana Costa"), 1)
+    ]
+    found = find_person(text, people)
+    assert (found.name if found else None) == name
+
+
+def test_what_is_certain_in_spite_of_a_problem() -> None:
+    gross, net = "Salaire brut   3 900,00", "Net à payer avant impôt   3 000,00"
+    pas = "Prélèvement à la source   3 200,00   10,00   320,00"
+
+    reading = read_payslip(f"Période : Octobre 2026\n{gross}\n{pas}")
+    assert reading.amounts is None
+    assert reading.problem and reading.problem.fields == ["net_before_taxes_cents"]
+    assert reading.period == "2026-10"
+    assert (reading.certain.gross_cents, reading.certain.net_before_taxes_cents) == (390000, None)
+    assert (reading.certain.net_taxable_cents, reading.certain.withholding_rate) == (320000, 0.1)
+
+    misread = read_payslip(f"{gross}\n{net}\n{pas.replace('320,00', '820,00')}").certain
+    assert (misread.gross_cents, misread.net_before_taxes_cents) == (390000, 300000)
+    assert (misread.net_taxable_cents, misread.withholding_rate) == (None, None)
+
+    # It may be the gross that is wrong.
+    apart = read_payslip(f"{gross.replace('3 900', '39 000')}\n{net}\n{pas}").certain
+    assert (apart.gross_cents, apart.net_before_taxes_cents, apart.net_taxable_cents) == (None,) * 3
+    assert apart.withholding_rate == 0.1

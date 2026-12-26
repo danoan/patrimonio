@@ -38,6 +38,7 @@ from patrimonio_mcp_server.answers import (
 from patrimonio_mcp_server.api import ApiClient
 from patrimonio_mcp_server.lookup import (
     all_accounts,
+    all_people,
     api_for,
     as_in_use,
     find_account,
@@ -273,6 +274,7 @@ _PROBLEMS = {
     "missing": "Not found in the payslip: {fields}",
     "several": "The payslip has more than one possible value for: {fields}",
     "contradiction": "The values of the payslip do not add up: {fields}",
+    "no_person": "The payslip does not say clearly whose it is: ask the user for it",
     "no_month": "The payslip does not say its month clearly: ask the user for it",
 }
 _FIELDS = {
@@ -296,7 +298,6 @@ def _read_file(file: str) -> bytes:
 
 async def upload_payslip(
     context: Context,
-    person: Annotated[str, Field(description="The name of whose payslip it is: see list_people")],
     file: Annotated[
         str,
         Field(
@@ -304,6 +305,10 @@ async def upload_payslip(
             "Do not open the file: it is private, and only its path is needed."
         ),
     ],
+    person: Annotated[
+        str | None,
+        Field(description="As in list_people; only if the payslip does not name them clearly"),
+    ] = None,
     month: Annotated[
         Month | None, Field(description="YYYY-MM; only if the payslip does not say it clearly")
     ] = None,
@@ -311,12 +316,14 @@ async def upload_payslip(
     """Update the salary and the PAS rate of a person with their French payslip. The answer does
     not have the amounts: the user can check them in the settings of Patrimônio."""
     api = api_for(context)
-    found = await find_person(person, api)
+    people = await all_people(api)
+    chosen = find_person(person, people).id if person else None
     pdf = await asyncio.to_thread(_read_file, file)
     reading = await api.post_pdf(
         models.PayslipReading,
-        f"/people/{found.id}/payslips",
+        "/payslips",
         pdf,
+        person_id=chosen,
         period=month,
         refuse_repeated=True,
     )
@@ -324,4 +331,5 @@ async def upload_payslip(
         problem = reading.problem or models.PayslipProblem(reason="no_month")
         fields = ", ".join(_FIELDS[field] for field in problem.fields)
         raise ToolError(f"{_PROBLEMS[problem.reason].format(fields=fields)}. Nothing was changed")
-    return UploadedPayslip(person=found.name, month=reading.period)
+    name = next(p.name for p in people if p.id == reading.person_id)
+    return UploadedPayslip(person=name, month=reading.period)

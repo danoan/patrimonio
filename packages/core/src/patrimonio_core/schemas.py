@@ -290,6 +290,15 @@ class PersonUpdate(_Update):
     withholding_rate: Annotated[float, Field(allow_inf_nan=False)] | None = None
 
 
+class PayslipInput(_Input):
+    """What a payslip says, once the user has checked it."""
+
+    gross_cents: PositiveCents
+    net_before_taxes_cents: PositiveCents
+    net_taxable_cents: PositiveCents
+    withholding_rate: Annotated[float, Field(ge=0, lt=1)]
+
+
 class BracketInput(_Input):
     lower_cents: int
     upper_cents: int

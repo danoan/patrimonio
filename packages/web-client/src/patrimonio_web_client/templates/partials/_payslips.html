@@ -1,5 +1,4 @@
 {% from "partials/_more_row.html" import more_row with context %}
-{% from "partials/_new_row.html" import new_row_actions, open_row with context %}
 <div id="payslips" class="table-wrap" data-few-rows{% if oob %} hx-swap-oob="true"{% endif %}>
   <table>
     <thead>
@@ -45,17 +44,17 @@
       </tr>
       {% endfor %}
       {{ more_row(8) }}
-      {{ open_row(t('payslip.upload'), 8) }}
-      <tr data-new-row hidden>
-        <td><input form="new-payslip" type="month" name="period" class="editable-input" placeholder="YYYY-MM" aria-label="{{ t('payslip.col_month') }}" title="{{ t('payslip.month_hint') }}"></td>
-        <td>
-          <select form="new-payslip" name="person_id" class="editable-input" aria-label="{{ t('cfg_salaries.col_person') }}" required>
-            {% if names | length != 1 %}<option value=""></option>{% endif %}
-            {% for id, name in names.items() %}<option value="{{ id }}">{{ name }}</option>{% endfor %}
-          </select>
+      <tr>
+        <td colspan="8" class="new-row__open">
+          {# Choosing the file sends it, and what it says is shown to be checked. #}
+          <form hx-post="/settings/payslips" hx-trigger="change" hx-encoding="multipart/form-data" hx-target="#payslip-modal-container" hx-swap="innerHTML" hx-disabled-elt="find button">
+            <button type="button" class="btn btn--ghost" data-choose-file>
+              <span class="when-idle">+ {{ t('payslip.upload') }}</span>
+              <span class="when-loading">{{ t('payslip.reading') }}</span>
+            </button>
+            <input type="file" name="payslip" accept="application/pdf,.pdf" aria-label="{{ t('payslip.file') }}" hidden>
+          </form>
         </td>
-        <td colspan="5"><input form="new-payslip" type="file" name="payslip" accept="application/pdf,.pdf" aria-label="{{ t('payslip.file') }}" title="{{ t('payslip.file') }}" required></td>
-        <td>{{ new_row_actions("new-payslip", "/settings/payslips", "#payslips", "multipart/form-data") }}</td>
       </tr>
     </tbody>
   </table>

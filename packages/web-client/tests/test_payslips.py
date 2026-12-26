@@ -1,9 +1,17 @@
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
 from patrimonio_core.memory import InMemoryStorage
-from patrimonio_core.models import PayslipAmounts, PayslipProblem, PayslipReading, Person
+from patrimonio_core.models import (
+    PayslipAmounts,
+    PayslipProblem,
+    PayslipReading,
+    PayslipValues,
+    Person,
+)
 from patrimonio_core.money import fmt_eur, fmt_pct
 from patrimonio_web_api.routers import payslips
 
@@ -19,6 +27,7 @@ AMOUNTS = PayslipAmounts(
     net_taxable_cents=3200_00,
     withholding_rate=0.123,
 )
+TEXT = "Madame Alice SILVA"
 
 
 @pytest.fixture(name="alice")
@@ -35,12 +44,22 @@ def alice_fixture(storage: InMemoryStorage) -> Person:
     )
 
 
-def _upload(
-    client: TestClient, person: Person, content: bytes = b"%PDF-", period: str = ""
-) -> Response:
+FORM = {
+    "gross_str": "3900,00",
+    "net_before_taxes_str": "3000,00",
+    "net_taxable_str": "3200,00",
+    "withholding_str": "12,3",
+}
+
+
+def _choose(client: TestClient, content: bytes = b"%PDF-") -> Response:
     files = {"payslip": ("december.pdf", content, "application/pdf")}
-    data = {"person_id": str(person.id), "period": period}
-    return client.post("/settings/payslips", data=data, files=files)
+    return client.post("/settings/payslips", files=files)
+
+
+def _include(client: TestClient, person: Person, period: str = "2026-12", **other: str) -> Response:
+    data = FORM | {"person_id": str(person.id), "period": period} | other
+    return client.post("/settings/payslips/include", data=data)
 
 
 def _answer(monkeypatch: pytest.MonkeyPatch, reading: PayslipReading) -> None:
@@ -50,17 +69,56 @@ def _answer(monkeypatch: pytest.MonkeyPatch, reading: PayslipReading) -> None:
     monkeypatch.setattr(payslips, "read_pdf", read_pdf)
 
 
-def test_uploading_and_removing(
+def _values(html: str) -> dict[str, str]:
+    return dict(re.findall(r'<input[^>]* name="(\w+)" value="([^"]*)"', html))
+
+
+def test_what_is_read_is_shown_and_not_saved(
     client: TestClient, storage: InMemoryStorage, alice: Person, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _answer(monkeypatch, PayslipReading(amounts=AMOUNTS, period="2026-12"))
+    client.cookies.set("locale", "en")
+    _answer(monkeypatch, PayslipReading(amounts=AMOUNTS, period="2026-12", text=TEXT))
+
+    response = _choose(client)
+
+    assert response.status_code == 200
+    assert response.headers["X-Rejected"] == "true"  # so that it does not say that it was saved
+    assert _values(response.text) == FORM | {"period": "2026-12", "replaces": ""}
+    assert f'<option value="{alice.id}" selected>Alice' in response.text
+    assert "These are the values" in response.text
+    assert storage.payslips.all() == []
+    assert storage.people.get(alice.id) == alice
+
+
+def test_what_is_not_clear_is_left_empty(
+    client: TestClient, alice: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client.cookies.set("locale", "en")
+    problem = PayslipProblem(reason="missing", fields=["net_before_taxes_cents"])
+    certain = PayslipValues(gross_cents=3900_00)
+    _answer(monkeypatch, PayslipReading(problem=problem, certain=certain, text="Madame Zoé"))
+
+    response = _choose(client)
+
+    assert response.status_code == 200
+    assert _values(response.text) == dict.fromkeys([*FORM, "period", "replaces"], "") | {
+        "gross_str": "3900,00"
+    }
+    assert "selected" not in response.text
+    assert "What is empty was not clear" in response.text
+
+
+def test_including_and_removing(
+    client: TestClient, storage: InMemoryStorage, alice: Person
+) -> None:
     average_edit = f"/settings/people/{alice.id}/field/net_taxable_avg_cents/edit"
     assert average_edit in client.get("/settings").text
 
-    response = _upload(client, alice)
+    response = _include(client, alice)
 
     assert response.status_code == 200
-    assert response.headers["X-Message"] == "payslipRead"
+    assert response.headers["X-Message"] == "payslipIncluded"
+    assert 'id="payslip-modal-container" hx-swap-oob="true"></div>' in response.text
     payslips_table, salaries = response.text.split('id="salaries"')
     assert "2026-12" in payslips_table
     assert fmt_eur(3900_00) in payslips_table
@@ -77,12 +135,33 @@ def test_uploading_and_removing(
     assert average_edit in removed.text
 
 
-def test_history(
+def test_replacing_is_confirmed(
     client: TestClient, storage: InMemoryStorage, alice: Person, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client.cookies.set("locale", "en")
-    _answer(monkeypatch, PayslipReading(amounts=AMOUNTS, period="2026-12"))
-    _upload(client, alice)
+    _include(client, alice)
+    warning = "There is already a payslip of Alice for 2026-12"
+
+    # The month was corrected to one that has a payslip: what was typed is kept.
+    asked = _include(client, alice, gross_str="4000", replaces=f"{alice.id}/2026-11")
+    assert warning in asked.text
+    assert asked.headers["HX-Retarget"] == "#payslip-modal-container"
+    assert asked.headers["X-Rejected"] == "true"
+    values = _values(asked.text)
+    assert (values["gross_str"], values["replaces"]) == ("4000", f"{alice.id}/2026-12")
+    assert [p.gross_cents for p in storage.payslips.all()] == [3900_00]
+
+    _include(client, alice, gross_str="4000", replaces=values["replaces"])
+    assert [p.gross_cents for p in storage.payslips.all()] == [4000_00]
+
+    # It is known from the start if the payslip says the month.
+    _answer(monkeypatch, PayslipReading(amounts=AMOUNTS, period="2026-12", text=TEXT))
+    assert warning in _choose(client).text
+
+
+def test_history(client: TestClient, storage: InMemoryStorage, alice: Person) -> None:
+    client.cookies.set("locale", "en")
+    _include(client, alice)
     assert "Added payslip: Alice · 2026-12" in client.get("/settings/history").text
 
     undone = client.post("/settings/history/1/undo").text
@@ -93,34 +172,17 @@ def test_history(
     assert storage.payslips.all() == []
 
 
-def test_month_of_the_form(
-    client: TestClient, storage: InMemoryStorage, alice: Person, monkeypatch: pytest.MonkeyPatch
+def test_values_that_are_refused(
+    client: TestClient, storage: InMemoryStorage, alice: Person
 ) -> None:
+    assert _include(client, alice, gross_str="a lot").status_code == 422
+    assert _include(client, alice, gross_str="0").status_code == 422
+    assert _include(client, alice, withholding_str="100").status_code == 422
+    assert _include(client, alice, period="2026-13").status_code == 422
+    assert storage.payslips.all() == []
+
+
+def test_not_a_pdf(client: TestClient, alice: Person) -> None:
     client.cookies.set("locale", "en")
-    _answer(monkeypatch, PayslipReading(amounts=AMOUNTS))
-    refused = _upload(client, alice)
-    assert refused.status_code == 422
-    assert "The month of the payslip is not clear" in refused.text
-    assert _upload(client, alice, period="2026-11").status_code == 200
-    assert [p.period for p in storage.payslips.all()] == ["2026-11"]
-
-
-def test_refused_payslip_changes_nothing(
-    client: TestClient, storage: InMemoryStorage, alice: Person, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    client.cookies.set("locale", "en")
-    problem = PayslipProblem(reason="missing", fields=["gross_cents", "withholding_rate"])
-    _answer(monkeypatch, PayslipReading(problem=problem))
-
-    response = _upload(client, alice)
-
-    assert response.status_code == 422
-    assert response.text == ("Nothing was changed. Not found in the payslip: Gross Salary, PAS.")
-    assert storage.people.get(alice.id) == alice
-
-
-def test_not_a_pdf(client: TestClient, storage: InMemoryStorage, alice: Person) -> None:
-    client.cookies.set("locale", "en")
-    response = _upload(client, alice, b"PNG")
+    response = _choose(client, b"PNG")
     assert (response.status_code, response.text) == (422, "This file is not a PDF.")
-    assert storage.people.get(alice.id) == alice

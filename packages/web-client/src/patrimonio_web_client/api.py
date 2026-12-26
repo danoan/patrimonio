@@ -55,6 +55,7 @@ from patrimonio_core.schemas import (
     BracketInput,
     FixedExpenseTagInput,
     InstrumentCreate,
+    PayslipInput,
     PeriodInput,
     PersonCreate,
     PersonUpdate,
@@ -341,16 +342,19 @@ class ApiClient:
     def payslips(self) -> list[Payslip]:
         return self._call(list[Payslip], "GET", "/payslips")
 
-    def upload_payslip(self, person_id: int, pdf: bytes, period: str | None) -> PayslipReading:
-        """It takes seconds if the payslip is scanned."""
+    def read_payslip(self, pdf: bytes) -> PayslipReading:
+        """Nothing is saved. It takes seconds if the payslip is scanned."""
         response = self._http.post(
-            f"/people/{person_id}/payslips",
+            "/payslips/reading",
             content=pdf,
-            params={"period": period} if period else {},
             headers={"Content-Type": "application/pdf"},
             timeout=_OCR_SECONDS,
         )
         return _adapter(PayslipReading).validate_json(_checked(response).content)
+
+    def save_payslip(self, person_id: int, period: str, data: PayslipInput) -> Payslip:
+        path = f"/people/{person_id}/payslips/{quote(period, safe='')}"
+        return self._call(Payslip, "PUT", path, data)
 
     def delete_payslip(self, person_id: int, period: str) -> None:
         self._send("DELETE", f"/people/{person_id}/payslips/{quote(period, safe='')}")

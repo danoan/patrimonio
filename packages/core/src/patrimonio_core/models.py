@@ -175,6 +175,15 @@ class PayslipAmounts(BaseModel):
     withholding_rate: float
 
 
+class PayslipValues(BaseModel):
+    """Those of `PayslipAmounts` that are certain, when not all of them are."""
+
+    gross_cents: int | None = None
+    net_before_taxes_cents: int | None = None
+    net_taxable_cents: int | None = None
+    withholding_rate: float | None = None
+
+
 class PayslipProblem(BaseModel):
     """Why a payslip is refused."""
 
@@ -187,15 +196,19 @@ class PayslipProblem(BaseModel):
         "several",
         "contradiction",
         "no_month",
+        "no_person",
     ]
     fields: list[PayslipField] = []  # the amounts that are the reason, if any
 
 
 class PayslipReading(BaseModel):
-    """Either the amounts or the problem."""
+    """Either the amounts or the problem, with what is certain in spite of it."""
 
     amounts: PayslipAmounts | None = None
+    certain: PayslipValues = PayslipValues()
     period: str | None = None  # 'YYYY-MM', if it is certain
+    person_id: int | None = None  # whose it is, if it is certain
+    text: str = Field(default="", exclude=True, repr=False)  # private: it does not leave the API
     problem: PayslipProblem | None = None
 
 

@@ -41,9 +41,12 @@ def find_account(typed: str, accounts: Iterable[Account]) -> Account:
     raise ToolError(f"There is no single account called '{typed}'. The accounts are: {known}")
 
 
-async def find_person(typed: str, api: ApiClient) -> Person:
+async def all_people(api: ApiClient) -> list[Person]:
+    return [found.person for found in await api.get(list[PersonNetIncome], "/people")]
+
+
+def find_person(typed: str, people: list[Person]) -> Person:
     """By their name, in any case."""
-    people = [found.person for found in await api.get(list[PersonNetIncome], "/people")]
     matching = [p for p in people if p.name.strip().casefold() == typed.strip().casefold()]
     if len(matching) == 1:
         return matching[0]
