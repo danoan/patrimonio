@@ -1,15 +1,17 @@
 # Deploy — Docker + existing Traefik
 
-`docker/docker-compose.yml` runs two containers from one image:
+`docker/docker-compose.yml` runs three containers from one image:
 
 | service | what it is                          | networks            |
 |---------|-------------------------------------|---------------------|
 | `api`   | the web API, with the SQLite file   | internal            |
 | `web`   | the web client                      | internal, Traefik's |
+| `mcp`   | what agents such as Claude talk to  | internal, Traefik's |
 
 Traefik terminates TLS (Let's Encrypt) and enforces HTTP Basic Auth in front of `web`.
 **Neither the API nor the web client has authentication of its own**, so do not publish the
-API's port or attach it to the proxy network.
+API's port or attach it to the proxy network. `mcp` has: it asks for the token of an agent, and is
+served without Basic Auth.
 
 ## One-time setup
 
@@ -93,10 +95,26 @@ The import refuses a database that already has data. To start over, stop the API
 ```bash
 curl -I https://patrimonio.$DOMAIN                       # -> 401, WWW-Authenticate: Basic
 curl -I -u admin:yourpassword https://patrimonio.$DOMAIN  # -> 200, valid TLS cert
+curl -I https://patrimonio.$DOMAIN/mcp                   # -> 401, WWW-Authenticate: Bearer
 ```
 
 If the router never shows up in Traefik, check that the `patrimonio` container is on the same
 network as Traefik (`docker inspect patrimonio | grep -A5 Networks`).
+
+## Agents
+
+The address for agents is `https://patrimonio.<DOMAIN>/mcp`. In Settings → Agents of the deployed
+site, add an agent to get its token, with the command that connects Claude Code.
+
+For Claude on the web, Claude Code included, add a custom connector in the settings of claude.ai:
+
+- URL: `https://patrimonio.<DOMAIN>/mcp`
+- a request header `authorization`, with the value `Bearer <token>`
+
+Claude then connects from the servers of Anthropic, so the address has to be reachable from the
+internet. Whoever has the token can use every tool: revoke the agent in the settings to stop it.
+Agents cannot upload payslips there, as `mcp` does not have the files of your computer: upload them
+in the settings.
 
 ## Command line
 

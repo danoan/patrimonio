@@ -14,9 +14,11 @@ RUN pip install --no-cache-dir \
         /src/packages/connectors \
         /src/packages/web-api \
         /src/packages/web-client \
+        /src/packages/mcp-server \
         /src/packages/cli \
     && rm -rf /src
 
 RUN useradd --create-home --uid 1000 app
 USER app
-WORKDIR /home/app
+# Not the home of that user: it is closed to others, and a container may run as another one.
+WORKDIR /

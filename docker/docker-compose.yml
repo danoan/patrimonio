@@ -32,7 +32,10 @@ services:
     container_name: patrimonio
     command: uvicorn patrimonio_web_client.main:create_app --factory --host 0.0.0.0 --port 80
     environment:
-      - API_URL=http://api:8001
+      # The container name: another service in the network of Traefik may be called "api".
+      - API_URL=http://patrimonio-api:8001
+      # Shown in Settings > Agents.
+      - MCP_URL=https://patrimonio.${DOMAIN}/mcp
       - TZ=Europe/Paris
     depends_on:
       api:
@@ -54,6 +57,38 @@ services:
       - "traefik.http.routers.patrimonio.middlewares=patrimonio-auth"
       - "traefik.http.middlewares.patrimonio-auth.basicauth.users=${BASIC_AUTH_USERS}"
       - "traefik.http.services.patrimonio.loadbalancer.server.port=80"
+
+  # What agents connect to, with the tokens created in the settings.
+  mcp:
+    <<: *app
+    container_name: patrimonio-mcp
+    command: uvicorn patrimonio_mcp_server.main:create_app --factory --host 0.0.0.0 --port 8002 --timeout-graceful-shutdown 2
+    environment:
+      - API_URL=http://patrimonio-api:8001
+      - MCP_URL=https://patrimonio.${DOMAIN}/mcp
+      - TZ=Europe/Paris
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [internal, proxy]
+    healthcheck:
+      # Any answer will do: without a token, it is a 401.
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://localhost:8002/mcp"]
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:-proxy}"
+      # This address of the site only. Its rule is longer than the one of the site, and therefore
+      # comes first. No basic auth: it would take the header that has the token of the agent.
+      - "traefik.http.routers.patrimonio-mcp.rule=Host(`patrimonio.${DOMAIN}`) && Path(`/mcp`)"
+      - "traefik.http.routers.patrimonio-mcp.entrypoints=websecure"
+      - "traefik.http.routers.patrimonio-mcp.tls=true"
+      - "traefik.http.routers.patrimonio-mcp.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.patrimonio-mcp.service=patrimonio-mcp"
+      - "traefik.http.services.patrimonio-mcp.loadbalancer.server.port=8002"
 
 networks:
   internal:
