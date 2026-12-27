@@ -57,6 +57,21 @@ def test_valuations(api: TestClient) -> None:
     assert api.delete(f"{url}/2024-01").status_code == 404
 
 
+def test_entries_by_account(api: TestClient) -> None:
+    a = _create(api, "/accounts", ACCOUNT)["id"]
+    b = _create(api, "/accounts", {**ACCOUNT, "code": "B"})["id"]
+    _txn(api, a, needs_resolution=True)
+    _txn(api, b, from_account=a, amount_cents=234)
+    _txn(api, a, date="2024-02-01")
+    january = "/transactions/by-account?date_from=2024-01-01&date_to=2024-01-31"
+    found = api.get(january).json()
+    assert [(g["account_id"], g["net_cents"], len(g["flows"])) for g in found] == [
+        (a, 1000, 2),
+        (b, 234, 1),
+    ]
+    assert [g["account_id"] for g in api.get(f"{january}&account_id={b}").json()] == [b]
+
+
 def test_transaction_lifecycle(api: TestClient) -> None:
     account_id = _create(api, "/accounts", ACCOUNT)["id"]
     pending = _txn(api, account_id, needs_resolution=True, comment="Refund")

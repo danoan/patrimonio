@@ -125,45 +125,6 @@
 
 {% if oob_banner %}{% include "partials/_pending_banner.html" %}{% endif %}
 <div id="recurring-list">
-  <div data-panel="active">
-    <div data-panel="list">{{ tables_by_kind("active") }}</div>
-
-    <div data-panel="by-account" hidden>
-      {% for group in account_groups %}
-      <details class="account-group">
-        <summary class="account-group__summary">
-          <span class="account-group__name">{{ account_names.get(group.account, t('common.placeholder.external')) }}</span>
-          <span class="account-group__count">{{ t('recurring_list.rule_count', count=group.flows|length) }}</span>
-          <span class="account-group__total num {{ 'pos' if group.total_cents >= 0 else 'neg' }}">{{ group.total_cents | eur }}</span>
-        </summary>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>{{ t('common.table.description') }}</th>
-                <th>{{ t('common.table.category') }}</th>
-                <th class="num">{{ t('common.table.amount') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for flow in group.flows %}
-              <tr>
-                <td>{{ flow.rule.description }}</td>
-                <td>{{ flow.rule.category or "—" }}</td>
-                <td class="num {{ 'pos' if flow.direction == 'in' else 'neg' }}">
-                  {{ '+' if flow.direction == 'in' else '−' }}{{ flow.rule.amount_cents | eur }}
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </details>
-      {% else %}
-      <p style="color:var(--ink-muted);text-align:center;padding:2rem">{{ t('recurring_list.no_active_rules') }}</p>
-      {% endfor %}
-    </div>
-  </div>
-
+  <div data-panel="active">{{ tables_by_kind("active") }}</div>
   <div data-panel="finished" hidden>{{ tables_by_kind("finished") }}</div>
 </div>

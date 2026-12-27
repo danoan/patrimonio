@@ -1,0 +1,40 @@
+{# The entries grouped by account, only to look at them: they are added and changed in the list. #}
+{% macro money(cents, currency) -%}
+{{ cents | usd if currency == "USD" else cents | eur }}
+{%- endmacro %}
+{% for account in account_flows %}
+<details class="account-group">
+  <summary class="account-group__summary">
+    <span class="account-group__name">{{ account_names[account.account_id] }}</span>
+    <span class="account-group__count">{{ t('ledger.entry_count', count=account.flows | length) }}</span>
+    <span class="account-group__flow">{{ t('account_statement.col_in') }} <span class="num">{{ money(account.in_cents, account.currency) }}</span></span>
+    <span class="account-group__flow">{{ t('account_statement.col_out') }} <span class="num">{{ money(account.out_cents, account.currency) }}</span></span>
+    <span class="account-group__total num {{ 'pos' if account.net_cents >= 0 else 'neg' }}" title="{{ t('ledger.net_hint') }}">{{ money(account.net_cents, account.currency) }}</span>
+  </summary>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t('common.table.date') }}</th>
+          <th>{{ t('common.table.description') }}</th>
+          <th>{{ t('common.table.category') }}</th>
+          <th>{{ t('ledger.other_account') }}</th>
+          <th class="num">{{ t('common.table.amount') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for flow in account.flows %}
+        {% set other = flow.txn.from_account if flow.direction == "in" else flow.txn.to_account %}
+        <tr>
+          <td class="nowrap">{{ flow.txn.date }}</td>
+          <td>{{ flow.txn.comment or "—" }}</td>
+          <td>{{ flow.txn.category or "—" }}</td>
+          <td>{{ account_names.get(other, "—") }}</td>
+          <td class="num nowrap {{ 'pos' if flow.direction == 'in' else 'neg' }}">{{ "+" if flow.direction == "in" else "−" }}{{ money(flow.txn.amount_cents, account.currency) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
+{% endfor %}

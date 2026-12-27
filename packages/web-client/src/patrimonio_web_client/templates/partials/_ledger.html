@@ -62,6 +62,12 @@
   </select>
 </td>
 {%- endmacro %}
+{% macro no_entries() -%}
+{{ t('ledger.no_entries_found' if filters.q or filters.category or filters.account else 'ledger.no_entries_in_dates' if chosen_dates else 'overview.no_txns_yet') }}
+{%- endmacro %}
+{% macro group_button(group, label, active) -%}
+<button type="button" class="btn btn--secondary btn--small{{ ' active' if active }}" aria-pressed="{{ 'true' if active else 'false' }}" hx-get="/transactions?{{ {'date_from': start or '', 'date_to': end or ''} | urlencode }}" hx-vals='{"group": "{{ group }}"}' hx-include="#entry-filters" hx-target="#ledger" hx-swap="outerHTML" hx-push-url="true">{{ label }}</button>
+{%- endmacro %}
 <div id="ledger" class="table-wrap">
   {% include "partials/_suggestions.html" %}
   {# Loads the same entries again when recurring rules create or delete entries. #}
@@ -86,12 +92,18 @@
   <div class="section-header"{% if pending_txns %} style="margin-top:1.5rem"{% endif %}>
     <span class="section-title">{{ t('ledger.regular_heading') }}</span>
     {{ date_buttons("/transactions", "date_from", "date_to", "#ledger", all_dates=True, include="#entry-filters") }}
+    <div role="group" aria-label="{{ t('ledger.group_by_label') }}" style="display:flex;align-items:center;gap:0.5rem">
+      <span class="chip-bar__label">{{ t('ledger.group_by_label') }}</span>
+      {{ group_button("", t('ledger.group_by_none'), not by_account) }}
+      {{ group_button("account", t('ledger.group_by_account'), by_account) }}
+    </div>
   </div>
   {# The search is not sent with "change", which comes on leaving it: the row to add an entry may be open. #}
   <form hx-get="/transactions" hx-target="#ledger" hx-swap="outerHTML" hx-replace-url="true" hx-sync="this:replace" hx-trigger="submit, change[target.tagName=='SELECT'], input[target.name=='q'] delay:300ms" style="margin-bottom:0.75rem">
     <input type="hidden" name="date_from" value="{{ start or '' }}">
     <input type="hidden" name="date_to" value="{{ end or '' }}">
     <div id="entry-filters" class="entry-filters">
+      <input type="hidden" name="group" value="{{ 'account' if by_account }}">
       <input id="entry-search" type="search" name="q" value="{{ filters.q }}" placeholder="{{ t('ledger.search_placeholder') }}" aria-label="{{ t('ledger.search_placeholder') }}" autocomplete="off">
       <select name="category" aria-label="{{ t('common.table.category') }}"{% if filters.category %} class="active"{% endif %}>
         <option value="">{{ t('ledger.all_categories') }}</option>
@@ -103,6 +115,12 @@
       </select>
     </div>
   </form>
+  {% if by_account %}
+  {% include "partials/_account_flows.html" %}
+  {% if not account_flows %}
+  <p style="color:var(--ink-muted);text-align:center;padding:2rem">{{ no_entries() }}</p>
+  {% endif %}
+  {% else %}
   <table class="cards">
     {{ txn_thead() }}
     <tbody>
@@ -127,7 +145,7 @@
       {% else %}
       <tr>
         <td colspan="8" style="color:var(--ink-muted);text-align:center;padding:2rem">
-          {{ t('ledger.no_entries_found' if filters.q or filters.category or filters.account else 'ledger.no_entries_in_dates' if chosen_dates else 'overview.no_txns_yet') }}
+          {{ no_entries() }}
         </td>
       </tr>
       {% endfor %}
@@ -136,4 +154,5 @@
       {% endif %}
     </tbody>
   </table>
+  {% endif %}
 </div>

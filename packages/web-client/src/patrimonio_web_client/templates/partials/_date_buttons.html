@@ -1,4 +1,4 @@
-{# Last month, current month, or custom dates typed in a dialog. The target has to contain these
+{# The months of `date_choice()`, or custom dates typed in a dialog. The target has to contain these
    buttons, so that the ones in use are highlighted, and the dialog closed, when it is loaded again.
    Needs `date_choice()` in the context. With `all_dates`, the dates are optional. `include` selects
    other inputs to send along. #}
@@ -6,7 +6,7 @@
 {% macro loads_target() -%}
 hx-target="{{ target }}" hx-select="{{ target }}" hx-swap="outerHTML" hx-push-url="true"{% if include %} hx-include="{{ include }}"{% endif %}
 {%- endmacro %}
-<div style="display:flex;gap:0.5rem">
+<div style="display:flex;flex-wrap:wrap;gap:0.5rem">
   {% for name, (first, last) in months.items() %}
   <button type="button" class="btn btn--secondary btn--small{{ ' active' if chosen_dates == name }}" hx-get="{{ url }}?{{ start_name }}={{ first }}&{{ end_name }}={{ last }}" {{ loads_target() }}>{{ t('dates.' ~ name) }}</button>
   {% endfor %}

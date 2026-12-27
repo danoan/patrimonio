@@ -298,41 +298,8 @@ def test_recurring_page_has_tab_bar(client: TestClient) -> None:
     response = client.get("/recurring")
     assert response.status_code == 200
     assert "data-tab-group" in response.text
-    assert 'data-tab="list"' in response.text
-    assert 'data-tab="by-account"' in response.text
-
-
-@pytest.mark.integration
-def test_recurring_page_shows_grouped_by_account(client: TestClient, storage: Storage) -> None:
-    from patrimonio_core.schemas import RecurringRuleCreate
-    from patrimonio_core.services.recurring import create_rule
-
-    acc = _seed_account(storage, "R11")
-    create_rule(
-        RecurringRuleCreate(
-            kind="fixed",
-            description="Savings",
-            to_account=acc.id,
-            amount_cents=15000,
-        ),
-        storage,
-    )
-    create_rule(
-        RecurringRuleCreate(
-            kind="fixed",
-            description="Extra savings",
-            to_account=acc.id,
-            amount_cents=5000,
-        ),
-        storage,
-    )
-
-    response = client.get("/recurring")
-    assert response.status_code == 200
-    assert 'data-panel="by-account"' in response.text
-    assert "R11" in response.text
-    assert "200,00" in response.text  # 15000 + 5000 cents summed
-    assert "2 regra(s)" in response.text
+    assert 'data-tab="active-fixed"' in response.text
+    assert "by-account" not in response.text  # the entries are grouped instead
 
 
 @pytest.mark.integration

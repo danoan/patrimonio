@@ -365,7 +365,7 @@ input.num-input, input.plain-number {
 .tab-btn:hover { color: var(--ink); }
 .tab-btn.active { color: var(--ink); border-bottom-color: var(--accent); }
 
-/* ── Recurring rules grouped by account ──────────── */
+/* ── Entries grouped by account ──────────────────── */
 .account-group {
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -375,8 +375,9 @@ input.num-input, input.plain-number {
 
 .account-group__summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
+  gap: 0.25rem 1rem;
   padding: 0.75rem 1rem;
   cursor: pointer;
   background: var(--surface);
@@ -384,8 +385,9 @@ input.num-input, input.plain-number {
 }
 .account-group__summary::-webkit-details-marker { display: none; }
 
-.account-group__name { font-weight: 500; flex: 1; }
-.account-group__count { color: var(--ink-muted); font-size: 0.8rem; }
+.account-group__name { font-weight: 500; flex: 1 1 12rem; }
+.account-group__count, .account-group__flow { color: var(--ink-muted); font-size: 0.8rem; }
+.account-group__flow { min-width: 8.5rem; text-align: right; }
 .account-group__total {
   font-family: 'JetBrains Mono', monospace;
   font-variant-numeric: tabular-nums;
@@ -692,6 +694,8 @@ a.bars__row:hover .bars__name { text-decoration: underline; }
   .tab-bar { flex-wrap: wrap; }
   .entry-filters select { flex: 1 1 9rem; min-width: 0; }
   .entry-filters [type="search"] { flex-basis: 100%; }
+  .account-group__flow { min-width: 0; }
+  .account-group__total { min-width: 0; margin-left: auto; }
 }
 
 /* A table of entries becomes a list of cards. */

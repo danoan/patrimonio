@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from patrimonio_core.memory import InMemoryStorage
 from patrimonio_core.models import Account, Maker, Txn
+from patrimonio_core.money import fmt_eur
 from patrimonio_core.periods import current_period, shift_period
 from patrimonio_core.recording import recording
 from patrimonio_core.schemas import AgentCreate, TxnCreate
@@ -64,7 +65,7 @@ def test_get_transactions_page(client: TestClient, storage: Storage) -> None:
     assert '<h1 class="page-title">Lançamentos</h1>' in response.text
     tabs = re.findall(r'data-tab="([\w-]+)"', response.text)
     kinds = [f"{status}-{k}" for status in ("active", "finished") for k in ("fixed", "installment")]
-    groups = [["entries", "recurring"], ["active", "finished"], ["list", "by-account"], kinds]
+    groups = [["entries", "recurring"], ["active", "finished"], kinds]
     groups += [["rule-payment", "rule-schedule", "rule-details"]]
     assert sorted(tabs) == sorted(tab for group in groups for tab in group)
     assert 'href="/recurring"' not in response.text
@@ -535,27 +536,29 @@ def test_entries_of_last_month_this_month_or_custom_dates(
 ) -> None:
     acc = _seed_account(storage, "DATES", opening=0)
     this_month = current_period()
-    last_month = shift_period(this_month, -1)
-    for period in (this_month, last_month, "2020-02"):
+    last_month, next_month = shift_period(this_month, -1), shift_period(this_month, 1)
+    periods = [next_month, this_month, last_month, "2020-02"]
+    for period in periods:
         form = {"date": f"{period}-15", "to_account": acc.id, "amount_str": "1", "comment": period}
         client.post("/transactions", data=form)
 
     def shown(page: str) -> list[str]:
         rows = page.split("<tr data-new-row hidden>")[1]
-        return [p for p in (this_month, last_month, "2020-02") if f">{p}</td>" in rows]
+        return [p for p in periods if f">{p}</td>" in rows]
 
     def chosen(page: str) -> list[str]:
-        return re.findall(r'btn--small active"[^>]*>([^<]+)<', page.split('id="ledger"')[1][:5000])
+        dates = page.split('id="ledger"')[1].split('role="group"')[0]
+        return re.findall(r'btn--small active"[^>]*>([^<]+)<', dates)
 
     page = client.get(ALL_ENTRIES, headers={"HX-Request": "true"}).text
-    assert shown(page) == [this_month, last_month, "2020-02"]
+    assert shown(page) == periods
     assert chosen(page) == ["Tudo"]
-    urls = re.findall(r'hx-get="(/transactions\?date_from=[^"]+)"', page)
-    for url, period, name in zip(
-        urls, (last_month, this_month, "all"), ("Mês passado", "Mês atual", "Tudo"), strict=True
-    ):
+    urls = re.findall(r'hx-get="(/transactions\?date_from=[^"]+)"[^>]*>(?!Nada|Conta)', page)
+    names = ("Mês passado", "Mês atual", "Próximo mês", "Tudo")
+    choices = (last_month, this_month, next_month, "all")
+    for url, period, name in zip(urls, choices, names, strict=True):
         page = client.get(html.unescape(url), headers={"HX-Request": "true"}).text
-        expected = [this_month, last_month, "2020-02"] if period == "all" else [period]
+        expected = periods if period == "all" else [period]
         assert (shown(page), chosen(page)) == (expected, [name])
 
     page = client.get("/transactions", params={"date_from": "", "date_to": "2020-12-31"}).text
@@ -817,3 +820,52 @@ def test_search_finds_a_word_in_a_note(client: TestClient, storage: Storage) -> 
     page = client.get(ALL_ENTRIES + "&q=PLUMBER").text
     assert "Pipes" in page
     assert "Cake" not in page
+
+
+def _groups(page: str) -> dict[str, tuple[int, list[str]]]:
+    """The rows and the amounts (in, out, difference) of each group, by the name of its account."""
+    found: dict[str, tuple[int, list[str]]] = {}
+    for group in page.split('<details class="account-group">')[1:]:
+        summary, table = group.split("</summary>")
+        name = re.search(r'account-group__name">([^<]+)<', summary)
+        assert name
+        amounts = re.findall(r"num[^>]*>([^<]+)<", summary)
+        found[name[1]] = (table.count("<tr>") - 1, amounts)
+    return found
+
+
+@pytest.mark.integration
+def test_entries_grouped_by_account(client: TestClient, storage: Storage) -> None:
+    a, b = _seed_account(storage, "A"), _seed_account(storage, "B")
+    for day in range(1, 31):
+        storage.txns.save(Txn(date=f"2026-01-{day:02d}", amount_cents=100, to_account=a.id))
+    move = Txn(date="2026-01-31", amount_cents=1000, from_account=a.id, to_account=b.id)
+    storage.txns.save(move.model_copy(update={"needs_resolution": True}))
+    storage.txns.save(Txn(date="2026-02-01", amount_cents=700, from_account=b.id, comment="Later"))
+
+    january = "/transactions?date_from=2026-01-01&date_to=2026-01-31&group=account"
+    page = client.get(january).text
+    assert _groups(page) == {
+        "A": (31, [fmt_eur(3000), fmt_eur(1000), fmt_eur(2000)]),
+        "B": (1, [fmt_eur(1000), fmt_eur(0), fmt_eur(1000)]),
+    }
+    assert "Later" not in page
+    assert "data-new-row hidden" not in page.split('id="ledger"')[1].split("</form>")[-1]
+
+    # The other filters apply, and the choice stays with them.
+    page = client.get(f"{january}&account={b.id}").text
+    assert set(_groups(page)) == {"B"}
+    assert '<input type="hidden" name="group" value="account">' in page
+    assert "group=account" in html.unescape(page.split('hx-trigger="entries-changed')[0])
+    assert "Nenhum movimento encontrado." in client.get(f"{january}&q=zzz").text
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("group", ["", "&group=", "&group=other"])
+def test_entries_are_in_a_list_unless_grouped(
+    client: TestClient, storage: Storage, group: str
+) -> None:
+    storage.txns.save(Txn(date="2026-01-01", amount_cents=100, to_account=1, comment="Listed"))
+    page = client.get(ALL_ENTRIES + group).text
+    assert ">Listed</td>" in page
+    assert not _groups(page)

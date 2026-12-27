@@ -49,15 +49,8 @@
 
   {# Outside the list, so that what is chosen here stays when the list is loaded again. #}
   <div data-panel="active">
-    <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-bottom:1.25rem">
-      <div data-panel="list">{{ kind_tabs("active") }}</div>
-      <div data-tab-group style="display:flex;align-items:center;gap:0.5rem;margin-left:auto">
-        <span class="chip-bar__label">{{ t('recurring_list.group_by_label') }}</span>
-        <button type="button" class="btn btn--secondary btn--small active" data-tab="list">{{ t('recurring_list.group_by_none') }}</button>
-        <button type="button" class="btn btn--secondary btn--small" data-tab="by-account">{{ t('recurring_list.group_by_account') }}</button>
-      </div>
-    </div>
-    <div data-panel="list">{{ category_chips("active") }}</div>
+    <div style="margin-bottom:1.25rem">{{ kind_tabs("active") }}</div>
+    {{ category_chips("active") }}
   </div>
   <div data-panel="finished" hidden>
     <div style="margin-bottom:1.25rem">{{ kind_tabs("finished") }}</div>

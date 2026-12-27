@@ -1,12 +1,12 @@
 import pytest
 
 from patrimonio_core.memory import InMemoryStorage
-from patrimonio_core.models import Account, EntryTotals, Person, Txn, TxnFilter
+from patrimonio_core.models import Account, AccountFlows, EntryTotals, Person, Txn, TxnFilter
 from patrimonio_core.periods import current_period, shift_period
 from patrimonio_core.schemas import FixedExpenseTagInput, RecurringRuleCreate
 from patrimonio_core.services import household, recurring
 from patrimonio_core.services.division import compute_split, month_range
-from patrimonio_core.services.summary import summarize, words_in_use
+from patrimonio_core.services.summary import flows_by_account, summarize, words_in_use
 from patrimonio_core.storage import Storage
 
 pytestmark = pytest.mark.unit
@@ -197,3 +197,49 @@ def test_entries_without_accounts(storage: Storage) -> None:
     assert [_figures(t) for t in summary.groups] == [("Home", 1800, 0, 0, 1)]
     assert summary.totals[0].currency == "EUR"
     assert [g.group for g in summarize(storage, None, "account").groups] == [None]
+
+
+def _moved(account: AccountFlows) -> tuple[int, int, int, int, int]:
+    return (
+        account.account_id,
+        account.in_cents,
+        account.out_cents,
+        account.net_cents,
+        len(account.flows),
+    )
+
+
+def test_flows_by_account_have_transfers_in_both(storage: Storage) -> None:
+    _add(storage, 300_000, source=None, target=CC, day="2026-03-01")
+    _add(storage, 100_000, day="2026-03-02")
+    _add(storage, 50_000, target=SAVINGS, day="2026-03-03")
+    _add(storage, 9_900, day="2026-04-01")
+    march = TxnFilter(date_from="2026-03-01", date_to="2026-03-31")
+
+    found = flows_by_account(storage, march)
+    assert [_moved(account) for account in found] == [
+        (CC, 300_000, 150_000, 150_000, 3),
+        (SAVINGS, 50_000, 0, 50_000, 1),
+    ]
+    flows = [(flow.txn.date, flow.direction) for flow in found[0].flows]
+    assert flows == [("2026-03-03", "out"), ("2026-03-02", "out"), ("2026-03-01", "in")]
+
+    only = march.model_copy(update={"account_id": SAVINGS})
+    assert [_moved(account) for account in flows_by_account(storage, only)] == [
+        (SAVINGS, 50_000, 0, 50_000, 1)
+    ]
+
+
+def test_flows_by_account_include_the_entries_to_resolve(storage: Storage) -> None:
+    _add(storage, 20_000, needs_resolution=True)
+    assert [_moved(account) for account in flows_by_account(storage)] == [
+        (CC, 0, 20_000, -20_000, 1)
+    ]
+
+
+def test_flows_by_account_keep_the_currency_and_leave_out_what_has_no_account(
+    storage: Storage,
+) -> None:
+    _add(storage, 100, source=None)
+    _add(storage, 200, source=None, target=DOLLARS)
+    assert [(a.account_id, a.currency) for a in flows_by_account(storage)] == [(DOLLARS, "USD")]

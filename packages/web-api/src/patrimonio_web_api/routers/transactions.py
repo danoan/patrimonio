@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from patrimonio_core.models import (
+    AccountFlows,
     EntrySummary,
     Maker,
     Txn,
@@ -51,6 +52,14 @@ def get_summary(
 ) -> EntrySummary:
     """Totals of the entries that match, those to resolve always included."""
     return summary.summarize(storage, chosen, group_by)
+
+
+@router.get("/by-account")
+def list_flows_by_account(
+    storage: StorageDep, chosen: Annotated[TxnFilter, Depends()]
+) -> list[AccountFlows]:
+    """What the entries that match moved in each account, those to resolve always included."""
+    return summary.flows_by_account(storage, chosen)
 
 
 @router.get("/agents")

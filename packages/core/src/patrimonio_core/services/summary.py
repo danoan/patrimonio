@@ -4,6 +4,8 @@ from collections.abc import Callable, Iterable
 from typing import Literal
 
 from patrimonio_core.models import (
+    AccountFlow,
+    AccountFlows,
     EntrySummary,
     EntryTotals,
     PendingRule,
@@ -88,6 +90,46 @@ def _pending_rules(chosen: TxnFilter, storage: Storage) -> list[PendingRule]:
     ]
 
 
+def _matching(storage: Storage, chosen: TxnFilter | None) -> list[Txn]:
+    """All of them, newest first, those to resolve included."""
+    chosen = (chosen or TxnFilter()).model_copy(update={"pending": "include"})
+    return storage.txns.matching(chosen, 0, storage.txns.count_matching(chosen))
+
+
+def flows_by_account(storage: Storage, chosen: TxnFilter | None = None) -> list[AccountFlows]:
+    """What the entries that match, those to resolve included, moved in each account.
+
+    What moves between two accounts is in both. If an account is chosen, only that one is given:
+    of the others, only what they exchanged with it would be known. The largest net comes first.
+    """
+    accounts = {account.id: account for account in storage.accounts.all()}
+    only = chosen.account_id if chosen else None
+    flows: dict[int, list[AccountFlow]] = {}
+    for txn in _matching(storage, chosen):
+        if txn.to_account is not None:
+            flows.setdefault(txn.to_account, []).append(AccountFlow(txn=txn, direction="in"))
+        if txn.from_account is not None:
+            flows.setdefault(txn.from_account, []).append(AccountFlow(txn=txn, direction="out"))
+
+    found: list[AccountFlows] = []
+    for account_id, moved in flows.items():
+        if only not in (None, account_id):
+            continue
+        into = sum(flow.txn.amount_cents for flow in moved if flow.direction == "in")
+        out = sum(flow.txn.amount_cents for flow in moved if flow.direction == "out")
+        found.append(
+            AccountFlows(
+                account_id=account_id,
+                currency=accounts[account_id].currency,
+                in_cents=into,
+                out_cents=out,
+                net_cents=into - out,
+                flows=moved,
+            )
+        )
+    return sorted(found, key=lambda account: account.net_cents, reverse=True)
+
+
 def summarize(
     storage: Storage, chosen: TxnFilter | None = None, grouping: Grouping | None = None
 ) -> EntrySummary:
@@ -97,7 +139,7 @@ def summarize(
     it, what moves between two accounts of the household is neither spent nor received, and neither
     is what has no account. Currencies are never added to each other; without an account, it is EUR.
     """
-    chosen = (chosen or TxnFilter()).model_copy(update={"pending": "include"})
+    chosen = chosen or TxnFilter()
     expense_tag = fixed_expense_tag(storage)
     accounts = storage.accounts.all()
     currencies = {account.id: account.currency for account in accounts}
@@ -116,7 +158,7 @@ def summarize(
             entries=0,
         )
 
-    for txn in storage.txns.matching(chosen, 0, storage.txns.count_matching(chosen)):
+    for txn in _matching(storage, chosen):
         if expense_tag is not None and expense_tag in split_tags(txn.tags):
             kind = "expenses_cents"
         elif txn.from_account == txn.to_account:  # neither

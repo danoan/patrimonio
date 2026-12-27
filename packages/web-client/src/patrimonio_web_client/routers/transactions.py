@@ -91,6 +91,7 @@ class TxnView:
     q: str | None = None
     category: str | None = None
     account: str | None = None  # blank for all of them
+    group: str | None = None  # "account", or a list if it is anything else
     account_id: int | None = None  # of the statement
 
     @property
@@ -113,7 +114,12 @@ class TxnView:
             return "?" + urlencode({"view": self.view, "account_id": self.account_id})
         # Blank dates mean all of them, while no dates mean the current month.
         dates = {"date_from": self.date_from or "", "date_to": self.date_to or ""}
-        filters = {"q": self.q, "category": self.category, "account": self.account}
+        filters = {
+            "q": self.q,
+            "category": self.category,
+            "account": self.account,
+            "group": self.group,
+        }
         filters = {name: value for name, value in filters.items() if value}
         return "?" + urlencode({"view": self.view, **dates, **filters, "shown": self.shown})
 
@@ -166,9 +172,12 @@ def render_statement(request: Request, api: ApiClient, account_id: int) -> HTMLR
 
 def _ledger_context(api: ApiClient, view: TxnView) -> dict[str, object]:
     accounts = api.accounts(active_only=False)
-    txns, total = api.transactions(view.chosen, view.shown)
+    by_account = view.group == "account"
+    txns, total = ([], 0) if by_account else api.transactions(view.chosen, view.shown)
     next_view = view.with_more() if len(txns) < total else replace(view, shown=FEW_ROWS)
     return {
+        "by_account": by_account,
+        "account_flows": api.flows_by_account(view.chosen) if by_account else [],
         "txns": txns,
         "total": total,
         "few_rows": FEW_ROWS,
@@ -178,7 +187,7 @@ def _ledger_context(api: ApiClient, view: TxnView) -> dict[str, object]:
         **suggestions(api),
         "more_url": f"/transactions{next_view.query_string}",
         "pending_txns": api.pending_transactions(),
-        **date_choice(view.date_from, view.date_to),
+        **date_choice(view.date_from, view.date_to, next_month=True),
         "account_list": [a for a in accounts if a.active],
         "account_names": {a.id: a.name for a in accounts},
         "note_counts": api.note_counts(),

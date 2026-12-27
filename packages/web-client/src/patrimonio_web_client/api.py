@@ -11,6 +11,7 @@ from pydantic import BaseModel, TypeAdapter
 from patrimonio_core.models import (
     Account,
     AccountBalance,
+    AccountFlows,
     AccountStatement,
     AccountValuation,
     AgentInfo,
@@ -190,6 +191,12 @@ class ApiClient:
             if len(txns) >= count or page >= found.total_pages:
                 return txns[:count], found.total
             page += 1
+
+    def flows_by_account(self, chosen: TxnFilter) -> list[AccountFlows]:
+        """What the entries that match moved in each account, those to resolve included."""
+        return self._call(
+            list[AccountFlows], "GET", "/transactions/by-account", **chosen.model_dump()
+        )
 
     def categories(self) -> list[str]:
         return self._call(list[str], "GET", "/transactions/categories")

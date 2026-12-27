@@ -1,7 +1,5 @@
 from patrimonio_core.errors import DomainError, NotFoundError
 from patrimonio_core.models import (
-    AccountNetGroup,
-    AccountRuleFlow,
     ApplyOption,
     RecurringEvent,
     RecurringOverview,
@@ -238,36 +236,6 @@ def rules_by_status(storage: Storage) -> tuple[list[RecurringRule], list[Recurri
     return active, finished
 
 
-def _group_by_account(rules: list[RecurringRule]) -> list[AccountNetGroup]:
-    accounts_seen = {account for r in rules for account in (r.to_account, r.from_account)}
-    result: list[AccountNetGroup] = []
-    for account in accounts_seen:
-        flows: list[AccountRuleFlow] = []
-        net = 0
-        for rule in rules:
-            if rule.to_account == account:
-                flows.append(AccountRuleFlow(rule=rule, direction="in"))
-                net += rule.amount_cents
-            if rule.from_account == account:
-                flows.append(AccountRuleFlow(rule=rule, direction="out"))
-                net -= rule.amount_cents
-        result.append(AccountNetGroup(account=account, total_cents=net, flows=flows))
-    return sorted(result, key=lambda g: g.total_cents, reverse=True)
-
-
-def group_active_rules_by_account(storage: Storage) -> list[AccountNetGroup]:
-    """Group currently-active rules by account, netting inflow against outflow.
-
-    Each account that appears as either a rule's from_account or to_account
-    gets one group; its total is the sum of rules paying into it minus the
-    sum of rules paying out of it (an internal transfer between two of the
-    user's own accounts therefore counts as an outflow for one and an
-    inflow for the other). Rules with no account on a given side (external)
-    are grouped under the None key. Sorted by net total descending.
-    """
-    return _group_by_account(rules_by_status(storage)[0])
-
-
 def overview(period: str, storage: Storage) -> RecurringOverview:
     active, finished = rules_by_status(storage)
     return RecurringOverview(
@@ -282,7 +250,6 @@ def overview(period: str, storage: Storage) -> RecurringOverview:
             for r in active + finished
             if (left := installments_left(r, storage)) is not None
         },
-        account_groups=_group_by_account(active),
     )
 
 

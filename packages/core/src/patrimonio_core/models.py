@@ -355,6 +355,22 @@ class EntrySummary(BaseModel):
     pending_rules: list[PendingRule]  # in those dates, and therefore not in the totals
 
 
+class AccountFlow(BaseModel):
+    txn: Txn
+    direction: Literal["in", "out"]  # of the account it is given for
+
+
+class AccountFlows(BaseModel):
+    """What went through an account."""
+
+    account_id: int
+    currency: str
+    in_cents: int
+    out_cents: int
+    net_cents: int  # in − out
+    flows: list[AccountFlow]
+
+
 class AccountPerformance(BaseModel):
     market_value_cents: int
     net_contributed_cents: int
@@ -394,17 +410,6 @@ class ApplyOption(BaseModel):
     pending_count: int
 
 
-class AccountRuleFlow(BaseModel):
-    rule: RecurringRule
-    direction: str  # 'in' | 'out', relative to the enclosing AccountNetGroup
-
-
-class AccountNetGroup(BaseModel):
-    account: int | None
-    total_cents: int  # net: sum(to_account == account) - sum(from_account == account)
-    flows: list[AccountRuleFlow]
-
-
 class RecurringOverview(BaseModel):
     """Everything needed to display the rules as of one period."""
 
@@ -415,7 +420,6 @@ class RecurringOverview(BaseModel):
     handled: dict[int, str]  # rule_id → "posted" or "skipped", for `period`
     progress: dict[int, tuple[int, int]]  # rule_id → (posted, total installments)
     left: dict[int, int]  # rule_id → installments not posted nor skipped yet
-    account_groups: list[AccountNetGroup]
 
 
 class Position(BaseModel):

@@ -24,7 +24,6 @@ def rules_context(api: ApiClient) -> dict[str, object]:
         "statuses": {rule.id: _status(rule, overview) for rule in active + overview.finished_rules},
         "progress": overview.progress,
         "account_names": {a.id: a.name for a in api.accounts(active_only=False)},
-        "account_groups": overview.account_groups,
         "fixed_expense_tag": api.settings().fixed_expense_tag,
     }
 
