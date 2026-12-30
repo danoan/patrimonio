@@ -1,0 +1,32 @@
+{# What services/projection.py of the core does: change both together. #}
+{% set irregular = projection.irregular %}
+<dialog id="projection-help" class="modal" aria-labelledby="projection-help-title">
+  <div class="modal__panel">
+    <div class="modal__header">
+      <h2 id="projection-help-title" class="modal__title">{{ t('projection.help.title') }}</h2>
+      <button type="button" class="modal__close" data-modal-close aria-label="{{ t('common.close') }}">&times;</button>
+    </div>
+    <div class="modal__body explanation">
+      <p>{{ t('projection.help.start') }}</p>
+      <h3>{{ t('projection.from_rules') }}</h3>
+      <p>{{ t('projection.help.rules') }}</p>
+      <h3>{{ t('projection.from_irregular') }}</h3>
+      <p>{{ t('projection.help.irregular') }}</p>
+      {% if irregular.first_period %}
+      <p><strong>{{ t('projection.help.averages', first=irregular.first_period, last=irregular.last_period, came_in=irregular.monthly_in_cents | eur, went_out=irregular.monthly_out_cents | eur) }}</strong></p>
+      {% else %}
+      <p><strong>{{ t('projection.help.no_months') }}</strong></p>
+      {% endif %}
+      <p>
+        {% if irregular.exceptional_tag %}{{ t('projection.help.tag', tag=irregular.exceptional_tag) }}{% else %}{{ t('projection.help.no_tag') }}{% endif %}
+        <a href="/settings#projection">{{ t('projection.help.choose_tag') }}</a>
+      </p>
+      <h3>{{ t('projection.from_returns') }}</h3>
+      <p>{{ t('projection.help.returns') }}</p>
+      <h3>{{ t('projection.help.range_title') }}</h3>
+      <p>{{ t('projection.help.range') }}</p>
+      <h3>{{ t('projection.help.unknown_title') }}</h3>
+      <p>{{ t('projection.help.unknown') }}</p>
+    </div>
+  </div>
+</dialog>

@@ -7,7 +7,7 @@ from patrimonio_core.models import HistoryEntry
 from patrimonio_web_client.api import ApiClient, ApiDep, ApiRefusedError
 from patrimonio_web_client.forms import LocaleDep
 from patrimonio_web_client.history import details, refusal
-from patrimonio_web_client.household import household_context
+from patrimonio_web_client.household import household_context, settings_context
 from patrimonio_web_client.templates_env import local_time, templates
 
 router = APIRouter(prefix="/settings/history")
@@ -58,9 +58,7 @@ def _changed_settings(undone: HistoryEntry, api: ApiClient) -> dict[str, object]
     if "tax_brackets" in changed:
         context["brackets"] = api.income_tax().brackets
     if "settings" in changed:
-        household = api.settings()
-        context["pfu"] = household.pfu
-        context["fixed_expense_tag"] = household.fixed_expense_tag or ""
+        context |= settings_context(api.settings())
     return context
 
 

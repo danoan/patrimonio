@@ -184,7 +184,11 @@
     "col_contributions": "Contributions",
     "col_gain": "Gain/loss",
     "col_gain_pct": "Gain/loss %",
-    "valuation_chart_aria": "Balance evolution chart"
+    "valuation_chart_aria": "Balance evolution chart",
+    "return_section": "Expected return",
+    "return_label": "Per year (%)",
+    "return_hint": "Only the projection of the overview uses it. Without one, the account does not grow there.",
+    "invalid_return": "The return must be a number between 0 and 100."
   },
   "stocks": {
     "page_title": "Stocks — Patrimônio",
@@ -264,7 +268,33 @@
     "total_at": "Total at {period}",
     "projected_evolution": "Projected evolution",
     "col_period": "Period",
-    "chart_aria": "Wealth projection"
+    "chart_aria": "Wealth projection",
+    "with_range": "{expected} (from {cautious} to {optimistic})",
+    "range": "from {cautious} to {optimistic}",
+    "range_note": "The line is the expected total. The dashed ones are the cautious and the optimistic totals.",
+    "made_of": "What the change is made of",
+    "starting_total": "At the end of this month",
+    "from_rules": "Recurring rules",
+    "from_irregular": "Irregular money",
+    "from_returns": "Returns",
+    "from_recorded": "Already recorded for later months",
+    "help": {
+      "button": "How the projection is computed",
+      "title": "How the projection is computed",
+      "start": "It starts from what is recorded up to the end of this month, and adds what follows, one month at a time. Checking accounts are left out, as in the totals.",
+      "rules": "Each rule counts from its first month to its last one, or until its installments run out. Finished rules do not count, and neither do the months you skipped.",
+      "irregular": "Money that came in or went out without a rule, such as taxes paid from the savings. Each month gets the average of the last 12 complete months, or of fewer if the entries started later.",
+      "averages": "From {first} to {last}: {came_in} in and {went_out} out per month.",
+      "no_months": "There are no past months to average yet.",
+      "tag": "Entries with the tag “{tag}” are exceptional: the average leaves them out.",
+      "no_tag": "All of them count. To leave out exceptional ones, give them a tag and choose it.",
+      "choose_tag": "Choose the tag",
+      "returns": "The yearly return you expect of each account, set in its page, a twelfth each month. An account without one does not grow. If you also record its interest as entries, give them the tag of exceptional entries, or it would count twice.",
+      "range_title": "Cautious and optimistic",
+      "range": "The more your irregular money varied from month to month, the wider the range. It also widens with time, and when there are few past months. Each return counts half as much in the cautious total, and one and a half times in the optimistic one. The result can still be outside of the range.",
+      "unknown_title": "What it does not know",
+      "unknown": "Changes you plan but did not record, such as a rule that will have another account. An account with monthly valuations starts from the latest one, without what was added or withdrawn since. Dollars are added as if they were euros."
+    }
   },
   "income_tax": {
     "page_title": "Tax — Patrimônio",
@@ -317,7 +347,11 @@
     "people_section": "People",
     "withholding_rate_label": "PAS rate (%)",
     "add_person_button": "Add person",
-    "tab_categories": "Categories"
+    "tab_categories": "Categories",
+    "tab_projection": "Projection",
+    "exceptional_tag_section": "Tag of exceptional entries",
+    "exceptional_tag_label": "Entries that the projection leaves out",
+    "exceptional_tag_hint": "The projection repeats the average of the money that moved without a recurring rule. Entries with this tag do not count in it."
   },
   "payslip": {
     "section": "Payslips",
@@ -560,7 +594,8 @@
     },
     "setting": {
       "pfu": "PFU rate",
-      "fixed_expense_tag": "Fixed expenses tag"
+      "fixed_expense_tag": "Fixed expenses tag",
+      "exceptional_tag": "Tag of exceptional entries"
     },
     "verb": {
       "added": "Added {what}",

@@ -7,7 +7,12 @@ from fastapi.responses import HTMLResponse
 from patrimonio_core.models import ACCOUNT_TYPES, CURRENCIES, TIERS, Account
 from patrimonio_core.money import cents_to_input, fmt_eur
 from patrimonio_core.periods import current_period
-from patrimonio_core.schemas import AccountCreate, AccountUpdate, AccountValuationCreate
+from patrimonio_core.schemas import (
+    AccountCreate,
+    AccountUpdate,
+    AccountValuationCreate,
+    ExpectedYieldInput,
+)
 from patrimonio_web_client.api import ApiClient, ApiDep, ApiNotFoundError, ApiRefusedError
 from patrimonio_web_client.charts import to_chart_points
 from patrimonio_web_client.forms import (
@@ -19,6 +24,7 @@ from patrimonio_web_client.forms import (
     LocaleDep,
     cents,
     parse_change,
+    percent,
     rejected,
 )
 from patrimonio_web_client.i18n import translate
@@ -119,6 +125,11 @@ def _valuations_context(account_id: int, api: ApiClient) -> dict[str, object]:
     }
 
 
+def _return_context(account_id: int, api: ApiClient) -> dict[str, object]:
+    rate = api.expected_yield(account_id).annual_rate
+    return {"account_id": account_id, "expected_return": f"{rate * 100:.2f}".replace(".", ",")}
+
+
 @router.get("/{code}", response_class=HTMLResponse)
 def account_detail(code: str, request: Request, api: ApiDep, locale: LocaleDep) -> HTMLResponse:
     try:
@@ -141,6 +152,7 @@ def account_detail(code: str, request: Request, api: ApiDep, locale: LocaleDep) 
             "created_by_agents": api.created_by_agents(),
             **suggestions(api),
             **_valuations_context(account.id, api),
+            **_return_context(account.id, api),
         },
     )
 
@@ -184,6 +196,26 @@ def delete_account_valuation(
 ) -> HTMLResponse:
     api.delete_valuation(account_id, period)
     return _render_valuations(request, api, account_id)
+
+
+@router.post("/{account_id}/expected-return", response_class=HTMLResponse)
+def set_expected_return(
+    account_id: int,
+    request: Request,
+    api: ApiDep,
+    locale: LocaleDep,
+    rate_str: Annotated[str, Form()] = "",
+) -> HTMLResponse:
+    """An empty field is no return."""
+    template = "partials/_expected_return.html"
+    try:
+        rate = percent(rate_str) if rate_str.strip() else 0.0
+        api.set_expected_yield(account_id, ExpectedYieldInput(annual_rate=rate))
+    except ValueError:
+        error = translate(locale, "account_detail.invalid_return")
+        context = {"account_id": account_id, "expected_return": rate_str, "error": error}
+        return rejected(templates.TemplateResponse(request, template, context))
+    return templates.TemplateResponse(request, template, _return_context(account_id, api))
 
 
 @router.post("/{account_id}/transactions", response_class=HTMLResponse)

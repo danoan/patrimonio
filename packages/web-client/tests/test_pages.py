@@ -250,6 +250,7 @@ def test_settings_are_divided_into_tabs(client: TestClient) -> None:
     assert [panel.split('"')[1] for panel in panels] == [
         "taxes",
         "split",
+        "projection",
         "taxes",
         "categories",
         "household",
@@ -259,6 +260,7 @@ def test_settings_are_divided_into_tabs(client: TestClient) -> None:
     contents = (
         'name="pfu"',
         'name="tag"',
+        'name="exceptional_tag"',
         'id="tax-brackets"',
         'id="category-groups"',
         'id="salaries"',

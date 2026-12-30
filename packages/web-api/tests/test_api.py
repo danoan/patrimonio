@@ -42,7 +42,15 @@ def test_account_lifecycle(api: TestClient) -> None:
     assert statement["balance_cents"] == statement["rows"][0]["running_balance"] == 1234
     assert api.get("/networth").json()["grand_total"] == 1234
     assert api.get("/networth/history").json()[-1]["grand_total"] == 1234
-    assert len(api.get("/projection?months=2").json()) == 2
+    projection = api.get("/projection?months=2").json()
+    assert len(projection["months"]) == 2
+    assert projection["starting_total"] == 1234
+    assert api.get(f"{url}/expected-yield").json()["annual_rate"] == 0
+    assert api.put(f"{url}/expected-yield", json={"annual_rate": 0.03}).status_code == 200
+    assert api.get(f"{url}/expected-yield").json()["annual_rate"] == 0.03
+    assert api.put(f"{url}/expected-yield", json={"annual_rate": 1.5}).status_code == 422
+    assert api.get("/accounts/99/expected-yield").status_code == 404
+    assert api.put("/accounts/99/expected-yield", json={"annual_rate": 0.1}).status_code == 404
     assert api.post(f"{url}/deactivate").json()["active"] is False
     assert api.get("/accounts").json() == []
     assert len(api.get("/accounts?active_only=false").json()) == 1
@@ -208,6 +216,9 @@ def test_household(api: TestClient) -> None:
     assert api.put("/settings/pfu", json={"pfu": "0,31"}).json()["pfu"] == "0.31"
     tag = api.put("/settings/fixed-expense-tag", json={"tag": "fixed"}).json()
     assert tag["fixed_expense_tag"] == "fixed"
+    tag = api.put("/settings/exceptional-tag", json={"tag": "one-off"}).json()
+    assert (tag["exceptional_tag"], tag["fixed_expense_tag"]) == ("one-off", "fixed")
+    assert tag["available_tags"] == ["fixed", "one-off"]
 
 
 @pytest.mark.parametrize(

@@ -99,6 +99,13 @@
 <div id="resolve-modal-container"></div>
 <div id="notes-modal-container"></div>
 
+{% if account.account_type != "checking" %}
+<div class="section-header" style="margin-top:2rem">
+  <span class="section-title">{{ t('account_detail.return_section') }}</span>
+</div>
+{% include "partials/_expected_return.html" %}
+{% endif %}
+
 <div class="section-header" style="margin-top:2rem">
   <span class="section-title">{{ t('account_detail.valuations_section') }}</span>
 </div>

@@ -15,10 +15,16 @@ DEFAULT_MONTHS = 24
 
 
 def _projection_context(api: ApiClient, months: int) -> dict[str, object]:
-    projections = api.projection(months)
+    projection = api.projection(months)
+    cautious = [(p.period, p.cautious_total) for p in projection.months]
+    expected = [(p.period, p.grand_total) for p in projection.months]
+    optimistic = [(p.period, p.optimistic_total) for p in projection.months]
+    scale = [value for _, value in cautious + optimistic]
     return {
-        "projections": projections,
-        "projection_points": to_chart_points([(p.period, p.grand_total) for p in projections]),
+        "projection": projection,
+        "projection_points": to_chart_points(expected, scale),
+        "cautious_points": to_chart_points(cautious, scale),
+        "optimistic_points": to_chart_points(optimistic, scale),
         "months": months,
     }
 

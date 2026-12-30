@@ -13,6 +13,7 @@ from patrimonio_core.schemas import (
     AccountCreate,
     AccountValuationCreate,
     CategoryGroupInput,
+    ExceptionalTagInput,
     FixedExpenseTagInput,
     InstrumentCreate,
     PersonCreate,
@@ -40,6 +41,7 @@ from patrimonio_core.storage import Storage
 
 MONTHS = 24
 FIXED = "fixed"  # the tag of the costs the couple splits
+INTEREST = "interest"
 
 # code, name, tier, type, opening balance
 _ACCOUNTS = (
@@ -78,6 +80,7 @@ class _Example:
         source: str | None = None,
         target: str | None = None,
         track: bool = False,
+        tags: str | None = None,
     ) -> Txn | None:
         """Add a transaction, unless its day has not come yet."""
         if day > self.today.isoformat():
@@ -90,6 +93,7 @@ class _Example:
             category=category,
             comment=comment,
             needs_resolution=track,
+            tags=tags,
         )
         return ledger.create_txn(data, self.storage)
 
@@ -154,6 +158,7 @@ class _Example:
                 reading = PayslipReading(amounts=amounts, period=month)
                 payslips.record_payslip(reading, self.storage, added.id)
         household.set_fixed_expense_tag(FixedExpenseTagInput(tag=FIXED), self.storage)
+        household.set_exceptional_tag(ExceptionalTagInput(tag=INTEREST), self.storage)
         income_tax.seed_default_brackets(self.storage)
 
     def add_accounts(self) -> None:
@@ -312,7 +317,10 @@ class _Example:
                 for code in ("LIVRET-A", "LDDS"):
                     saved = balances.balance(self.ids[code], self.storage, as_of_period=year_end)
                     interest = round(saved * _YIELDS[code])
-                    self.post(f"{month}-02", interest, "Interest", "Interest", target=code)
+                    # The accounts have an expected return: the projection would count it twice.
+                    self.post(
+                        f"{month}-02", interest, "Interest", "Interest", target=code, tags=INTEREST
+                    )
 
     # --- Investments ---
 

@@ -47,6 +47,7 @@ _OPERATIONS: list[tuple[str, str, Any]] = [
     ("PATCH", "/accounts/{account_id}", {"name": "New"}),
     ("POST", "/accounts/{account_id}/valuations", {"period": "2026-01", "balance_cents": 5}),
     ("DELETE", "/accounts/{account_id}/valuations/{period}", None),
+    ("PUT", "/accounts/{account_id}/expected-yield", {"annual_rate": 0.03}),
     ("POST", "/transactions", {**_TXN, "category": "Travel", "needs_resolution": True}),
     ("PUT", "/category-groups", {"category": "Travel", "group": "leisure"}),
     ("PATCH", "/transactions/{txn_id}", {"amount_cents": 200}),
@@ -77,6 +78,7 @@ _OPERATIONS: list[tuple[str, str, Any]] = [
     ("POST", "/income-tax/brackets/reset", None),
     ("PUT", "/settings/pfu", {"pfu": "0.31"}),
     ("PUT", "/settings/fixed-expense-tag", {"tag": "fixed"}),
+    ("PUT", "/settings/exceptional-tag", {"tag": "one-off"}),
     ("POST", "/accounts/{account_id}/deactivate", None),
 ]
 _NOT_UNDONE = {

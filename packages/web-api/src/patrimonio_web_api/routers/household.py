@@ -14,6 +14,7 @@ from patrimonio_core.models import (
 from patrimonio_core.schemas import (
     BracketInput,
     CategoryGroupInput,
+    ExceptionalTagInput,
     FixedExpenseTagInput,
     PersonCreate,
     PersonUpdate,
@@ -90,6 +91,12 @@ def set_pfu(data: PfuInput, storage: StorageDep) -> HouseholdSettings:
 @router.put("/settings/fixed-expense-tag")
 def set_fixed_expense_tag(data: FixedExpenseTagInput, storage: StorageDep) -> HouseholdSettings:
     return household.set_fixed_expense_tag(data, storage)
+
+
+@router.put("/settings/exceptional-tag")
+def set_exceptional_tag(data: ExceptionalTagInput, storage: StorageDep) -> HouseholdSettings:
+    """The tag of the entries that the projection leaves out."""
+    return household.set_exceptional_tag(data, storage)
 
 
 @router.get("/category-groups")

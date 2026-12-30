@@ -1,6 +1,7 @@
 <section id="projection" style="margin-top:2.5rem">
 <div style="display:flex;align-items:baseline;gap:1rem;margin-bottom:1rem">
   <h2 class="section-title">{{ t('projection.heading') }}</h2>
+  <button type="button" class="help-button" data-modal-open="projection-help" title="{{ t('projection.help.button') }}" aria-label="{{ t('projection.help.button') }}">?</button>
   <span style="color:var(--ink-muted);font-size:0.875rem">{{ t('projection.next_months', months=months) }}</span>
   <div style="margin-left:auto;display:flex;gap:0.5rem">
     {% for option in (12, 24, 36) %}
@@ -15,11 +16,11 @@
   </div>
 </div>
 
-{% if not projections %}
+{% if not projection.months %}
 <p style="color:var(--ink-muted)">{{ t('projection.add_accounts_hint') }}</p>
 {% else %}
 
-{% set last = projections[-1] %}
+{% set last = projection.months[-1] %}
 <div class="kpi-grid" style="margin-bottom:1.5rem">
   <div class="kpi-card kpi-card--immediate">
     <div class="kpi-card__label">{{ t('projection.immediate_at', period=last.period) }}</div>
@@ -36,6 +37,7 @@
   <div class="kpi-card">
     <div class="kpi-card__label">{{ t('projection.total_at', period=last.period) }}</div>
     <div class="kpi-card__value">{{ last.grand_total | eur }}</div>
+    <div class="kpi-card__note">{{ t('projection.range', cautious=last.cautious_total | eur, optimistic=last.optimistic_total | eur) }}</div>
   </div>
 </div>
 
@@ -43,9 +45,25 @@
   <div class="section-header" style="margin-bottom:0.75rem">
     <span class="section-title">{{ t('projection.projected_evolution') }}</span>
   </div>
-  {% with chart_points = projection_points, chart_label = t('projection.chart_aria') %}
+  {% with chart_points = projection_points, chart_low = cautious_points, chart_high = optimistic_points, chart_label = t('projection.chart_aria') %}
   {% include "partials/_evolution_chart.html" %}
   {% endwith %}
+  <p class="chart-note">{{ t('projection.range_note') }}</p>
+</div>
+
+<div class="chart-wrap">
+  <h3 class="section-title" style="margin-bottom:0.75rem">{{ t('projection.made_of') }}</h3>
+  <dl class="sum">
+    <div><dt>{{ t('projection.starting_total') }}</dt><dd>{{ projection.starting_total | eur }}</dd></div>
+    {% for name in ("rules", "irregular", "returns", "recorded") %}
+    {% set cents = projection.change[name ~ "_cents"] %}
+    {% if cents or name != "recorded" %}
+    <div><dt>{{ t('projection.from_' ~ name) }}</dt><dd class="{{ 'neg' if cents < 0 else 'pos' if cents }}">{{ '+' if cents > 0 }}{{ cents | eur }}</dd></div>
+    {% endif %}
+    {% endfor %}
+    <div class="sum__total"><dt>{{ t('projection.total_at', period=last.period) }}</dt><dd>{{ last.grand_total | eur }}</dd></div>
+  </dl>
 </div>
 {% endif %}
+{% include "partials/_projection_help.html" %}
 </section>

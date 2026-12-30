@@ -255,8 +255,12 @@ def show_projection(
 ) -> None:
     """Expected net worth over the coming months."""
     with open_storage(ctx) as storage:
-        rows = [(m.period, fmt_eur(m.grand_total)) for m in projection.project(storage, months)]
-    print_table(("MONTH", "TOTAL"), rows, numeric={1})
+        projected = projection.project(storage, months).months
+    rows = [
+        (m.period, *map(fmt_eur, (m.cautious_total, m.grand_total, m.optimistic_total)))
+        for m in projected
+    ]
+    print_table(("MONTH", "CAUTIOUS", "EXPECTED", "OPTIMISTIC"), rows, numeric={1, 2, 3})
 
 
 @app.command("split")

@@ -45,7 +45,9 @@ def test_accounts_and_transactions(storage: InMemoryStorage) -> None:
     assert "120,49" in _run(storage, "networth")
     assert "Saving" in _run(storage, "transactions", "list")
     assert "Saving" in _run(storage, "transactions", "search", "saving")
-    assert len(_run(storage, "projection", "--months", "3").splitlines()) == 4
+    projection = _run(storage, "projection", "--months", "3").splitlines()
+    assert projection[0].split() == ["MONTH", "CAUTIOUS", "EXPECTED", "OPTIMISTIC"]
+    assert len(projection) == 4
 
     assert CliRunner().invoke(app, ["transactions", "delete", "1"], obj=storage, input="n\n")
     assert len(storage.txns.all()) == 1

@@ -10,7 +10,7 @@ A private household wealth tracker for two people, built to replace a shared Goo
 - **Couple split** — splits this period's fixed costs between two people proportionally to net income, using the PAS (prélèvement à la source) withholding model.
 - **EUR stocks** — weighted-average-cost position tracking with realized gain and PFU reserve computed per sell.
 - **USD equity events** — vesting and sale events with withholding, FX conversion to EUR, and net proceeds tracking.
-- **Projection** — forward projection of net worth.
+- **Projection** — expected net worth in the next months, with a cautious and an optimistic total, from the recurring rules, the average of irregular money and the return expected of each account. A help button explains how it is computed.
 - **Income tax estimate** — annual income tax estimate from gross income and marginal brackets.
 - **Agents** — Claude Code, or any program that speaks MCP, can connect with a token created in the settings, answer questions about the household's money, record entries, stock events and payslips, create and post recurring rules, and correct entries and rules. They cannot delete, and what they do can be undone.
 - **Settings** — accounts, persons, PFU rate, and other configuration.

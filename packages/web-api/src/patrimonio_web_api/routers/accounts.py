@@ -6,10 +6,16 @@ from patrimonio_core.models import (
     AccountBalance,
     AccountStatement,
     AccountValuation,
+    ExpectedYield,
     ValuationReport,
 )
-from patrimonio_core.schemas import AccountCreate, AccountUpdate, AccountValuationCreate
-from patrimonio_core.services import accounts, balances, ledger, valuations
+from patrimonio_core.schemas import (
+    AccountCreate,
+    AccountUpdate,
+    AccountValuationCreate,
+    ExpectedYieldInput,
+)
+from patrimonio_core.services import accounts, balances, expected_yields, ledger, valuations
 from patrimonio_web_api.dependencies import StorageDep
 
 router = APIRouter(tags=["accounts"])
@@ -80,3 +86,16 @@ def record_valuation(
 @router.delete("/accounts/{account_id}/valuations/{period}", status_code=204)
 def delete_valuation(account_id: int, period: str, storage: StorageDep) -> None:
     valuations.delete_valuation(account_id, period, storage)
+
+
+@router.get("/accounts/{account_id}/expected-yield")
+def get_expected_yield(account_id: int, storage: StorageDep) -> ExpectedYield:
+    """The yearly return used by the projection: 0 if none was set."""
+    return expected_yields.get_expected_yield(account_id, storage)
+
+
+@router.put("/accounts/{account_id}/expected-yield")
+def set_expected_yield(
+    account_id: int, data: ExpectedYieldInput, storage: StorageDep
+) -> ExpectedYield:
+    return expected_yields.set_expected_yield(account_id, data, storage)

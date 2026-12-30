@@ -184,7 +184,11 @@
     "col_contributions": "Aportes",
     "col_gain": "Ganho/perda",
     "col_gain_pct": "Ganho/perda %",
-    "valuation_chart_aria": "Gráfico de evolução do saldo"
+    "valuation_chart_aria": "Gráfico de evolução do saldo",
+    "return_section": "Rendimento esperado",
+    "return_label": "Por ano (%)",
+    "return_hint": "Só a projeção da visão geral o usa. Sem ele, a conta não cresce ali.",
+    "invalid_return": "O rendimento deve ser um número entre 0 e 100."
   },
   "stocks": {
     "page_title": "Ações — Patrimônio",
@@ -264,7 +268,33 @@
     "total_at": "Total em {period}",
     "projected_evolution": "Evolução projetada",
     "col_period": "Período",
-    "chart_aria": "Projeção do patrimônio"
+    "chart_aria": "Projeção do patrimônio",
+    "with_range": "{expected} (de {cautious} a {optimistic})",
+    "range": "de {cautious} a {optimistic}",
+    "range_note": "A linha é o total esperado. As tracejadas são os totais cauteloso e otimista.",
+    "made_of": "De onde vem a mudança",
+    "starting_total": "No fim deste mês",
+    "from_rules": "Regras recorrentes",
+    "from_irregular": "Movimentos irregulares",
+    "from_returns": "Rendimentos",
+    "from_recorded": "Já registrado para os próximos meses",
+    "help": {
+      "button": "Como a projeção é calculada",
+      "title": "Como a projeção é calculada",
+      "start": "Ela parte do que está registrado até o fim deste mês e soma o que segue, um mês de cada vez. As contas correntes ficam de fora, como nos totais.",
+      "rules": "Cada regra conta do primeiro ao último mês dela, ou até acabarem as parcelas. Regras encerradas não contam, nem os meses que você pulou.",
+      "irregular": "Dinheiro que entrou ou saiu sem uma regra, como impostos pagos com a poupança. Cada mês recebe a média dos últimos 12 meses completos, ou de menos se os movimentos começaram depois.",
+      "averages": "De {first} a {last}: {came_in} de entrada e {went_out} de saída por mês.",
+      "no_months": "Ainda não há meses passados para calcular a média.",
+      "tag": "Movimentos com a tag “{tag}” são excepcionais: a média não os inclui.",
+      "no_tag": "Todos contam. Para deixar de fora os excepcionais, dê uma tag a eles e escolha essa tag.",
+      "choose_tag": "Escolher a tag",
+      "returns": "O rendimento anual que você espera de cada conta, definido na página dela, um doze avos por mês. Uma conta sem rendimento não cresce. Se você também registra os juros como movimentos, dê a eles a tag dos excepcionais, ou eles contariam duas vezes.",
+      "range_title": "Cauteloso e otimista",
+      "range": "Quanto mais os movimentos irregulares variaram de um mês para outro, maior a faixa. Ela também aumenta com o tempo, e quando há poucos meses passados. Cada rendimento conta pela metade no total cauteloso, e uma vez e meia no otimista. O resultado ainda pode ficar fora da faixa.",
+      "unknown_title": "O que ela não sabe",
+      "unknown": "Mudanças que você planeja mas não registrou, como uma regra que vai passar para outra conta. Uma conta com valores mensais parte do último deles, sem o que foi aplicado ou retirado depois. Dólares são somados como se fossem euros."
+    }
   },
   "income_tax": {
     "page_title": "IR — Patrimônio",
@@ -317,7 +347,11 @@
     "people_section": "Pessoas",
     "withholding_rate_label": "Taxa de retenção (%)",
     "add_person_button": "Adicionar pessoa",
-    "tab_categories": "Categorias"
+    "tab_categories": "Categorias",
+    "tab_projection": "Projeção",
+    "exceptional_tag_section": "Tag dos movimentos excepcionais",
+    "exceptional_tag_label": "Movimentos que a projeção deixa de fora",
+    "exceptional_tag_hint": "A projeção repete a média do dinheiro que se moveu sem uma regra recorrente. Movimentos com esta tag não contam nela."
   },
   "payslip": {
     "section": "Holerites",
@@ -560,7 +594,8 @@
     },
     "setting": {
       "pfu": "Taxa PFU",
-      "fixed_expense_tag": "Tag das despesas fixas"
+      "fixed_expense_tag": "Tag das despesas fixas",
+      "exceptional_tag": "Tag dos movimentos excepcionais"
     },
     "verb": {
       "added": "Adicionou {what}",

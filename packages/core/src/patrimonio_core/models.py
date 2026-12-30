@@ -403,6 +403,35 @@ class MonthlyNetworth(Networth):
 class MonthProjection(Networth):
     period: str
     balances: dict[int, int]  # account_id → cents
+    cautious_total: int
+    optimistic_total: int
+
+
+class ProjectionChange(BaseModel):
+    """Where the difference between the first total and the last one comes from."""
+
+    rules_cents: int
+    irregular_cents: int
+    returns_cents: int
+    recorded_cents: int  # entries dated in later months, and accounts that open in them
+
+
+class IrregularMoney(BaseModel):
+    """What moves without a recurring rule, on average, in the past months from the first period
+    to the last one. They are None if nothing was recorded in them."""
+
+    first_period: str | None
+    last_period: str | None
+    monthly_in_cents: int
+    monthly_out_cents: int
+    exceptional_tag: str | None  # that of the entries left out
+
+
+class Projection(BaseModel):
+    starting_total: int  # at the end of the current month
+    months: list[MonthProjection]
+    change: ProjectionChange
+    irregular: IrregularMoney
 
 
 class ApplyOption(BaseModel):
@@ -509,6 +538,7 @@ class IncomeTaxReport(BaseModel):
 class HouseholdSettings(BaseModel):
     pfu: str  # flat tax rate on capital gains, as a decimal string
     fixed_expense_tag: str | None
+    exceptional_tag: str | None  # of the entries that the projection leaves out
     available_tags: list[str]
 
 

@@ -18,6 +18,7 @@ from patrimonio_core.models import (
     ApplyOption,
     CategoryGroup,
     EntrySummary,
+    ExpectedYield,
     HistoryEntry,
     HistoryPage,
     HouseholdSettings,
@@ -27,7 +28,6 @@ from patrimonio_core.models import (
     InstrumentPrice,
     Maker,
     MonthlyNetworth,
-    MonthProjection,
     Networth,
     NewAgent,
     Payslip,
@@ -35,6 +35,7 @@ from patrimonio_core.models import (
     Person,
     PersonNetIncome,
     Position,
+    Projection,
     RecurringEvent,
     RecurringOverview,
     RecurringRule,
@@ -57,6 +58,8 @@ from patrimonio_core.schemas import (
     AgentCreate,
     BracketInput,
     CategoryGroupInput,
+    ExceptionalTagInput,
+    ExpectedYieldInput,
     FixedExpenseTagInput,
     InstrumentCreate,
     PayslipInput,
@@ -170,6 +173,12 @@ class ApiClient:
 
     def delete_valuation(self, account_id: int, period: str) -> None:
         self._send("DELETE", f"/accounts/{account_id}/valuations/{quote(period, safe='')}")
+
+    def expected_yield(self, account_id: int) -> ExpectedYield:
+        return self._call(ExpectedYield, "GET", f"/accounts/{account_id}/expected-yield")
+
+    def set_expected_yield(self, account_id: int, data: ExpectedYieldInput) -> ExpectedYield:
+        return self._call(ExpectedYield, "PUT", f"/accounts/{account_id}/expected-yield", data)
 
     # --- Transactions ---
 
@@ -293,8 +302,8 @@ class ApiClient:
     def networth_history(self) -> list[MonthlyNetworth]:
         return self._call(list[MonthlyNetworth], "GET", "/networth/history")
 
-    def projection(self, months: int) -> list[MonthProjection]:
-        return self._call(list[MonthProjection], "GET", "/projection", months=months)
+    def projection(self, months: int) -> Projection:
+        return self._call(Projection, "GET", "/projection", months=months)
 
     # --- Stocks and USD equity ---
 
@@ -423,6 +432,9 @@ class ApiClient:
 
     def set_fixed_expense_tag(self, data: FixedExpenseTagInput) -> HouseholdSettings:
         return self._call(HouseholdSettings, "PUT", "/settings/fixed-expense-tag", data)
+
+    def set_exceptional_tag(self, data: ExceptionalTagInput) -> HouseholdSettings:
+        return self._call(HouseholdSettings, "PUT", "/settings/exceptional-tag", data)
 
     def category_groups(self) -> list[CategoryGroup]:
         return self._call(list[CategoryGroup], "GET", "/category-groups")

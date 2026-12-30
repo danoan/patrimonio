@@ -8,6 +8,7 @@ from patrimonio_core.storage import Storage
 from patrimonio_core.tags import split_tags
 
 FIXED_EXPENSE_TAG_KEY = "fixed_expense_tag"
+EXCEPTIONAL_TAG_KEY = "exceptional_tag"
 
 
 def withholding_cents(earned: Person | Payslip) -> int:
@@ -30,16 +31,25 @@ def person_net_incomes(storage: Storage) -> list[PersonNetIncome]:
 
 
 def list_tags(storage: Storage) -> list[str]:
-    """Distinct tags of recurring rules and transactions, and the one for fixed expenses, which
-    may not be in use yet."""
+    """Distinct tags of recurring rules and transactions, and those chosen in the settings,
+    which may not be in use yet."""
     lists = [rule.tags for rule in storage.recurring_rules.all()]
-    lists += [*storage.txns.tags(), fixed_expense_tag(storage)]
+    lists += [*storage.txns.tags(), fixed_expense_tag(storage), exceptional_tag(storage)]
     return sorted({tag for tags in lists for tag in split_tags(tags)})
 
 
-def fixed_expense_tag(storage: Storage) -> str | None:
-    setting = storage.settings.get(FIXED_EXPENSE_TAG_KEY)
+def _chosen_tag(key: str, storage: Storage) -> str | None:
+    setting = storage.settings.get(key)
     return setting.value if setting and setting.value else None
+
+
+def fixed_expense_tag(storage: Storage) -> str | None:
+    return _chosen_tag(FIXED_EXPENSE_TAG_KEY, storage)
+
+
+def exceptional_tag(storage: Storage) -> str | None:
+    """That of the entries that the projection leaves out."""
+    return _chosen_tag(EXCEPTIONAL_TAG_KEY, storage)
 
 
 def month_range(today: date | None = None) -> tuple[date, date]:

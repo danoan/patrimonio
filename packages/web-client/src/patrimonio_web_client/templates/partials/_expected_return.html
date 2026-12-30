@@ -1,0 +1,15 @@
+<form id="expected-return" hx-post="/accounts/{{ account_id }}/expected-return" hx-target="this" hx-swap="outerHTML">
+  <div class="form-row">
+    <div class="field">
+      <label for="expected-return-rate">{{ t('account_detail.return_label') }}</label>
+      <input id="expected-return-rate" type="text" name="rate_str" class="num-input" value="{{ expected_return }}" placeholder="0,00" autocomplete="off" aria-describedby="expected-return-hint">
+    </div>
+    <div class="field" style="justify-content:flex-end">
+      <button type="submit" class="btn btn--primary">{{ t('common.actions.save') }}</button>
+    </div>
+  </div>
+  {% if error %}
+  <p class="editable-error" style="margin-top:0.5rem" role="alert">{{ error }}</p>
+  {% endif %}
+  <p id="expected-return-hint" class="chart-note">{{ t('account_detail.return_hint') }}</p>
+</form>

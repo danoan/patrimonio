@@ -611,6 +611,32 @@ input.num-input, input.plain-number {
 }
 .chart__tip strong { color: var(--ink); font-variant-numeric: tabular-nums; }
 .chart-note { font-size: 0.875rem; color: var(--ink-muted); }
+.chart__range { fill: color-mix(in srgb, var(--accent) 12%, transparent); }
+.chart__bound { fill: none; stroke: var(--accent); stroke-width: 1; stroke-dasharray: 4 3; opacity: 0.7; }
+
+/* ── Projection ──────────────────────────────────── */
+.help-button {
+  flex: none;
+  align-self: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: none;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+.help-button:hover { background: var(--accent); color: #fff; }
+.explanation { font-size: 0.875rem; line-height: 1.5; }
+.explanation h3 { font-size: 0.875rem; font-weight: 600; margin: 1rem 0 0.25rem; }
+.explanation p + p { margin-top: 0.4rem; }
+.sum { font-size: 0.875rem; max-width: 460px; }
+.sum div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.3rem 0; }
+.sum dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sum__total { border-top: 1px solid var(--border); font-weight: 600; }
 
 #personal-money .chart-wrap .section-title { margin-bottom: 1rem; }
 

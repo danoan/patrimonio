@@ -320,6 +320,14 @@ class FixedExpenseTagInput(_Input):
     tag: Annotated[str | None, AfterValidator(_single_tag)] = None
 
 
+class ExceptionalTagInput(_Input):
+    tag: Annotated[str | None, AfterValidator(_single_tag)] = None
+
+
+class ExpectedYieldInput(_Input):
+    annual_rate: Annotated[float, Field(ge=0, le=1)]
+
+
 class CategoryGroupInput(_Input):
     category: RequiredText
     group: Annotated[str, _one_of("group", CATEGORY_GROUPS)]
