@@ -183,8 +183,9 @@ def test_division_by_month(client: TestClient, storage: Storage) -> None:
     storage.settings.save(Setting(key="fixed_expense_tag", value="fixed"))
     acc = _seed_account(storage, "SPLIT")
     this_month = current_period()
-    last_month = shift_period(this_month, -1)
-    for period, cents in ((this_month, 11_100), (last_month, 22_200)):
+    last_month, next_month = shift_period(this_month, -1), shift_period(this_month, 1)
+    amounts = {this_month: 11_100, last_month: 22_200, next_month: 44_400}
+    for period, cents in amounts.items():
         data = TxnCreate(date=f"{period}-15", from_account=acc.id, amount_cents=cents, tags="fixed")
         create_txn(data, storage)
 
@@ -195,10 +196,13 @@ def test_division_by_month(client: TestClient, storage: Storage) -> None:
     assert chosen(page) == ["Mês atual"]
     assert "111,00" in page
     assert "Limpar" not in page  # the split always has a period
-    [url, _] = re.findall(r'hx-get="(/division\?[^"]+)"', page)
-    page = client.get(html.unescape(url)).text
-    assert chosen(page) == ["Mês passado"]
-    assert "222,00" in page
+    urls = re.findall(r'hx-get="(/division\?[^"]+)"', page)
+    others = {urls[0]: ("Mês passado", "222,00"), urls[-1]: ("Próximo mês", "444,00")}
+    assert len(urls) == 3
+    for url, (name, fixed_costs) in others.items():
+        page = client.get(html.unescape(url)).text
+        assert chosen(page) == [name]
+        assert fixed_costs in page
     dates = {"start": f"{last_month}-01", "end": f"{this_month}-28"}
     page = client.get("/division", params=dates).text
     assert chosen(page) == [f"Personalizado: {last_month}-01 &rarr; {this_month}-28"]

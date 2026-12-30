@@ -187,7 +187,7 @@ def _ledger_context(api: ApiClient, view: TxnView) -> dict[str, object]:
         **suggestions(api),
         "more_url": f"/transactions{next_view.query_string}",
         "pending_txns": api.pending_transactions(),
-        **date_choice(view.date_from, view.date_to, next_month=True),
+        **date_choice(view.date_from, view.date_to),
         "account_list": [a for a in accounts if a.active],
         "account_names": {a.id: a.name for a in accounts},
         "note_counts": api.note_counts(),
