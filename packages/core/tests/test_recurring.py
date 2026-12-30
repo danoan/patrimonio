@@ -52,6 +52,36 @@ def _make_rule(
 
 
 @pytest.mark.unit
+def test_repeated_rule_is_refused_if_asked(storage: Storage) -> None:
+    data = RecurringRuleCreate(
+        kind="fixed",
+        description="Rent",
+        from_account=_make_account(storage).id,
+        amount_cents=100,
+        start_period=current_period(),
+    )
+    rule = create_rule(data, storage, refuse_repeated=True)
+    with pytest.raises(DomainError, match=rf"{rule.id} \(Rent\)"):
+        create_rule(data, storage, refuse_repeated=True)
+    create_rule(data.model_copy(update={"amount_cents": 200}), storage, refuse_repeated=True)
+    create_rule(data, storage)
+    assert len(storage.recurring_rules.all()) == 3
+
+
+@pytest.mark.unit
+def test_finished_rule_can_be_repeated(storage: Storage) -> None:
+    data = RecurringRuleCreate(
+        kind="fixed",
+        description="Rent",
+        from_account=_make_account(storage).id,
+        amount_cents=100,
+        start_period=current_period(),
+    )
+    finish_rule(create_rule(data, storage).id, storage)
+    assert create_rule(data, storage, refuse_repeated=True).id
+
+
+@pytest.mark.unit
 def test_pending_for_period(storage: Storage) -> None:
     acc = _make_account(storage)
     rule = _make_rule(storage, acc.id)

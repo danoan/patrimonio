@@ -341,6 +341,7 @@ def register(server: MCPServer) -> None:
         server.tool(annotations=ToolAnnotations(read_only_hint=True))(tool)
     for tool in (
         recording.create_entry,
+        recording.create_recurring_rule,
         recording.post_recurring_rules,
         recording.record_eur_trade,
         recording.record_usd_event,

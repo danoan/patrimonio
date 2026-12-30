@@ -15,6 +15,7 @@ from patrimonio_core.periods import current_period, next_period
 from patrimonio_core.schemas import (
     InstrumentCreate,
     PostPendingInput,
+    RecurringRuleCreate,
     TradeCreate,
     TxnCreate,
     UsdEventCreate,
@@ -25,11 +26,13 @@ from patrimonio_mcp_server.answers import (
     Accounts,
     Amount,
     CreatedEntry,
+    CreatedRule,
     Entry,
     Month,
     PostedRules,
     RecordedTrade,
     RecordedUsdEvent,
+    Rule,
     RuleToPost,
     Tag,
     UploadedPayslip,
@@ -112,6 +115,87 @@ async def create_entry(
     )
     txn = await api.post(models.Txn, "/transactions", data, refuse_repeated=not another_one)
     return CreatedEntry(entry=Entry.of(txn, Accounts(accounts), words.expense_tag), remarks=remarks)
+
+
+async def create_recurring_rule(
+    context: Context,
+    kind: Annotated[
+        Literal["fixed", "installment"],
+        Field(description="installment: it ends by itself, after a number of them"),
+    ],
+    description: Annotated[str, Field(min_length=1, max_length=500)],
+    amount: Annotated[Amount, Field(description="Of each month, in units: 1234.56")],
+    first_month: Annotated[Month, Field(description="YYYY-MM: this month or a later one")],
+    from_account: Annotated[
+        str | None,
+        Field(description="The name or code of the account it leaves; null: from outside"),
+    ] = None,
+    to_account: Annotated[
+        str | None,
+        Field(description="The name or code of the account it enters; null: it goes outside"),
+    ] = None,
+    installments: Annotated[
+        int | None,
+        Field(ge=1, le=600, description="How many: only for installments, which need it"),
+    ] = None,
+    last_month: Annotated[
+        Month | None,
+        Field(description="YYYY-MM, included: only for a fixed rule. null: it has no end"),
+    ] = None,
+    day_of_month: Annotated[int, Field(ge=1, le=28)] = 1,
+    category: Annotated[
+        str | None, Field(description="Preferably one in use: see list_categories_and_tags")
+    ] = None,
+    tags: Annotated[
+        list[Tag],
+        Field(description="Include the one that marks expenses if the household shares this cost"),
+    ] = [],  # noqa: B006 - never changed
+    notes: Annotated[str | None, Field(max_length=2000)] = None,
+    another_one: _AnotherOne = False,
+) -> CreatedRule:
+    """Create a rule for money that moves every month, such as the rent, a loan, or savings put back
+    in installments. At least one account is needed. It creates no entry: each month is posted with
+    post_recurring_rules. For money that moves only once, use create_entry instead.
+    """
+    if not from_account and not to_account:
+        raise ToolError("A rule needs at least one account")
+    if first_month < current_period():
+        raise ToolError(f"The first month cannot be before this one, {current_period()}")
+    if kind == "installment" and installments is None:
+        raise ToolError("Tell how many installments there are")
+    if kind == "installment" and last_month is not None:
+        raise ToolError("The last month of installments comes from their number: do not give it")
+    if kind == "fixed" and installments is not None:
+        raise ToolError("A fixed rule has no installments: give its last month, if it has one")
+
+    api = api_for(context)
+    accounts, words = await asyncio.gather(all_accounts(api), words_in_use(api))
+    active = [account for account in accounts if account.active]
+    category = (category or "").strip() or None
+    remarks = ["No entry was created: the rule has to be posted each month."]
+    if category is not None:
+        category = as_in_use("category", category, words.categories, remarks)
+    used_tags = [as_in_use("tag", tag, words.tags, remarks) for tag in tags]
+
+    data = RecurringRuleCreate.model_construct(
+        kind=kind,
+        description=description,
+        from_account=find_account(from_account, active).id if from_account else None,
+        to_account=find_account(to_account, active).id if to_account else None,
+        amount_cents=parse_cents(amount),
+        category=category,
+        day_of_month=day_of_month,
+        start_period=first_month,
+        end_period=last_month,
+        installments=installments,
+        notes=notes,
+        tags=", ".join(dict.fromkeys(used_tags)) or None,
+    )
+    rule = await api.post(
+        models.RecurringRule, "/recurring-rules", data, refuse_repeated=not another_one
+    )
+    overview = await api.get(models.RecurringOverview, "/recurring-rules/overview")
+    return CreatedRule(rule=Rule.of(rule, overview, Accounts(accounts)), remarks=remarks)
 
 
 async def post_recurring_rules(

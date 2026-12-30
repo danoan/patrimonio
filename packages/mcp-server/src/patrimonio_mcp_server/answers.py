@@ -260,6 +260,11 @@ class UpdatedEntry(BaseModel):
     remarks: list[str]
 
 
+class CreatedRule(BaseModel):
+    rule: Rule
+    remarks: list[str]
+
+
 class UpdatedRule(BaseModel):
     before: Rule
     rule: Rule

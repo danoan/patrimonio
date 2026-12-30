@@ -20,9 +20,14 @@ def list_rules(storage: StorageDep, active_only: bool = True) -> list[RecurringR
 
 
 @router.post("", status_code=201)
-def create_rule(data: RecurringRuleCreate, storage: StorageDep) -> RecurringRule:
-    """A rule starting in the past is also posted for every month up to the current one."""
-    rule = recurring.create_rule(data, storage)
+def create_rule(
+    data: RecurringRuleCreate, storage: StorageDep, refuse_repeated: bool = False
+) -> RecurringRule:
+    """A rule starting in the past is also posted for every month up to the current one.
+
+    `refuse_repeated`: not if an active one has the same type, description, amount, accounts and
+    first month."""
+    rule = recurring.create_rule(data, storage, refuse_repeated)
     recurring.backfill_past_periods(rule.id, storage)
     return rule
 

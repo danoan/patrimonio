@@ -119,6 +119,7 @@ def test_recurring_rules(api: TestClient) -> None:
     }
     url = f"/recurring-rules/{_create(api, '/recurring-rules', body)['id']}"
     assert api.get("/transactions").json()["total"] == 2  # the two past months were posted
+    assert api.post("/recurring-rules?refuse_repeated=true", json=body).status_code == 422
     assert len(api.get("/recurring-rules").json()) == 1
     assert len(api.get("/recurring-rules/overview").json()["pending_ids"]) == 1
     assert api.patch(url, json={"amount_cents": 200}).json()["amount_cents"] == 200

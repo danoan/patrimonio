@@ -22,10 +22,22 @@ def require_rule(rule_id: int, storage: Storage) -> RecurringRule:
     return rule
 
 
-def create_rule(data: RecurringRuleCreate, storage: Storage) -> RecurringRule:
+def create_rule(
+    data: RecurringRuleCreate, storage: Storage, refuse_repeated: bool = False
+) -> RecurringRule:
+    """With `refuse_repeated`, not if an active one has the same type, description, amount, accounts
+    and first month: for programs, which may try again when an answer is lost."""
     for account_id in (data.from_account, data.to_account):
         if account_id is not None:
             require_account(account_id, storage)
+    if refuse_repeated:
+        same = ("kind", "description", "amount_cents", "from_account", "to_account", "start_period")
+        for found in rules_by_status(storage)[0]:
+            if all(getattr(found, name) == getattr(data, name) for name in same):
+                raise DomainError(
+                    f"There is already a rule with this description, amount, accounts and first "
+                    f"month: {found.id} ({found.description})"
+                )
 
     rule = RecurringRule(**data.model_dump())
     if data.kind == "installment" and data.start_period and data.installments:

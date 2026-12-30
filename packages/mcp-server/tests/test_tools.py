@@ -51,6 +51,7 @@ pytestmark = pytest.mark.integration
 THIS = current_period()
 CHANGING = {
     "create_entry",
+    "create_recurring_rule",
     "post_recurring_rules",
     "record_eur_trade",
     "record_usd_event",
@@ -139,7 +140,7 @@ def _person(storage: InMemoryStorage, name: str, net: int) -> None:
 
 def test_only_the_tools_that_record_are_declared_so(agent: Agent) -> None:
     tools = {tool.name: tool for tool in agent.tools()}
-    assert len(tools) == 17
+    assert len(tools) == 18
     assert {n for n, tool in tools.items() if not tool.annotations.read_only_hint} == CHANGING
     destructive = {n for n, tool in tools.items() if tool.annotations.destructive_hint}
     assert destructive & CHANGING == {"update_entry", "update_recurring_rule"}
@@ -382,6 +383,82 @@ def test_entries_that_are_refused(agent: Agent, storage: InMemoryStorage) -> Non
         assert "amount" in agent.refused("create_entry", **fine | {"amount": amount})
     assert "The accounts are: Checking" in agent.refused("create_entry", **fine, to_account="Old")
     assert "date" in agent.refused("create_entry", **fine | {"date": "2026-02-30"})
+    assert storage.txns.all() == []
+
+
+def test_creating_installments(agent: Agent, storage: InMemoryStorage) -> None:
+    _entry(storage, 1, category="Refund", tags="shared")
+    first = shift_period(THIS, 2)
+    typed = {
+        "kind": "installment",
+        "description": "Put back",
+        "amount": "20",
+        "to_account": "savings",
+        "first_month": first,
+        "installments": 20,
+    }
+    created = agent.call(
+        "create_recurring_rule", **typed, category="refund", tags=["Shared", "toys"], notes="Toys"
+    )
+    rule = created["rule"]
+    assert (rule["direction"], rule["to_account"], rule["amount"]) == (
+        "comes in",
+        "Savings",
+        "20.00",
+    )
+    assert (rule["first_month"], rule["last_month"]) == (first, shift_period(first, 19))
+    assert (rule["installments_left"], rule["amount_left"]) == (20, "400.00")
+    assert (rule["category"], rule["tags"], rule["notes"]) == ("Refund", "shared, toys", "Toys")
+    assert rule["status_in_month"] == "not due"
+    assert "No entry was created" in created["remarks"][0]
+    assert created["remarks"][1:] == ["The tag 'toys' is new."]
+    assert len(storage.txns.all()) == 1
+    client_id = agent.info.agent.client_id
+    assert history.list_history(storage).entries[0].change.made_by == client_id
+
+    # The answer was lost, and the agent tries again.
+    assert f"{rule['id']} (Put back)" in agent.refused("create_recurring_rule", **typed)
+    another = agent.call("create_recurring_rule", **typed, another_one=True)
+    assert another["rule"]["id"] != rule["id"]
+
+
+def test_creating_a_fixed_rule(agent: Agent, storage: InMemoryStorage) -> None:
+    last = shift_period(THIS, 1)
+    typed = {"kind": "fixed", "description": "Gym", "amount": "30.50", "from_account": "CC"}
+    rule = agent.call(
+        "create_recurring_rule", **typed, first_month=THIS, last_month=last, day_of_month=9
+    )["rule"]
+    assert (rule["last_month"], rule["installments_left"]) == (last, None)
+    assert (rule["day_of_month"], rule["status_in_month"]) == (9, "pending")
+    chosen = [{"rule_id": rule["id"]}]
+    posted = agent.call("post_recurring_rules", month=THIS, rules=chosen)["entries"]
+    assert [(e["date"], e["amount"]) for e in posted] == [(f"{THIS}-09", "30.50")]
+
+
+def test_rules_that_are_refused(agent: Agent, storage: InMemoryStorage) -> None:
+    fixed = {
+        "kind": "fixed",
+        "description": "Gym",
+        "amount": "30",
+        "from_account": "CC",
+        "first_month": THIS,
+    }
+    several = fixed | {"kind": "installment"}
+    for wrong, message in (
+        (fixed | {"from_account": None}, "at least one account"),
+        (fixed | {"first_month": shift_period(THIS, -1)}, "cannot be before"),
+        (fixed | {"last_month": shift_period(THIS, -1)}, "end_period"),
+        (fixed | {"installments": 3}, "no installments"),
+        (fixed | {"amount": "0"}, "positive"),
+        (fixed | {"description": "  "}, "required"),
+        (fixed | {"from_account": "Other"}, "The accounts are"),
+        (fixed | {"day_of_month": 31}, "day_of_month"),
+        (several, "how many"),
+        (several | {"installments": 0}, "installments"),
+        (several | {"installments": 3, "last_month": THIS}, "comes from their number"),
+    ):
+        assert message in agent.refused("create_recurring_rule", **wrong)
+    assert storage.recurring_rules.all() == []
     assert storage.txns.all() == []
 
 
